@@ -89,7 +89,7 @@ release. Every PR runs tests, lint, build, and format checks in CI
 | Provenance + review queue                                                  | ✅ Shipped              | Audit log, Activity tab, proposals that only a human can approve                                           |
 | Self-improvement loops                                                     | ✅ Shipped              | Maintenance scan, outreach feedback loop, skill notes, question log, review-queue learning                 |
 | Skill curator                                                              | 🟡 Phase 1, report-only | Flags incomplete, duplicate, and stale skills. Phases 2–3 are designed in `docs/skill-curator-proposal.md` |
-| Integrations                                                               | 🧩 Optional             | RocketReach prospect research (off by default); OpenRouter for "Fix Format" and optional `think` synthesis |
+| Integrations                                                               | 🧩 Optional             | OpenRouter for "Fix Format" and optional `think` synthesis                                                 |
 | Multi-user auth, Git sync / history, attachments, real-time collab, mobile | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                         |
 
 **What's next** (all optional, tracked in [`docs/implementation.md`](docs/implementation.md)):

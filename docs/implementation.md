@@ -5,7 +5,20 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-18 (README: UI tour + project status)_
+_Last updated: 2026-12-18 (Removed the RocketReach integration)_
+
+> **Latest change.** **Removed the RocketReach prospect-research integration.**
+> It was the only thing in the `integrations` layer, so the whole layer went with
+> it: the `/api/integrations/*` routes, the RocketReach HTTPS client, and the
+> `.fsbrain/integrations.json` settings store (`apps/api`); the opt-in
+> `rocketreach_*` MCP tools and their startup probe (`apps/mcp`);
+> `integrations.ts` (`@repo/shared`); and the web RocketReach settings panel.
+> The Settings dialog now renders the OpenRouter (AI formatting) panel directly,
+> with no tab bar. The 27 core MCP tools and the outreach feedback loop
+> (`run_feedback`) are unchanged. Vaults that had RocketReach enabled keep a
+> leftover `.fsbrain/integrations.json` holding the API key in plain text
+> (owner-only permissions). Nothing reads or deletes it any more, so remove it by
+> hand. Any generated `prospects/*.md` notes are user data and stay in place.
 
 > **Latest change.** **README UI tour + project status** (docs only, no code
 > change). The README now opens with an animated SVG walkthrough of the web UI
