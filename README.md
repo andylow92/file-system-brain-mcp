@@ -23,6 +23,82 @@
 [![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?logo=node.js&logoColor=white)](#)
 [![Vite](https://img.shields.io/badge/Vite-5.x-646CFF?logo=vite&logoColor=white)](#)
 
+---
+
+## See it in action
+
+<p align="center">
+  <a href="docs/assets/ui-tour.svg">
+    <img src="docs/assets/ui-tour.svg" alt="Animated tour of the fsbrain web UI: reading a markdown note, Cmd/Ctrl-K hybrid search, the knowledge graph, approving an agent proposal in the Review queue, and the live Activity feed" width="100%" />
+  </a>
+</p>
+
+<p align="center"><sub>
+A 25-second loop through the web UI: <b>read</b> a note → <b>⌘K search</b> → <b>graph</b> →
+<b>approve</b> an agent's proposal → watch the <b>activity</b> feed. Click it to open full size
+(hover to pause there).
+</sub></p>
+
+**Click to expand real screenshots** (from `npm run dev:web` on a small sample vault):
+
+<details>
+<summary><b>Preview</b>: rendered markdown with tables, <code>[[wikilinks]]</code>, <code>#tags</code>, and backlinks</summary>
+<br />
+<img src="docs/assets/screenshots/preview.jpg" alt="Preview tab showing a rendered note with tag chips, a table, and wikilinks" width="100%" />
+</details>
+
+<details>
+<summary><b>⌘K search</b>: Text, Semantic, and Hybrid modes, with scores and snippets</summary>
+<br />
+<img src="docs/assets/screenshots/search.jpg" alt="Quick-switcher in Hybrid mode listing ranked notes with paths, snippets and tags" width="100%" />
+</details>
+
+<details>
+<summary><b>Graph</b>: the vault's wikilink graph, nodes coloured by note <code>type:</code></summary>
+<br />
+<img src="docs/assets/screenshots/graph.jpg" alt="Force-directed knowledge graph with project, person, meeting and idea nodes and an unresolved link" width="100%" />
+</details>
+
+<details>
+<summary><b>Review</b>: agent proposals with before/after, approved or rejected by you</summary>
+<br />
+<img src="docs/assets/screenshots/review.jpg" alt="Review tab with the dream-cycle maintenance card and two pending agent proposals" width="100%" />
+</details>
+
+<details>
+<summary><b>Activity</b>: every write attributed to <code>human</code> or an <code>agent:*</code> actor</summary>
+<br />
+<img src="docs/assets/screenshots/activity.jpg" alt="Activity tab listing recent writes with human and agent badges and timestamps" width="100%" />
+</details>
+
+---
+
+## Project status
+
+_Last reviewed: December 2026._ Everything on the original roadmap has shipped. It
+is a **local, single-user tool** with no versioned releases yet, so `main` is the
+release. Every PR runs tests, lint, build, and format checks in CI
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
+| Area                                                                       | Status                  | Notes                                                                                                      |
+| -------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Markdown workspace: tree, Preview / Split / Edit, wikilinks, Mermaid       | ✅ Shipped              | Web UI at `localhost:5173`; live-refreshes on any vault change (SSE + file watcher)                        |
+| Search & retrieval: full-text, semantic, hybrid, RAG context, `think`      | ✅ Shipped              | Fully offline by default (TF-IDF); recall is pinned by an eval suite in `npm test`                         |
+| Real embeddings                                                            | ✅ Shipped, **opt-in**  | `FSBRAIN_EMBEDDINGS=on` + a key; falls back to TF-IDF if the provider fails                                |
+| MCP server (27 agent tools)                                                | ✅ Shipped              | `npm run start:agent`; a fresh-clone end-to-end test runs in `npm test`                                    |
+| Provenance + review queue                                                  | ✅ Shipped              | Audit log, Activity tab, proposals that only a human can approve                                           |
+| Self-improvement loops                                                     | ✅ Shipped              | Maintenance scan, outreach feedback loop, skill notes, question log, review-queue learning                 |
+| Skill curator                                                              | 🟡 Phase 1, report-only | Flags incomplete, duplicate, and stale skills. Phases 2–3 are designed in `docs/skill-curator-proposal.md` |
+| Integrations                                                               | 🧩 Optional             | RocketReach prospect research (off by default); OpenRouter for "Fix Format" and optional `think` synthesis |
+| Multi-user auth, Git sync / history, attachments, real-time collab, mobile | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                         |
+
+**What's next** (all optional, tracked in [`docs/implementation.md`](docs/implementation.md)):
+implicit relevance feedback, retrieval boosting by note `type:`, skill-curator Phase 2
+(usage telemetry), contradiction detection (needs an LLM, so it would be opt-in), and
+rotation for the append-only `.fsbrain` logs.
+
+---
+
 If you’ve ever wanted your markdown content to be:
 
 - **easy to navigate** like a repo,
@@ -52,7 +128,8 @@ This repo bridges both worlds:
 ## What you can do with it
 
 - Browse markdown content in a GitHub-like file tree
-- Open files and switch between **Preview** and **Edit** tabs
+- Open files and switch between **Preview**, **Split**, and **Edit** tabs, plus
+  **Activity**, **Review**, and **Graph** views of the whole vault
 - Create, rename/move, and delete files and folders
 - Save with optimistic concurrency metadata (`etag` / `lastModified`)
 - Keep your content under a configurable `CONTENT_ROOT` (the "vault")
@@ -144,7 +221,7 @@ in your notes goes through a **review queue you approve**.
 
 ```txt
 apps/web (React + Vite)
-   ├─ File tree + editor / preview / graph / activity UI
+   ├─ File tree + editor / preview / graph / activity / review UI
    └─ Calls the API over HTTP/JSON (live updates over SSE)
 
 apps/api (Node HTTP server)
@@ -218,8 +295,8 @@ Skip the web UI and hand the vault to an MCP-aware agent (OpenClaw, Claude
 Desktop, Claude Code, Cursor, …):
 
 ```bash
-git clone https://github.com/andylow92/file-system-like-github.git
-cd file-system-like-github
+git clone https://github.com/andylow92/file-system-brain-mcp.git
+cd file-system-brain-mcp
 npm install
 npm run build            # produces apps/mcp/dist/server.js
 npm run start:agent      # launches the self-contained fsbrain-mcp on stdio
@@ -326,6 +403,7 @@ Agents typically reach these via the MCP tools — see [`apps/mcp/README.md`](ap
 ```bash
 npm test
 npm run lint
+npm run build
 npm run format
 ```
 
@@ -349,16 +427,12 @@ See the full deployment examples in this README’s history and backend docs.
 
 ---
 
-## Roadmap ideas
+## Roadmap
 
-- ✅ Search across markdown files (full-text, semantic, and **hybrid** RRF)
-- ✅ Interactive knowledge graph + backlinks
-- ✅ Built-in MCP server — use the vault as an agent's brain
-- ✅ Cited answers + offline gap analysis (`think`) and dream-cycle maintenance
-- ✅ Self-improving outreach **feedback loop** — learns your voice from draft→final edits
-- ✅ Typed page types / **schema packs** — canonical `type:`s, graph colouring, validation
-- ✅ Mermaid diagrams — fenced ` ```mermaid ` blocks render as SVG in the preview
-- Real vector embeddings (the cached index is the seam)
+What has shipped and what is next is summarized in [Project status](#project-status)
+above; the detailed, always-current version lives in
+[`docs/implementation.md`](docs/implementation.md). Ideas beyond that, not yet planned:
+
 - Git sync workflows
 - Multi-user auth + permissions
 - Real-time collaborative editing

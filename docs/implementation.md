@@ -5,7 +5,20 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-07-07 (embeddings: persisted index + eval)_
+_Last updated: 2026-12-18 (README: UI tour + project status)_
+
+> **Latest change.** **README UI tour + project status** (docs only, no code
+> change). The README now opens with an animated SVG walkthrough of the web UI
+> (`docs/assets/ui-tour.svg`: Preview → ⌘K hybrid search → Graph → approving a
+> proposal in Review → live Activity). It is plain shapes plus CSS keyframes with
+> no script, so it animates inside GitHub's `<img>`. Below it is a click-to-expand
+> gallery of real screenshots (`docs/assets/screenshots/*.jpg`, taken from
+> `npm run dev:web` on a sample vault) and a **Project status** table that
+> summarizes this file (shipped / opt-in / Phase 1 / not built, plus what's next).
+> The stale README roadmap entry that still listed real embeddings as unbuilt is
+> gone, and the clone URL now points at `andylow92/file-system-brain-mcp`. These
+> are hand-maintained assets: when the UI visibly changes (tabs, layout,
+> colours), refresh the screenshots and the SVG so the README doesn't drift.
 
 > **Latest change.** **Embedding retrieval eval.** The embedding engine now has a
 > regression harness, closing the last open piece of #13. It runs in two layers.

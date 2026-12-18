@@ -1,0 +1,389 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 812" width="1200" height="812" role="img" aria-labelledby="t d">
+<title id="t">fsbrain web UI tour</title>
+<desc id="d">An animated walkthrough of the fsbrain web UI: reading a markdown note with wikilinks, Ctrl/Cmd-K hybrid search, the knowledge graph, approving an agent proposal in the Review queue, and the live Activity feed.</desc>
+<defs><filter id="shadow" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity="0.35"/></filter><clipPath id="win"><rect x="16" y="12" width="1168" height="776" rx="12"/></clipPath><radialGradient id="graphbg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#1d2230"/><stop offset="1" stop-color="#191b20"/></radialGradient></defs>
+<!-- Hand-editable: plain shapes + CSS keyframes, no script (so it animates inside a GitHub <img>).
+     One 25 s loop, 5 scenes x 5 s; keyframe percentages are of the whole loop (1 s = 4%).
+     Scenes: 1 Preview 0-20% · 2 Search 20-40% · 3 Graph 40-60% · 4 Review 60-80% · 5 Activity 80-100%.
+     Colours mirror apps/web/src/styles.css tokens and the schema.ts page-type palette. -->
+<style>text{white-space:pre}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+svg:hover *{animation-play-state:paused}
+.tabGraph,.tabRev,.tabAct,.scSearch,.scGraph,.scReview,.scAct,.cap1,.cap2,.cap3,.cap4,.glossrow,.badge1,.newrow,.cur1,.cur3,.cur4,.ghl,.results,.keycap,.livering{opacity:0}
+@keyframes glossrow{0%{opacity:0} 69.5%{opacity:0} 70.5%{opacity:1} 98.8%{opacity:1} 100%{opacity:0}}
+.glossrow{animation:glossrow 25s linear infinite both;}
+@keyframes glossflash{0%,70%{opacity:0} 71%{opacity:1} 76%{opacity:1} 79%{opacity:0} 100%{opacity:0}}
+.glossflash{animation:glossflash 25s linear infinite both;}
+@keyframes welcomerow{0%{transform:translateY(0)} 69.5%{transform:translateY(0)} 70.5%{transform:translateY(28px)} 98.8%{transform:translateY(28px)} 100%{transform:translateY(0)}}
+.welcomerow{animation:welcomerow 25s ease-out infinite both;}
+@keyframes badge2{0%{opacity:1} 68.6%{opacity:1} 69%{opacity:0} 99.6%{opacity:0} 100%{opacity:1}}
+.badge2{animation:badge2 25s linear infinite both;}
+@keyframes badge1{0%{opacity:0} 68.6%{opacity:0} 69%{opacity:1} 99.6%{opacity:1} 100%{opacity:0}}
+.badge1{animation:badge1 25s linear infinite both;}
+@keyframes tabPrev{0%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 98.8%{opacity:0} 100%{opacity:1}}
+.tabPrev{animation:tabPrev 25s linear infinite both;}
+@keyframes tabGraph{0%{opacity:0} 38.8%{opacity:0} 40%{opacity:1} 58.8%{opacity:1} 60%{opacity:0} 100%{opacity:0}}
+.tabGraph{animation:tabGraph 25s linear infinite both;}
+@keyframes tabRev{0%{opacity:0} 58.8%{opacity:0} 60%{opacity:1} 78.8%{opacity:1} 80%{opacity:0} 100%{opacity:0}}
+.tabRev{animation:tabRev 25s linear infinite both;}
+@keyframes tabAct{0%{opacity:0} 78.8%{opacity:0} 80%{opacity:1} 98.8%{opacity:1} 100%{opacity:0}}
+.tabAct{animation:tabAct 25s linear infinite both;}
+@keyframes scPrev{0%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 98.8%{opacity:0} 100%{opacity:1}}
+.scPrev{animation:scPrev 25s linear infinite both;}
+@keyframes cur1{0%{opacity:0;transform:translate(1010px,420px)} 4%{opacity:0;transform:translate(1010px,420px)} 5%{opacity:1;transform:translate(1010px,420px)} 10%{opacity:1;transform:translate(842px,548px)} 17%{opacity:1;transform:translate(842px,548px)} 18.5%{opacity:0;transform:translate(842px,548px)} 100%{opacity:0;transform:translate(842px,548px)}}
+.cur1{animation:cur1 25s ease-in-out infinite both;}
+@keyframes scSearch{0%{opacity:0} 18.8%{opacity:0} 20%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 100%{opacity:0}}
+.scSearch{animation:scSearch 25s linear infinite both;}
+@keyframes typecover{0%{transform:translateX(0)} 21.5%{transform:translateX(0)} 27.5%{transform:translateX(236px)} 100%{transform:translateX(236px)}}
+.typecover{animation:typecover 25s steps(30,end) infinite both;}
+@keyframes results{0%,28%{opacity:0} 29.5%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 100%{opacity:0}}
+.results{animation:results 25s linear infinite both;}
+@keyframes keycap{0%,19%{opacity:0;transform:translateY(6px)} 20.5%{opacity:1;transform:translateY(0)} 24%{opacity:1;transform:translateY(0)} 25.5%{opacity:0;transform:translateY(0)} 100%{opacity:0}}
+.keycap{animation:keycap 25s ease-out infinite both;}
+@keyframes scGraph{0%{opacity:0} 38.8%{opacity:0} 40%{opacity:1} 58.8%{opacity:1} 60%{opacity:0} 100%{opacity:0}}
+.scGraph{animation:scGraph 25s linear infinite both;}
+@keyframes gdim{0%,46%{opacity:1} 47.5%{opacity:0.22} 57%{opacity:0.22} 58.8%{opacity:1} 100%{opacity:1}}
+.gdim{animation:gdim 25s linear infinite both;}
+@keyframes ghl{0%,46%{opacity:0} 47.5%{opacity:1} 57%{opacity:1} 58.8%{opacity:0} 100%{opacity:0}}
+.ghl{animation:ghl 25s linear infinite both;}
+@keyframes cur3{0%,40%{opacity:0;transform:translate(1000px,640px)} 42%{opacity:0;transform:translate(1000px,640px)} 43%{opacity:1;transform:translate(1000px,640px)} 47%{opacity:1;transform:translate(724px,404px)} 57%{opacity:1;transform:translate(724px,404px)} 58.5%{opacity:0;transform:translate(724px,404px)} 100%{opacity:0;transform:translate(724px,404px)}}
+.cur3{animation:cur3 25s ease-in-out infinite both;}
+@keyframes scReview{0%{opacity:0} 58.8%{opacity:0} 60%{opacity:1} 78.8%{opacity:1} 80%{opacity:0} 100%{opacity:0}}
+.scReview{animation:scReview 25s linear infinite both;}
+@keyframes p1body{0%,68%{opacity:1} 69%{opacity:0} 99%{opacity:0} 100%{opacity:1}}
+.p1body{animation:p1body 25s linear infinite both;}
+@keyframes approvebtn{0%,66.8%{transform:scale(1)} 67.3%{transform:scale(0.93)} 67.9%{transform:scale(1)} 100%{transform:scale(1)}}
+.approvebtn{animation:approvebtn 25s linear infinite both;transform-box:fill-box;transform-origin:center}
+@keyframes p2slide{0%,69%{transform:translateY(0)} 71%{transform:translateY(-226px)} 98.8%{transform:translateY(-226px)} 100%{transform:translateY(0)}}
+.p2slide{animation:p2slide 25s ease-out infinite both;}
+@keyframes cur4{0%,60%{opacity:0;transform:translate(760px,660px)} 62%{opacity:0;transform:translate(760px,660px)} 63%{opacity:1;transform:translate(760px,660px)} 66.5%{opacity:1;transform:translate(1092px,460px)} 71%{opacity:1;transform:translate(1092px,460px)} 72.5%{opacity:0;transform:translate(1092px,460px)} 100%{opacity:0;transform:translate(1092px,460px)}}
+.cur4{animation:cur4 25s ease-in-out infinite both;}
+@keyframes scAct{0%{opacity:0} 78.8%{opacity:0} 80%{opacity:1} 98.8%{opacity:1} 100%{opacity:0}}
+.scAct{animation:scAct 25s linear infinite both;}
+@keyframes feedshift{0%,87%{transform:translateY(0)} 88.5%{transform:translateY(44px)} 100%{transform:translateY(44px)}}
+.feedshift{animation:feedshift 25s ease-out infinite both;}
+@keyframes newrow{0%,88%{opacity:0} 89.5%{opacity:1} 100%{opacity:1}}
+.newrow{animation:newrow 25s linear infinite both;}
+@keyframes newflash{0%,88%{opacity:0} 89%{opacity:1} 94%{opacity:1} 97%{opacity:0} 100%{opacity:0}}
+.newflash{animation:newflash 25s linear infinite both;}
+@keyframes livering{0%,88%{opacity:0;transform:scale(1)} 88.5%{opacity:0.9;transform:scale(1)} 92%{opacity:0;transform:scale(3.4)} 100%{opacity:0;transform:scale(3.4)}}
+.livering{animation:livering 25s linear infinite both;transform-box:fill-box;transform-origin:center}
+@keyframes cap0{0%{opacity:1} 18.8%{opacity:1} 20%{opacity:0} 98.8%{opacity:0} 100%{opacity:1}}
+.cap0{animation:cap0 25s linear infinite both;}
+@keyframes cap1{0%{opacity:0} 18.8%{opacity:0} 20%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 100%{opacity:0}}
+.cap1{animation:cap1 25s linear infinite both;}
+@keyframes cap2{0%{opacity:0} 38.8%{opacity:0} 40%{opacity:1} 58.8%{opacity:1} 60%{opacity:0} 100%{opacity:0}}
+.cap2{animation:cap2 25s linear infinite both;}
+@keyframes cap3{0%{opacity:0} 58.8%{opacity:0} 60%{opacity:1} 78.8%{opacity:1} 80%{opacity:0} 100%{opacity:0}}
+.cap3{animation:cap3 25s linear infinite both;}
+@keyframes cap4{0%{opacity:0} 78.8%{opacity:0} 80%{opacity:1} 98.8%{opacity:1} 100%{opacity:0}}
+.cap4{animation:cap4 25s linear infinite both;}
+@keyframes dot{0%{transform:translateX(0px)} 18.8%{transform:translateX(0px)} 20%{transform:translateX(18px)} 38.8%{transform:translateX(18px)} 40%{transform:translateX(36px)} 58.8%{transform:translateX(36px)} 60%{transform:translateX(54px)} 78.8%{transform:translateX(54px)} 80%{transform:translateX(72px)} 98.8%{transform:translateX(72px)} 100%{transform:translateX(0)}}
+.dot{animation:dot 25s ease-in-out infinite both;}</style>
+<rect x="16" y="12" width="1168" height="776" rx="12" fill="#17181b" filter="url(#shadow)"/>
+<g clip-path="url(#win)">
+<!-- Frame: browser chrome, top bar, sidebar, tabs (shared by all scenes) -->
+<rect x="16" y="12" width="1168" height="36" fill="#202226"/>
+<line x1="16" y1="48" x2="1184" y2="48" stroke="rgba(255,255,255,0.08)"/>
+<circle cx="38" cy="30" r="6" fill="#ff5f57"/>
+<circle cx="58" cy="30" r="6" fill="#febc2e"/>
+<circle cx="78" cy="30" r="6" fill="#28c840"/>
+<rect x="450.0" y="19" width="300" height="22" rx="7" fill="#26282d"/>
+<text x="600.0" y="34.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >localhost:5173</text>
+<rect x="16" y="48" width="1168" height="52" fill="#17181b"/>
+<line x1="16" y1="100" x2="1184" y2="100" stroke="rgba(255,255,255,0.08)"/>
+<rect x="36" y="62" width="18" height="24" rx="3" fill="#fff"/><path d="M48 62 v6 h6" fill="#dce7f5"/><path d="M40 72 h10 M40 76 h10 M40 80 h6" stroke="#3a4254" stroke-width="1.6"/>
+<text x="62" y="80" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="700"><tspan fill="#8fa0bd">fs</tspan><tspan fill="#64a8ff">br</tspan><tspan fill="#f0b43c">ain</tspan></text>
+<text x="148" y="79" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14"><tspan fill="#a1a1a8">projects / </tspan><tspan fill="#f2f2f5" font-weight="500">Launch Plan.md</tspan></text>
+<g class="livedot"><circle cx="884" cy="74" r="3.5" fill="#30d158"/></g>
+<circle cx="884" cy="74" r="3.5" fill="none" stroke="#30d158" vector-effect="non-scaling-stroke" class="livering"/>
+<text x="893" y="78.5" font-family="Fraunces, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif" font-size="12.5" font-weight="400" fill="#a1a1a8" text-anchor="start" font-style="italic">Live</text>
+<circle cx="932" cy="74" r="3" fill="#8e8e96"/>
+<text x="940" y="78.5" font-family="Fraunces, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif" font-size="12.5" font-weight="400" fill="#a1a1a8" text-anchor="start" font-style="italic">Saved</text>
+<rect x="988" y="60" width="92" height="28" rx="7" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+<circle cx="1004" cy="74" r="4.2" fill="none" stroke="#f2f2f5" stroke-width="1.6" stroke-dasharray="2.2 1.1"/>
+<text x="1014" y="79" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="500" fill="#f2f2f5" text-anchor="start" >Settings</text>
+<rect x="1092" y="57" width="78" height="34" rx="8" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+<text x="1105" y="79" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="500" fill="#a1a1a8" text-anchor="start" >Save</text>
+<rect x="1140" y="65" width="22" height="17" rx="4" fill="#3a3d44"/>
+<text x="1151" y="77.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="9.5" font-weight="500" fill="#a1a1a8" text-anchor="middle" >⌘S</text>
+<rect x="16" y="100" width="260" height="600" fill="#1f2125"/>
+<line x1="276" y1="100" x2="276" y2="700" stroke="rgba(255,255,255,0.08)"/>
+<text x="36" y="128" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#a1a1a8" text-anchor="start" >Files</text>
+<path d="M256 118 l-5 5 l5 5" fill="none" stroke="#a1a1a8" stroke-width="1.6" stroke-linecap="round"/>
+<rect x="32" y="144" width="52" height="26" rx="6" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+<rect x="94" y="144" width="52" height="26" rx="6" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+<rect x="156" y="144" width="52" height="26" rx="6" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+<rect x="218" y="144" width="52" height="26" rx="6" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+<path d="M54.0 157 h8 M58.0 153 v8" stroke="#a1a1a8" stroke-width="1.5" stroke-linecap="round"/>
+<path d="M114.0 153 h4 l1.5 1.5 h6.5 v7 h-12 z" fill="none" stroke="#a1a1a8" stroke-width="1.3"/>
+<path d="M178.0 161 l1 -3.5 l6 -6 l2.5 2.5 l-6 6 z" fill="none" stroke="#a1a1a8" stroke-width="1.3" stroke-linejoin="round"/>
+<path d="M239.0 154 h10 M240.5 154 v8 h7 v-8 M242.5 152 h3" fill="none" stroke="#a1a1a8" stroke-width="1.3"/>
+<rect x="28" y="182" width="236" height="30" rx="7" fill="#17181b" stroke="rgba(255,255,255,0.08)"/>
+<text x="42" y="202" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#8e8e96" text-anchor="start" >⌕</text>
+<text x="60" y="202" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#8e8e96" text-anchor="start" >Filter files</text>
+<path d="M60 237 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="80" y="230" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 235.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+<text x="106" y="244" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#f2f2f5" text-anchor="start" >ideas</text>
+<rect x="68" y="258" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 262 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="94" y="272" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Quarterly Goals.md</text>
+<rect x="68" y="286" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 290 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="94" y="300" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Retrieval Notes.md</text>
+<rect x="68" y="314" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 318 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="94" y="328" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Search FAQ.md</text>
+<rect x="68" y="342" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 346 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="94" y="356" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Weekly Review.md</text>
+<path d="M60 377 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="80" y="370" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 375.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+<text x="106" y="384" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#f2f2f5" text-anchor="start" >meetings</text>
+<rect x="68" y="398" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 402 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="94" y="412" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Kickoff 2026-12-01.md</text>
+<path d="M60 433 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="80" y="426" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 431.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+<text x="106" y="440" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#f2f2f5" text-anchor="start" >people</text>
+<rect x="68" y="454" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 458 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="94" y="468" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Ada Lovelace.md</text>
+<rect x="68" y="482" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 486 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="94" y="496" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Grace Hopper.md</text>
+<path d="M60 517 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="80" y="510" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 515.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+<text x="106" y="524" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#f2f2f5" text-anchor="start" >projects</text>
+<rect x="28" y="534" width="236" height="26" rx="6" fill="#0a84ff"/>
+<rect x="68" y="538" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 542 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="94" y="552" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#fff" text-anchor="start" >Launch Plan.md</text>
+<path d="M60 573 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="80" y="566" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 571.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+<text x="106" y="580" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#f2f2f5" text-anchor="start" >skills</text>
+<rect x="68" y="594" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 598 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+<text x="94" y="608" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Connect an agent.md</text>
+<g class="glossrow"><rect x="28" y="618" width="236" height="26" rx="6" fill="rgba(10,132,255,0.16)" class="glossflash"/><rect x="54" y="622" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M59.5 626 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/><text x="80" y="636" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Glossary.md</text></g>
+<g class="welcomerow"><rect x="54" y="622" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M59.5 626 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/><text x="80" y="636" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >welcome.md</text></g>
+<text x="320" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="start" >Preview</text>
+<text x="400" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="start" >Split</text>
+<text x="462" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="start" >Edit</text>
+<text x="520" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="start" >Activity</text>
+<text x="606" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="start" >Review</text>
+<text x="696" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="start" >Graph</text>
+<line x1="308" y1="152" x2="1152" y2="152" stroke="rgba(255,255,255,0.08)"/>
+<line x1="308" y1="178" x2="1152" y2="178" stroke="rgba(255,255,255,0.08)"/>
+<circle cx="670" cy="129" r="8" fill="#0a84ff"/>
+<g class="badge2"><text x="670" y="133" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle" >2</text></g>
+<g class="badge1"><text x="670" y="133" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle" >1</text></g>
+<g class="tabPrev"><rect x="308" y="112" width="78" height="34" fill="#17181b"/><text x="320" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#f2f2f5" text-anchor="start" >Preview</text><rect x="304" y="150" width="86" height="2" fill="#0a84ff"/></g>
+<g class="tabGraph"><rect x="684" y="112" width="68" height="34" fill="#17181b"/><text x="696" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#f2f2f5" text-anchor="start" >Graph</text><rect x="680" y="150" width="76" height="2" fill="#0a84ff"/></g>
+<g class="tabRev"><rect x="594" y="112" width="100" height="34" fill="#17181b"/><text x="606" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#f2f2f5" text-anchor="start" >Review</text><circle cx="670" cy="129" r="8" fill="#0a84ff"/><text x="670" y="133" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle" >2</text><rect x="590" y="150" width="108" height="2" fill="#0a84ff"/></g>
+<g class="badge1"><circle cx="670" cy="129" r="8" fill="#0a84ff"/><text x="670" y="133" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle" >1</text></g>
+<g class="tabAct"><rect x="508" y="112" width="80" height="34" fill="#17181b"/><text x="520" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#f2f2f5" text-anchor="start" >Activity</text><rect x="504" y="150" width="88" height="2" fill="#0a84ff"/></g>
+<!-- Scene 1: Preview (also the backdrop of scene 2) -->
+<g class="scPrev">
+<rect x="1082" y="180" width="68" height="28" rx="7" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+<rect x="1093" y="189" width="8" height="10" rx="1.5" fill="none" stroke="#a1a1a8" stroke-width="1.2"/>
+<text x="1106" y="198.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#a1a1a8" text-anchor="start" >Copy</text>
+<rect x="470" y="182" width="63" height="22" rx="11.0" fill="rgba(10,132,255,0.16)"/><text x="501.5" y="197" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#5eb0ff" text-anchor="middle" >#launch</text>
+<rect x="540" y="182" width="36" height="22" rx="11.0" fill="rgba(10,132,255,0.16)"/><text x="558.0" y="197" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#5eb0ff" text-anchor="middle" >#q1</text>
+<text x="470" y="248" font-family="Fraunces, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif" font-size="40" font-weight="400" fill="#f2f2f5" text-anchor="start" font-style="italic">Launch Plan</text>
+<line x1="470" y1="264" x2="1090" y2="264" stroke="rgba(255,255,255,0.15)"/>
+<text x="470" y="294" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15.5" fill="#f2f2f5">Ship the <tspan font-weight="700">v1 vault</tspan> with hybrid search and the review queue. <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="11.5" fill="#8e8e96">^goal</tspan></text>
+<text x="470" y="340" font-family="Fraunces, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif" font-size="26" font-weight="400" fill="#f2f2f5" text-anchor="start" font-style="italic">Milestones</text>
+<rect x="470" y="354" width="280" height="32" fill="#26282d"/>
+<rect x="470" y="418" width="280" height="32" fill="#26282d" opacity="0.6"/>
+<text x="483" y="375" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#f2f2f5" text-anchor="start" >Week</text>
+<text x="545" y="375" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#f2f2f5" text-anchor="start" >Milestone</text>
+<text x="695" y="375" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#f2f2f5" text-anchor="start" >Owner</text>
+<text x="483" y="407" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >1</text>
+<text x="545" y="407" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >MCP server on stdio</text>
+<text x="695" y="407" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >Ada</text>
+<text x="483" y="439" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >2</text>
+<text x="545" y="439" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >Hybrid search (RRF)</text>
+<text x="695" y="439" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >Grace</text>
+<text x="483" y="471" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >3</text>
+<text x="545" y="471" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >Review queue polish</text>
+<text x="695" y="471" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >Ada</text>
+<rect x="470" y="354" width="280" height="128" fill="none" stroke="rgba(255,255,255,0.15)"/>
+<line x1="470" y1="386" x2="750" y2="386" stroke="rgba(255,255,255,0.15)"/>
+<line x1="470" y1="418" x2="750" y2="418" stroke="rgba(255,255,255,0.15)"/>
+<line x1="470" y1="450" x2="750" y2="450" stroke="rgba(255,255,255,0.15)"/>
+<line x1="532" y1="354" x2="532" y2="482" stroke="rgba(255,255,255,0.15)"/>
+<line x1="682" y1="354" x2="682" y2="482" stroke="rgba(255,255,255,0.15)"/>
+<text x="470" y="524" font-family="Fraunces, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif" font-size="26" font-weight="400" fill="#f2f2f5" text-anchor="start" font-style="italic">Open questions</text>
+<circle cx="482" cy="551" r="2.4" fill="#f2f2f5"/>
+<text x="494" y="556" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#f2f2f5">Should embeddings be on by default? See <tspan fill="#5eb0ff" text-decoration="underline">Retrieval Notes</tspan>.</text>
+<circle cx="482" cy="577" r="2.4" fill="#f2f2f5"/>
+<text x="494" y="582" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#f2f2f5">Kickoff notes: <tspan fill="#5eb0ff" text-decoration="underline">Kickoff 2026-12-01</tspan></text>
+<line x1="308" y1="602" x2="1152" y2="602" stroke="rgba(255,255,255,0.08)"/>
+<text x="308" y="624" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#8e8e96" text-anchor="start" letter-spacing="0.6">BACKLINKS (4)</text>
+<text x="316" y="648" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >Quarterly Goals.md</text>
+<text x="316" y="664" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#8e8e96" text-anchor="start" >ideas/Quarterly Goals.md</text>
+<text x="526" y="648" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >Kickoff 2026-12-01.md</text>
+<text x="526" y="664" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#8e8e96" text-anchor="start" >meetings/Kickoff 2026-12-01.md</text>
+<text x="736" y="648" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >Ada Lovelace.md</text>
+<text x="736" y="664" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#8e8e96" text-anchor="start" >people/Ada Lovelace.md</text>
+<text x="946" y="648" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >welcome.md</text>
+<text x="946" y="664" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#8e8e96" text-anchor="start" >welcome.md</text>
+</g>
+<!-- Scene 2: Cmd/Ctrl-K search overlay -->
+<g class="scSearch">
+<rect x="16" y="48" width="1168" height="652" fill="rgba(0,0,0,0.5)"/>
+<rect x="330" y="130" width="650" height="356" rx="12" fill="#26282d" stroke="#0a84ff" stroke-opacity="0.65"/>
+<rect x="344" y="142" width="48" height="24" rx="12" fill="#2f3238" stroke="rgba(255,255,255,0.15)"/>
+<text x="368.0" y="158.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Text</text>
+<rect x="398" y="142" width="76" height="24" rx="12" fill="#2f3238" stroke="rgba(255,255,255,0.15)"/>
+<text x="436.0" y="158.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Semantic</text>
+<rect x="480" y="142" width="62" height="24" rx="12" fill="rgba(10,132,255,0.16)" stroke="#0a84ff"/>
+<text x="511.0" y="158.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#5eb0ff" text-anchor="middle" >Hybrid</text>
+<line x1="330" y1="176" x2="980" y2="176" stroke="#0a84ff" stroke-opacity="0.8"/>
+<rect x="331" y="177" width="648" height="38" fill="#2b2d33"/>
+<text x="348" y="202" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15.5" font-weight="400" fill="#f2f2f5" text-anchor="start" >how do we rank search results?</text>
+<g class="typecover"><rect x="346" y="182" width="260" height="28" fill="#2b2d33"/><rect x="347" y="187" width="1.6" height="19" fill="#0a84ff"/></g>
+<line x1="330" y1="215" x2="980" y2="215" stroke="rgba(255,255,255,0.08)"/>
+<g class="results">
+<rect x="336" y="222" width="638" height="80" rx="8" fill="#0a84ff"/>
+<text x="348" y="243" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#fff">Retrieval Notes.md <tspan font-size="11" font-weight="500" fill="#d6e9ff">0.03</tspan></text>
+<text x="348" y="260" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#d6e9ff" text-anchor="start" >ideas/Retrieval Notes.md › Retrieval Notes</text>
+<text x="348" y="277" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#fff" text-anchor="start" >Fuse keyword and semantic rankings with reciprocal rank fusion. ^rrf</text>
+<text x="348" y="294" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#cfe5ff" text-anchor="start" >#search</text>
+<text x="348" y="329" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#f2f2f5">Search FAQ.md <tspan font-size="11" font-weight="500" fill="#8e8e96">0.02</tspan></text>
+<text x="348" y="346" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#8e8e96" text-anchor="start" >ideas/Search FAQ.md › Search FAQ</text>
+<text x="348" y="363" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#a1a1a8" text-anchor="start" >Terms are defined in the [[Glossary]]. See also [[Retrieval Notes]].</text>
+<text x="348" y="380" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5eb0ff" text-anchor="start" >#search</text>
+<text x="348" y="415" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#f2f2f5">Launch Plan.md <tspan font-size="11" font-weight="500" fill="#8e8e96">0.02</tspan></text>
+<text x="348" y="432" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#8e8e96" text-anchor="start" >projects/Launch Plan.md › Launch Plan</text>
+<text x="348" y="449" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#a1a1a8" text-anchor="start" >Ship the v1 vault with hybrid search and the review queue.</text>
+<text x="348" y="466" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#5eb0ff" text-anchor="start" >#launch</text>
+</g>
+<g class="keycap"><rect x="876" y="140" width="40" height="28" rx="6" fill="#3a3d44" stroke="rgba(255,255,255,0.15)"/><text x="896" y="159" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f2f2f5" text-anchor="middle" >⌘</text><rect x="922" y="140" width="40" height="28" rx="6" fill="#3a3d44" stroke="rgba(255,255,255,0.15)"/><text x="942" y="159" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#f2f2f5" text-anchor="middle" >K</text></g>
+</g>
+<!-- Scene 3: knowledge graph -->
+<g class="scGraph">
+<rect x="308" y="172" width="844" height="514" rx="12" fill="url(#graphbg)" stroke="rgba(255,255,255,0.08)"/>
+<rect x="1024" y="186" width="114" height="30" rx="15" fill="#26282d" stroke="rgba(255,255,255,0.15)"/>
+<text x="1044" y="206" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="middle" >+</text>
+<text x="1068" y="206" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="middle" >−</text>
+<text x="1104" y="206" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Reset</text>
+<g class="gdim">
+<path d="M1060 410 Q1008.2 339.4 930 300" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+<path d="M1060 410 Q1043.4 501.2 1070 590" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+<path d="M790 560 Q891.2 446.8 930 300" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/><text x="875.6" y="433.4" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#a1a1a8" text-anchor="middle" font-style="italic">attendees</text>
+<path d="M790 560 Q874.8 559.2 950 520" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/><text x="872.4" y="544.6" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#a1a1a8" text-anchor="middle" font-style="italic">attendees</text>
+<path d="M790 560 Q685.8 487.4 560 470" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+<path d="M950 520 Q761.0 448.2 560 470" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+<path d="M470 300 Q494.6 395.8 560 470" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+<path d="M470 300 Q434.4 250.2 380 222" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4"/>
+<path d="M430 600 Q508.8 624.2 590 610" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+</g>
+<path d="M720 400 Q837.0 375.2 930 300" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/><text x="831.0" y="357.6" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#a1a1a8" text-anchor="middle" font-style="italic">owner</text>
+<path d="M720 400 Q631.6 415.8 560 470" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/><text x="635.8" y="420.4" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="500" fill="#a1a1a8" text-anchor="middle" font-style="italic">related</text>
+<path d="M720 400 Q735.8 488.4 790 560" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+<path d="M590 610 Q680.2 520.6 720 400" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+<path d="M1060 410 Q891.2 364.2 720 400" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+<path d="M930 300 Q813.0 324.8 720 400" fill="none" stroke="#8ea0bf" stroke-width="1.2" stroke-opacity="0.45"/>
+<g class="ghl">
+<path d="M720 400 Q837.0 375.2 930 300" fill="none" stroke="#0a84ff" stroke-width="2" stroke-opacity="0.9"/>
+<path d="M720 400 Q631.6 415.8 560 470" fill="none" stroke="#0a84ff" stroke-width="2" stroke-opacity="0.9"/>
+<path d="M720 400 Q735.8 488.4 790 560" fill="none" stroke="#0a84ff" stroke-width="2" stroke-opacity="0.9"/>
+<path d="M590 610 Q680.2 520.6 720 400" fill="none" stroke="#0a84ff" stroke-width="2" stroke-opacity="0.9"/>
+<path d="M1060 410 Q891.2 364.2 720 400" fill="none" stroke="#0a84ff" stroke-width="2" stroke-opacity="0.9"/>
+<path d="M930 300 Q813.0 324.8 720 400" fill="none" stroke="#0a84ff" stroke-width="2" stroke-opacity="0.9"/>
+</g>
+<g class="gdim">
+<circle cx="950" cy="520" r="15" fill="#6fa8c7" opacity="0.18"/><circle cx="950" cy="520" r="8" fill="#6fa8c7"/><text x="950" y="544" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Grace Hopper</text>
+<circle cx="470" cy="300" r="14" fill="#c9a14a" opacity="0.18"/><circle cx="470" cy="300" r="7" fill="#c9a14a"/><text x="470" y="323" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Search FAQ</text>
+<circle cx="380" cy="222" r="6" fill="rgba(255,95,87,0.25)" stroke="#ff5f57" stroke-dasharray="2.5 2"/><text x="380" y="243" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="500" fill="#ff8a84" text-anchor="middle" font-style="italic">Glossary</text>
+<circle cx="430" cy="600" r="14" fill="#c9a14a" opacity="0.18"/><circle cx="430" cy="600" r="7" fill="#c9a14a"/><text x="430" y="623" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Weekly Review</text>
+<circle cx="1070" cy="590" r="14" fill="#5b9aa0" opacity="0.18"/><circle cx="1070" cy="590" r="7" fill="#5b9aa0"/><text x="1070" y="613" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Connect an agent</text>
+</g>
+<circle cx="720" cy="400" r="18" fill="#0a84ff" opacity="0.18"/><circle cx="720" cy="400" r="11" fill="#0a84ff"/><circle cx="720" cy="400" r="14.5" fill="none" stroke="#fff" stroke-width="1.6"/><text x="720" y="427" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#f2f2f5" text-anchor="middle" >Launch Plan</text>
+<circle cx="930" cy="300" r="15" fill="#6fa8c7" opacity="0.18"/><circle cx="930" cy="300" r="8" fill="#6fa8c7"/><text x="930" y="324" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Ada Lovelace</text>
+<circle cx="790" cy="560" r="15" fill="#b58bc4" opacity="0.18"/><circle cx="790" cy="560" r="8" fill="#b58bc4"/><text x="790" y="584" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Kickoff 2026-12-01</text>
+<circle cx="560" cy="470" r="15" fill="#c9a14a" opacity="0.18"/><circle cx="560" cy="470" r="8" fill="#c9a14a"/><text x="560" y="494" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Retrieval Notes</text>
+<circle cx="590" cy="610" r="14" fill="#c9a14a" opacity="0.18"/><circle cx="590" cy="610" r="7" fill="#c9a14a"/><text x="590" y="633" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >Quarterly Goals</text>
+<circle cx="1060" cy="410" r="14" fill="#7cb89a" opacity="0.18"/><circle cx="1060" cy="410" r="7" fill="#7cb89a"/><text x="1060" y="433" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >welcome</text>
+<rect x="324" y="646" width="560" height="28" rx="14" fill="#26282d" fill-opacity="0.85" stroke="rgba(255,255,255,0.08)"/>
+<circle cx="340" cy="660" r="5" fill="#0a84ff"/>
+<text x="350" y="664.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a1a1a8" text-anchor="start" >project</text>
+<circle cx="420.4" cy="660" r="5" fill="#6fa8c7"/>
+<text x="430.4" y="664.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a1a1a8" text-anchor="start" >person</text>
+<circle cx="493.59999999999997" cy="660" r="5" fill="#b58bc4"/>
+<text x="503.59999999999997" y="664.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a1a1a8" text-anchor="start" >meeting</text>
+<circle cx="574.0" cy="660" r="5" fill="#c9a14a"/>
+<text x="584.0" y="664.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a1a1a8" text-anchor="start" >idea</text>
+<circle cx="632.8" cy="660" r="5" fill="#7cb89a"/>
+<text x="642.8" y="664.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a1a1a8" text-anchor="start" >topic</text>
+<circle cx="698.8" cy="660" r="5" fill="#5b9aa0"/>
+<text x="708.8" y="664.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a1a1a8" text-anchor="start" >skill</text>
+<circle cx="764.8" cy="660" r="5" fill="rgba(255,95,87,0.25)" stroke="#ff5f57" stroke-dasharray="2 1.5"/>
+<text x="774.8" y="664.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a1a1a8" text-anchor="start" >unresolved</text>
+<g class="ghl"><rect x="600" y="296" width="196" height="42" rx="8" fill="#26282d" stroke="rgba(255,255,255,0.15)"/><text x="612" y="313" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f2f5" text-anchor="start" >Launch Plan</text><text x="612" y="329" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#a1a1a8" text-anchor="start" >type: project · 5 links</text></g>
+</g>
+<!-- Scene 4: review queue -->
+<g class="scReview">
+<rect x="308" y="172" width="844" height="92" rx="12" fill="#26282d" stroke="rgba(255,255,255,0.08)"/>
+<text x="326" y="202" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Dream-cycle maintenance</text>
+<text x="326" y="224" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#a1a1a8" text-anchor="start" >Scan for broken links, orphan notes, near-duplicates, and stale but load-bearing notes —</text>
+<text x="326" y="242" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#a1a1a8" text-anchor="start" >actionable fixes are filed as proposals below for you to approve or reject.</text>
+<rect x="1056" y="190" width="78" height="32" rx="8" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+<text x="1095" y="211" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#f2f2f5" text-anchor="middle" >Run scan</text>
+<g class="p1body">
+<rect x="308" y="278" width="844" height="212" rx="12" fill="#26282d" stroke="rgba(255,255,255,0.08)"/>
+<rect x="324" y="292" width="128" height="22" rx="11.0" fill="rgba(10,132,255,0.16)"/><text x="388.0" y="307" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#5eb0ff" text-anchor="middle" >agent:maintenance</text>
+<text x="464" y="308" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#8e8e96" text-anchor="start" letter-spacing="0.4">CREATE</text>
+<text x="520" y="309" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" fill="#5eb0ff" text-anchor="start" >Glossary.md</text>
+<text x="324" y="334" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#a1a1a8" text-anchor="start" >Stub created to resolve a broken [[Glossary]] link from ideas/Search FAQ.md.</text>
+<text x="324" y="362" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#8e8e96" text-anchor="start" letter-spacing="0.6">PROPOSED</text>
+<rect x="324" y="372" width="812" height="66" rx="8" fill="#17181b" stroke="rgba(255,255,255,0.08)"/>
+<text x="338" y="398" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="400" fill="#f2f2f5" text-anchor="start" ># Glossary</text>
+<text x="338" y="422" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="13" font-weight="400" fill="#f2f2f5" text-anchor="start" >&gt; Stub note created to resolve a broken [[wikilink]]. Fill in the details.</text>
+<rect x="986" y="448" width="68" height="32" rx="8" fill="#ff5f57"/>
+<text x="1020" y="469" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#2b0704" text-anchor="middle" >Reject</text>
+<g class="approvebtn"><rect x="1062" y="448" width="74" height="32" rx="8" fill="#0a84ff"/><text x="1099" y="469" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600" fill="#fff" text-anchor="middle" >Approve</text></g>
+</g>
+<g class="p2slide">
+<rect x="308" y="504" width="844" height="236" rx="12" fill="#26282d" stroke="rgba(255,255,255,0.08)"/>
+<rect x="324" y="518" width="78" height="22" rx="11.0" fill="rgba(10,132,255,0.16)"/><text x="363.0" y="533" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#5eb0ff" text-anchor="middle" >agent:mcp</text>
+<text x="414" y="534" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#8e8e96" text-anchor="start" letter-spacing="0.4">UPDATE</text>
+<text x="472" y="535" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14.5" font-weight="500" fill="#5eb0ff" text-anchor="start" >people/Grace Hopper.md</text>
+<text x="324" y="560" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#a1a1a8" text-anchor="start" >Add benchmark result from the kickoff follow-up</text>
+<text x="324.0" y="586" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#8e8e96" text-anchor="start" letter-spacing="0.6">CURRENT</text>
+<rect x="324.0" y="596" width="398.0" height="80" rx="8" fill="#17181b" stroke="rgba(255,255,255,0.08)"/>
+<text x="338.0" y="618" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="400" fill="#f2f2f5" text-anchor="start" ># Grace Hopper</text>
+<text x="338.0" y="638" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="400" fill="#f2f2f5" text-anchor="start" >Works on search ranking.</text>
+<text x="738.0" y="586" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#8e8e96" text-anchor="start" letter-spacing="0.6">PROPOSED</text>
+<rect x="738.0" y="596" width="398.0" height="80" rx="8" fill="#17181b" stroke="rgba(255,255,255,0.08)"/>
+<text x="752.0" y="618" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="400" fill="#f2f2f5" text-anchor="start" ># Grace Hopper</text>
+<text x="752.0" y="638" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="400" fill="#f2f2f5" text-anchor="start" >Works on search ranking.</text>
+<text x="752.0" y="658" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="400" fill="#f2f2f5" text-anchor="start" >## Recent</text>
+</g>
+</g>
+<!-- Scene 5: activity feed -->
+<g class="scAct">
+<g class="feedshift">
+<rect x="318" y="190" width="128" height="22" rx="11.0" fill="rgba(10,132,255,0.16)"/><text x="382.0" y="205" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#5eb0ff" text-anchor="middle" >agent:maintenance</text><text x="456" y="207" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#a1a1a8">created <tspan fill="#5eb0ff">Glossary.md</tspan></text><text x="1142" y="207" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#8e8e96" text-anchor="end" >12/18/2026, 11:43:02 AM</text><line x1="308" y1="224" x2="1152" y2="224" stroke="rgba(255,255,255,0.08)"/>
+<rect x="318" y="234" width="72" height="22" rx="11.0" fill="rgba(10,132,255,0.16)"/><text x="354.0" y="249" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#5eb0ff" text-anchor="middle" >agent:mcp</text><text x="400" y="251" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#a1a1a8">created <tspan fill="#5eb0ff">ideas/Search FAQ.md</tspan></text><text x="1142" y="251" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#8e8e96" text-anchor="end" >12/18/2026, 11:42:17 AM</text><line x1="308" y1="268" x2="1152" y2="268" stroke="rgba(255,255,255,0.08)"/>
+<rect x="318" y="278" width="52" height="22" rx="11.0" fill="#3a3d44"/><text x="344.0" y="293" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#f2f2f5" text-anchor="middle" >human</text><text x="380" y="295" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#a1a1a8">created <tspan fill="#5eb0ff">ideas/Quarterly Goals.md</tspan></text><text x="1142" y="295" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#8e8e96" text-anchor="end" >12/18/2026, 11:42:13 AM</text><line x1="308" y1="312" x2="1152" y2="312" stroke="rgba(255,255,255,0.08)"/>
+<rect x="318" y="322" width="72" height="22" rx="11.0" fill="rgba(10,132,255,0.16)"/><text x="354.0" y="337" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#5eb0ff" text-anchor="middle" >agent:mcp</text><text x="400" y="339" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#a1a1a8">updated <tspan fill="#5eb0ff">projects/Launch Plan.md</tspan></text><text x="1142" y="339" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#8e8e96" text-anchor="end" >12/18/2026, 11:42:13 AM</text><line x1="308" y1="356" x2="1152" y2="356" stroke="rgba(255,255,255,0.08)"/>
+</g>
+<g class="newrow"><rect x="308" y="180" width="844" height="44" fill="rgba(10,132,255,0.16)" class="newflash"/><rect x="318" y="190" width="72" height="22" rx="11.0" fill="rgba(10,132,255,0.16)"/><text x="354.0" y="205" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#5eb0ff" text-anchor="middle" >agent:mcp</text><text x="400" y="207" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#a1a1a8">updated <tspan fill="#5eb0ff">ideas/Retrieval Notes.md</tspan></text><text x="1142" y="207" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#8e8e96" text-anchor="end" >12/18/2026, 11:43:40 AM</text><line x1="308" y1="224" x2="1152" y2="224" stroke="rgba(255,255,255,0.08)"/></g>
+<rect x="308" y="428" width="844" height="96" rx="12" fill="#26282d" stroke="rgba(255,255,255,0.08)"/>
+<text x="326" y="458" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#f2f2f5" text-anchor="start" >Every write is attributed</text>
+<text x="326" y="482" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#a1a1a8">Each write records its <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" fill="#f2f2f5">X-Actor</tspan> in <tspan font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" fill="#f2f2f5">.fsbrain/audit.jsonl</tspan> and streams to the UI over SSE.</text>
+<text x="326" y="504" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" fill="#a1a1a8"><tspan fill="#f2f2f5">human</tspan> = you in the web UI · <tspan fill="#5eb0ff">agent:*</tspan> = an MCP agent, the maintenance scan, or the feedback loop.</text>
+</g>
+<g class="cur1"><path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.5 11.7 L13.4 11.7 Z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></g>
+<g class="cur3"><path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.5 11.7 L13.4 11.7 Z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></g>
+<g class="cur4"><path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.5 11.7 L13.4 11.7 Z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></g>
+</g>
+<!-- Caption footer + progress dots -->
+<line x1="16" y1="700" x2="1184" y2="700" stroke="rgba(255,255,255,0.15)"/>
+<path d="M16 700 H1184 V776 Q1184 788 1172 788 H28 Q16 788 16 776 Z" fill="#111215"/>
+<g class="cap0"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >1 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Read &amp; write plain markdown</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >GitHub-style tree · GFM tables, math, Mermaid · clickable [[wikilinks]] · #tags · ^block anchors · backlinks</text></g>
+<g class="cap1"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >2 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >⌘K search — Text · Semantic · Hybrid</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Hybrid fuses keyword + semantic rankings (RRF). Offline TF-IDF by default; real embeddings are opt-in.</text></g>
+<g class="cap2"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >3 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Knowledge graph</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Every [[wikilink]] is an edge; frontmatter like owner: / attendees: becomes a typed edge; nodes coloured by type:.</text></g>
+<g class="cap3"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >4 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Review queue — agents propose, you decide</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Agent edits arrive as proposals with a before/after view. Approve applies it, reject discards it — only a human resolves.</text></g>
+<g class="cap4"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >5 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Activity — every write is attributed</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >A live audit feed of human vs agent:* writes, streamed over SSE as they happen.</text></g>
+<circle cx="1086" cy="733" r="4" fill="#3a3d44"/>
+<circle cx="1104" cy="733" r="4" fill="#3a3d44"/>
+<circle cx="1122" cy="733" r="4" fill="#3a3d44"/>
+<circle cx="1140" cy="733" r="4" fill="#3a3d44"/>
+<circle cx="1158" cy="733" r="4" fill="#3a3d44"/>
+<g class="dot"><circle cx="1086" cy="733" r="4.5" fill="#0a84ff"/></g>
+</svg>
