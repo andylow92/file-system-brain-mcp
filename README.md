@@ -89,7 +89,7 @@ release. Every PR runs tests, lint, build, and format checks in CI
 | Provenance + review queue                                                  | ✅ Shipped              | Audit log, Activity tab, proposals that only a human can approve                                           |
 | Self-improvement loops                                                     | ✅ Shipped              | Maintenance scan, outreach feedback loop, skill notes, question log, review-queue learning                 |
 | Skill curator                                                              | 🟡 Phase 1, report-only | Flags incomplete, duplicate, and stale skills. Phases 2–3 are designed in `docs/skill-curator-proposal.md` |
-| Integrations                                                               | 🧩 Optional             | RocketReach prospect research (off by default); OpenRouter for "Fix Format" and optional `think` synthesis |
+| Integrations                                                               | 🧩 Optional             | OpenRouter for "Fix Format" and optional `think` synthesis                                                 |
 | Multi-user auth, Git sync / history, attachments, real-time collab, mobile | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                         |
 
 **What's next** (all optional, tracked in [`docs/implementation.md`](docs/implementation.md)):
@@ -318,36 +318,6 @@ vault tools (`list_notes`, `read_note`, `create_note`, `patch_note`,
 > `npm run start:agent` without `CONTENT_ROOT` set will now read the new
 > path. Set `CONTENT_ROOT=./content` (in `apps/api/.env` or your shell) to
 > keep the old location.
-
----
-
-## Optional integrations
-
-### RocketReach (prospect research)
-
-An **opt-in** integration that lets connected agents run structured, auditable
-prospect research. It is **disabled by default** — vaults that do no prospect
-research never see the tools or get asked to configure anything.
-
-- **Enable it** from the web UI: the ⚙ **Settings** button in the top bar →
-  **Integrations** → toggle RocketReach on, paste your
-  [RocketReach API key](https://rocketreach.co/api), and **Test connection**. The
-  key is stored only in `<vault>/.fsbrain/integrations.json` (owner-only, never in
-  a note, never committed) and is never shown again once saved.
-- **Then restart the MCP server** (`npm run start:agent`) and reconnect your
-  agent. The server decides which tools to register at startup, so the
-  `rocketreach_*` tools do not appear in an already-running session. Turning the
-  integration _off_ needs no restart — calls fail closed immediately.
-- **Agent tools** (exposed only while enabled): `rocketreach_get_account_status`,
-  `rocketreach_start_intake` (standardized intake questions to ask before
-  spending credits), `rocketreach_search_contacts` (search-only — no paid
-  lookups), and `rocketreach_lookup_contacts` (paid enrichment, which **requires
-  an explicit `maxLookups` cap** and never exceeds it).
-- **Safety:** every call **fails closed** if the integration is disabled or the
-  key is missing — even if it was turned off after the MCP server started. API
-  keys are redacted from all responses, errors, and logs. Runs can be saved into
-  the vault as `prospects/…` notes with full provenance (actor, timestamp,
-  normalized parameters, credit deltas).
 
 ---
 
