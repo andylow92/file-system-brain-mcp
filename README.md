@@ -288,9 +288,10 @@ access to the app's DOM, storage, cookies, or APIs. Its document starts with a
 CSP that blocks every network load (`default-src 'none'; style-src
 'unsafe-inline'; img-src data:; font-src data:; form-action 'none'`). A light
 sanitiser adds defense in depth: it strips scripts, handlers, `<link>`, author
-`<base>`, and `meta http-equiv`, and retargets links so a click can't navigate
-the frame (the one thing the browser layer alone would still allow, for links
-that explicitly target the frame). `npm run test:browser` proves all of this in
+`<base>`, `meta http-equiv`, and SVG animation (SMIL) that would rewrite a link's
+`href` / `target`, and retargets links so a click can't navigate the frame (the
+one thing the browser layer alone would still allow, for links that target the
+frame itself). `npm run test:browser` proves all of this in
 real Chromium. Agents list HTML with the `list_documents` MCP tool and read it
 with `read_note`; `list_notes` stays markdown-only.
 

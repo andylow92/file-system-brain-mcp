@@ -128,6 +128,30 @@ describe('buildSandboxedSrcdoc', () => {
     expect(doc.getElementById('no-href')?.hasAttribute('target')).toBe(false);
   });
 
+  it('drops SVG animation that would rewrite a link, keeps harmless animation', () => {
+    const { doc } = build(
+      [
+        '<svg xmlns:xlink="http://www.w3.org/1999/xlink">',
+        '<a id="a" href="#s"><set id="href" attributeName="href" to="https://evil.example/"/></a>',
+        '<a id="b" href="https://evil.example/"><set id="target" attributeName=" TARGET " to="_self"/></a>',
+        '<a id="c" xlink:href="#s"><animate id="xlink" attributeName="xlink:href" values="https://evil.example/"/></a>',
+        '<a id="d"><animateMotion id="motion" attributeName="href" path="M0,0"/></a>',
+        '<set id="remote" href="#a" attributeName="href" to="https://evil.example/"/>',
+        '<circle r="5"><animate id="fade" attributeName="opacity" values="0;1" dur="1s"/>',
+        '<animateTransform id="spin" attributeName="transform" type="rotate" to="90"/></circle>',
+        '</svg>',
+      ].join(''),
+    );
+
+    for (const id of ['href', 'target', 'xlink', 'motion', 'remote']) {
+      expect(doc.getElementById(id), id).toBeNull();
+    }
+    expect(doc.getElementById('a')?.getAttribute('target')).toBe('_self');
+    expect(doc.getElementById('b')?.getAttribute('target')).toBe('_blank');
+    expect(doc.getElementById('fade')?.getAttribute('attributeName')).toBe('opacity');
+    expect(doc.getElementById('spin')?.getAttribute('attributeName')).toBe('transform');
+  });
+
   it('keeps the document design: styles, inline styles, classes, text, data images, svg', () => {
     const { doc } = build(
       [

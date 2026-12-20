@@ -14,7 +14,8 @@
  *    work anyway (scripts, inline handlers, `javascript:` URLs, `<link>`,
  *    author `<base>`, `meta http-equiv`) and pin link targets so a click can't
  *    navigate the frame: in-page `#fragment` links scroll in place, every other
- *    link becomes a popup the sandbox blocks.
+ *    link becomes a popup the sandbox blocks. SVG animation (SMIL) that would
+ *    rewrite a link's `href` / `target` after pinning is dropped too.
  *
  * Security must never depend on layer 2.
  *
@@ -32,6 +33,22 @@ export const HTML_PREVIEW_SANDBOX = '';
 
 const REMOVED_ELEMENTS = new Set(['script', 'base', 'link']);
 const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'xlink:href']);
+/** SVG animation elements (lower-cased): SMIL runs without scripts, so the sandbox doesn't stop it. */
+const SMIL_ELEMENTS = new Set(['set', 'animate', 'animatemotion', 'animatetransform']);
+
+/**
+ * SMIL that rewrites a link's `href` / `target` (under any prefix, e.g. `xlink:href`)
+ * would undo the target pinned below once the frame renders, so a click could
+ * navigate the frame after all. Harmless animations (opacity, transforms…) stay.
+ */
+function animatesLinkAttribute(element: Element): boolean {
+  if (!SMIL_ELEMENTS.has(element.localName.toLowerCase())) {
+    return false;
+  }
+  const name = (element.getAttribute('attributeName') ?? '').trim().toLowerCase();
+  const localName = name.slice(name.lastIndexOf(':') + 1);
+  return localName === 'href' || localName === 'target';
+}
 
 /** Browsers ignore whitespace and control characters around/inside a URL scheme. */
 function isJavascriptUrl(value: string): boolean {
@@ -59,7 +76,11 @@ function collectElements(root: ParentNode): Element[] {
 
 function sanitizeElement(element: Element): void {
   const tag = element.localName;
-  if (REMOVED_ELEMENTS.has(tag) || (tag === 'meta' && element.hasAttribute('http-equiv'))) {
+  if (
+    REMOVED_ELEMENTS.has(tag) ||
+    (tag === 'meta' && element.hasAttribute('http-equiv')) ||
+    animatesLinkAttribute(element)
+  ) {
     element.remove();
     return;
   }

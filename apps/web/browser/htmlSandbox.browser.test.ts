@@ -234,6 +234,15 @@ function attackDocument(): string {
 <button id="handler" type="button" onclick="document.body.dataset.clicked = 'yes'; fetch('${at}/x-onclick')">handler</button>
 </p>
 <div><template shadowrootmode="open"><a id="link-shadow" href="${at}/x-shadow-link" target="_self">shadow</a><img src="${at}/x-shadow-img" alt=""></template></div>
+<!-- SVG animation (SMIL) runs without scripts: it must not re-point a link after its target is pinned. -->
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="500" height="24">
+<a id="smil-href" href="#section"><set attributeName="href" to="${at}/x-smil-href"/><rect width="90" height="24"/></a>
+<a id="smil-target" href="${at}/x-smil-target"><set attributeName="target" to="_self"/><rect x="100" width="90" height="24"/></a>
+<a id="smil-xlink-href" xlink:href="#section"><animate attributeName="xlink:href" values="${at}/x-smil-xlink-href;${at}/x-smil-xlink-href" dur="60s"/><rect x="200" width="90" height="24"/></a>
+<a id="smil-no-href"><set attributeName="href" to="${at}/x-smil-no-href"/><rect x="300" width="90" height="24"/></a>
+<a id="smil-remote" href="#section"><rect x="400" width="90" height="24"/></a>
+<set href="#smil-remote" attributeName="href" to="${at}/x-smil-remote"/>
+</svg>
 <h2 id="section">Section</h2>
 </body>
 </html>`;
@@ -274,6 +283,11 @@ describe('sandboxed HTML preview — security (real Chromium)', () => {
         '#handler',
         '#link-shadow',
         '#link-ping',
+        '#smil-href',
+        '#smil-target',
+        '#smil-xlink-href',
+        '#smil-no-href',
+        '#smil-remote',
       ]) {
         await clickInFrame(harness, selector);
       }
@@ -297,10 +311,11 @@ describe('sandboxed HTML preview — security (real Chromium)', () => {
   });
 
   it('holds with the sanitiser bypassed: sandbox + CSP alone block scripts, loads, forms, popups, and escapes', async () => {
-    // Defense in depth: the browser layer must hold on its own. Only explicit
-    // `target="_self"` links (#link-self, #link-shadow) can navigate the frame
-    // itself on a click; neutralising those is the sanitiser's one security
-    // job, proven by the test above.
+    // Defense in depth: the browser layer must hold on its own. Only links that
+    // target the frame itself — explicit `target="_self"` (#link-self,
+    // #link-shadow) and SVG links re-pointed by SMIL (#smil-*) — can navigate
+    // it on a click; neutralising those is the sanitiser's one security job,
+    // proven by the test above.
     const harness = await openPreview(withoutSanitizer(attackDocument()));
     try {
       await expect(harness.page.frameLocator('#doc').locator('#title').textContent()).resolves.toBe(

@@ -28,9 +28,10 @@ _Last updated: 2026-11-27 (read-only HTML documents + contextual tab accents, #1
 > navigation) whose document starts with a no-network CSP; a light, pure
 > sanitiser (`apps/web/src/html/sandbox.ts` — `buildSandboxedSrcdoc`, also
 > recursing into `<template>` content) strips scripts/handlers/`<link>`/`<base>`/
-> `meta http-equiv`/`javascript:` URLs and retargets links so a click can't
-> navigate the frame. `HtmlPreviewPane` adds a read-only Source view and a
-> raw-source fallback; Split/Edit stay visible but `aria-disabled` with a
+> `meta http-equiv`/`javascript:` URLs, drops SVG animation (SMIL `set` /
+> `animate*`) that would rewrite a link's `href` / `target` after pinning, and
+> retargets links so a click can't navigate the frame. `HtmlPreviewPane` adds a
+> read-only Source view and a raw-source fallback; Split/Edit stay visible but `aria-disabled` with a
 > Read-only chip; the tree shows an HTML icon + badge and disables
 > rename/delete/drag; the top bar reads Read-only. **Tabs:** WAI-ARIA tabs with
 > manual activation (roving tabindex, arrows/Home/End, Enter/Space,
