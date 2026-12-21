@@ -217,7 +217,7 @@ widths, and show its own name and colour.
 
 ### H2 — Agents (and humans) can write HTML
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #118
 
 **Depends on:** H0
 
