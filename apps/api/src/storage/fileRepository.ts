@@ -21,11 +21,14 @@ export interface DeleteOptions {
 
 export interface FileRepository {
   createDirectory(logicalPath: string): Promise<void>;
+  createDocumentFile(logicalPath: string, content: string): Promise<void>;
+  updateDocumentFile(logicalPath: string, content: string): Promise<void>;
   createMarkdownFile(logicalPath: string, content?: string): Promise<void>;
   readMarkdownFile(logicalPath: string): Promise<string>;
   updateMarkdownFile(logicalPath: string, content: string): Promise<void>;
   moveMarkdownFile(fromLogicalPath: string, toLogicalPath: string): Promise<void>;
-  deletePath(logicalPath: string, options?: DeleteOptions): Promise<void>;
+  /** Returns the deleted file's format, or undefined for a directory. */
+  deletePath(logicalPath: string, options?: DeleteOptions): Promise<DocumentFormat | undefined>;
   listTree(logicalPath?: string): Promise<TreeNode[]>;
 }
 
@@ -87,7 +90,7 @@ export function createFileRepository(pathResolver: PathResolver): FileRepository
         continue;
       }
 
-      // Supported documents only: markdown notes plus read-only HTML
+      // Supported documents only: markdown notes plus HTML
       // (`.html` / `.htm`). Every other extension stays out of the tree.
       const format = entry.isFile() ? documentFormatForPath(entry.name) : null;
       if (format) {
@@ -110,15 +113,21 @@ export function createFileRepository(pathResolver: PathResolver): FileRepository
   }
 
   async function createMarkdownFile(logicalPath: string, content = ''): Promise<void> {
-    const absolutePath = pathResolver.resolveMarkdownPath(logicalPath);
-    const existing = await statOrUndefined(absolutePath);
+    pathResolver.resolveMarkdownPath(logicalPath);
+    await createDocumentFile(logicalPath, content);
+  }
 
-    if (existing) {
-      throw new StoragePathError('File already exists');
-    }
-
+  async function createDocumentFile(logicalPath: string, content: string): Promise<void> {
+    const { absolutePath } = pathResolver.resolveDocumentPath(logicalPath);
     await fs.mkdir(path.dirname(absolutePath), { recursive: true });
-    await fs.writeFile(absolutePath, content, 'utf8');
+    try {
+      await fs.writeFile(absolutePath, content, { encoding: 'utf8', flag: 'wx' });
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+        throw new StoragePathError('File already exists');
+      }
+      throw error;
+    }
   }
 
   async function readMarkdownFile(logicalPath: string): Promise<string> {
@@ -133,11 +142,18 @@ export function createFileRepository(pathResolver: PathResolver): FileRepository
   }
 
   async function updateMarkdownFile(logicalPath: string, content: string): Promise<void> {
-    const absolutePath = pathResolver.resolveMarkdownPath(logicalPath);
+    pathResolver.resolveMarkdownPath(logicalPath);
+    await updateDocumentFile(logicalPath, content);
+  }
+
+  async function updateDocumentFile(logicalPath: string, content: string): Promise<void> {
+    const { absolutePath, format } = pathResolver.resolveDocumentPath(logicalPath);
     const stat = await statOrUndefined(absolutePath);
 
     if (!stat || !stat.isFile()) {
-      throw new StoragePathError('Markdown file does not exist');
+      throw new StoragePathError(
+        format === 'html' ? 'HTML file does not exist' : 'Markdown file does not exist',
+      );
     }
 
     await fs.writeFile(absolutePath, content, 'utf8');
@@ -161,7 +177,10 @@ export function createFileRepository(pathResolver: PathResolver): FileRepository
     await fs.rename(sourcePath, destinationPath);
   }
 
-  async function deletePath(logicalPath: string, options: DeleteOptions = {}): Promise<void> {
+  async function deletePath(
+    logicalPath: string,
+    options: DeleteOptions = {},
+  ): Promise<DocumentFormat | undefined> {
     const normalized = pathResolver.normalizeLogicalPath(logicalPath);
     if (!normalized) {
       throw new StoragePathError('Refusing to delete storage root');
@@ -186,15 +205,15 @@ export function createFileRepository(pathResolver: PathResolver): FileRepository
       return;
     }
 
-    if (!absolutePath.toLowerCase().endsWith('.md')) {
-      throw new StoragePathError('Only .md files can be deleted');
-    }
-
+    const { format } = pathResolver.resolveDocumentPath(normalized);
     await fs.unlink(absolutePath);
+    return format;
   }
 
   return {
     createDirectory,
+    createDocumentFile,
+    updateDocumentFile,
     createMarkdownFile,
     readMarkdownFile,
     updateMarkdownFile,

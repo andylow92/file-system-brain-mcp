@@ -171,7 +171,7 @@ Expect small docs conflicts there, and resolve them by keeping both sides.
 
 ### H1 — Viewer: full screen, device widths, document title, colour tint
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #117
 
 **Depends on:** H0
 
@@ -217,7 +217,7 @@ widths, and show its own name and colour.
 
 ### H2 — Agents (and humans) can write HTML
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #118
 
 **Depends on:** H0
 
