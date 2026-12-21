@@ -272,7 +272,7 @@ hand.
 
 ### H3 — Make HTML searchable
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #119
 
 **Depends on:** H0
 
