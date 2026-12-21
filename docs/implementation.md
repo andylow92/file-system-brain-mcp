@@ -5,7 +5,7 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-11-27 (read-only HTML documents + contextual tab accents, #112)_
+_Last updated: 2026-12-21 (read-only HTML documents + contextual tab accents, #112)_
 
 > **Latest change.** **Read-only HTML documents + contextual tab accents**
 > (#112). `.html` / `.htm` files now sit beside markdown as a **read-only
@@ -48,6 +48,32 @@ _Last updated: 2026-11-27 (read-only HTML documents + contextual tab accents, #1
 > fresh-clone e2e; `apps/web` `sandbox.test.ts`, `HtmlPreviewPane.test.tsx`,
 > `FileViewerTabs.test.tsx`, `tabAccents.test.ts`, App/GlobalLayout cases, and
 > `browser/htmlSandbox.browser.test.ts`.
+
+> **2026-12-18.** **Removed the RocketReach prospect-research integration.**
+> It was the only thing in the `integrations` layer, so the whole layer went with
+> it: the `/api/integrations/*` routes, the RocketReach HTTPS client, and the
+> `.fsbrain/integrations.json` settings store (`apps/api`); the opt-in
+> `rocketreach_*` MCP tools and their startup probe (`apps/mcp`);
+> `integrations.ts` (`@repo/shared`); and the web RocketReach settings panel.
+> The Settings dialog now renders the OpenRouter (AI formatting) panel directly,
+> with no tab bar. The 27 core MCP tools at the time and the outreach feedback loop
+> (`run_feedback`) were unchanged. Vaults that had RocketReach enabled keep a
+> leftover `.fsbrain/integrations.json` holding the API key in plain text
+> (owner-only permissions). Nothing reads or deletes it any more, so remove it by
+> hand. Any generated `prospects/*.md` notes are user data and stay in place.
+
+> **Latest change.** **README UI tour + project status** (docs only, no code
+> change). The README now opens with an animated SVG walkthrough of the web UI
+> (`docs/assets/ui-tour.svg`: Preview → ⌘K hybrid search → Graph → approving a
+> proposal in Review → live Activity). It is plain shapes plus CSS keyframes with
+> no script, so it animates inside GitHub's `<img>`. Below it is a click-to-expand
+> gallery of real screenshots (`docs/assets/screenshots/*.jpg`, taken from
+> `npm run dev:web` on a sample vault) and a **Project status** table that
+> summarizes this file (shipped / opt-in / Phase 1 / not built, plus what's next).
+> The stale README roadmap entry that still listed real embeddings as unbuilt is
+> gone, and the clone URL now points at `andylow92/file-system-brain-mcp`. These
+> are hand-maintained assets: when the UI visibly changes (tabs, layout,
+> colours), refresh the screenshots and the SVG so the README doesn't drift.
 
 > **Latest change.** **Embedding retrieval eval.** The embedding engine now has a
 > regression harness, closing the last open piece of #13. It runs in two layers.
@@ -725,6 +751,12 @@ polish, mobile, and multi-device sync are **explicitly deprioritized** for now.
     `GraphView.test.tsx` (renders nodes from `/api/graph`, click opens a note).
 
 ### Next up (open, in priority order)
+
+> **Active agent track — HTML documents.** Building on PR #113 (read-only HTML),
+> the next work is broken into agent-sized tasks `H0`–`H8`, with dependencies,
+> file ownership, and parallel waves, on the task board
+> [`agent-roadmap.md`](agent-roadmap.md). Agents pick up work there and flip each
+> task to ✅ when its PR is opened; the outcome is recorded here as it lands.
 
 The planned roadmap is complete, and with schema packs (#19) shipped the entire
 gbrain-inspired "Brain ideas" sequence (#15–22) is done too. Both original
