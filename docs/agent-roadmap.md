@@ -144,7 +144,7 @@ Expect small docs conflicts there, and resolve them by keeping both sides.
 
 ### H0 — Land PR #113 (read-only HTML documents)
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #113
 
 **Depends on:** —
 
