@@ -23,6 +23,7 @@ Always orient yourself using these documents before acting:
 | You want to know...                              | Read this                                                        |
 | ------------------------------------------------ | ---------------------------------------------------------------- |
 | What exists, what's done, what's next            | [`docs/implementation.md`](docs/implementation.md)               |
+| **Which task to pick up next (task board)**      | [`docs/agent-roadmap.md`](docs/agent-roadmap.md)                 |
 | How to run, test, and validate the app           | [`docs/implementation.md`](docs/implementation.md) → _Commands_  |
 | Manual integration checks                        | [`docs/integration-test-plan.md`](docs/integration-test-plan.md) |
 | Backend API endpoints + request/response shapes  | [`apps/api/README.md`](apps/api/README.md)                       |
@@ -32,6 +33,31 @@ Always orient yourself using these documents before acting:
 
 `docs/implementation.md` is the **source of truth for project state**. When you
 finish a unit of work, update it (see _Goal-driven execution_ below).
+
+---
+
+## Agent roadmap: read it, execute it, report when done
+
+Open work for agents lives on a task board:
+[`docs/agent-roadmap.md`](docs/agent-roadmap.md). **Every agent reads it at the
+start of a session**, before writing code.
+
+- **Assigned a task ID** (e.g. `H2`)? Do that task exactly as scoped there.
+- **Told to "work on the roadmap"** with no ID? Take the first ⬜ task whose
+  dependencies are all ✅ on `main`. If none is ready, report `BLOCKED` and stop.
+- **Doing unrelated work?** Still check the board's file-ownership table, so you
+  don't edit files a parallel task owns.
+- **Finished a task?** Follow the board's _Definition of done_:
+  - run the checks;
+  - update the docs;
+  - flip **only your task's** Status line to `✅ Done — PR #<n>`;
+  - open a PR.
+
+  Then end your session with the board's `DONE:` report, or `BLOCKED:` if you
+  couldn't finish.
+
+The board's decisions and security ground rules are settled. Don't re-decide
+them in a task; raise a question in your report instead.
 
 ---
 
@@ -336,7 +362,9 @@ person`). `GET /api/schema` (and the `schema_pack` MCP tool) returns
 
 **Not yet built (next):** see the roadmap in `docs/implementation.md` — the
 core retrieval and self-improvement surface (search, embeddings, RAG, `think`,
-maintenance, feedback) is now in place.
+maintenance, feedback) is now in place. Active agent work (the HTML documents
+track, `H0`–`H8`) is on the task board in
+[`docs/agent-roadmap.md`](docs/agent-roadmap.md).
 
 ---
 
