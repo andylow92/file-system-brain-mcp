@@ -48,6 +48,8 @@ export function App() {
   const [tree, setTree] = useState<FileNode[]>([]);
   const [treeLoading, setTreeLoading] = useState(true);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  // Browsing folders leaves the current file and its unsaved draft intact.
+  const [galleryPath, setGalleryPath] = useState<string>();
   const [savedFiles, setSavedFiles] = useState<Record<string, RemoteFile>>({});
   const [draftContents, setDraftContents] = useState<Record<string, string>>({});
   const [modalState, setModalState] = useState<AppModalState | null>(null);
@@ -242,6 +244,10 @@ export function App() {
     }
 
     const previousPath = selectedFilePath;
+    if (galleryPath) {
+      setGalleryPath(undefined);
+      setActiveTab('preview');
+    }
     setSelectedFilePath(nextPath);
 
     try {
@@ -369,8 +375,10 @@ export function App() {
         tree={tree}
         treeLoading={treeLoading}
         selectedFilePath={selectedFilePath ?? undefined}
+        galleryPath={galleryPath}
+        onSelectFolder={setGalleryPath}
         isDirty={hasUnsavedChanges}
-        onSelectFile={handleSelectFile}
+        onSelectFile={galleryPath ? navigateToFile : handleSelectFile}
         onSave={saveCurrentFile}
         onCreateFile={async (path) => {
           setSelectedFilePath(path);
@@ -401,6 +409,11 @@ export function App() {
           try {
             await renamePath(fromPath, toPath);
             await refreshTree();
+            setGalleryPath((path) =>
+              path && (path === fromPath || path.startsWith(`${fromPath}/`))
+                ? toPath + path.slice(fromPath.length)
+                : path,
+            );
             bumpActivity();
             setSelectedFilePath(remappedPath ?? null);
 
@@ -438,6 +451,9 @@ export function App() {
           try {
             await deletePath(path, recursive);
             await refreshTree();
+            setGalleryPath((folder) =>
+              folder === path || folder?.startsWith(`${path}/`) ? undefined : folder,
+            );
             bumpActivity();
 
             if (previousSelected === path) {

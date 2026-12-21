@@ -306,6 +306,68 @@ describe('App', () => {
       );
     }
 
+    it('switches galleries from the tree and opens a card in Preview even from Source', async () => {
+      vi.mocked(filesApi.fetchTree).mockResolvedValue([
+        { name: 'first.html', path: 'first.html', isDirectory: false, format: 'html' },
+        ...['Reports', 'Archive'].map((name) => ({
+          name,
+          path: name,
+          isDirectory: true,
+          children: [{ name: 'index.htm', path: `${name}/index.htm`, isDirectory: false }],
+        })),
+      ]);
+      vi.mocked(filesApi.fetchFile).mockImplementation(async (path) =>
+        remote(path, `<title>${path}</title>`, 'html'),
+      );
+      renderApp();
+      fireEvent.click(await screen.findByRole('treeitem', { name: /first\.html/ }));
+      await screen.findByTitle('first.html — HTML preview');
+      fireEvent.click(screen.getByRole('tab', { name: 'Source' }));
+      const reports = screen.getByRole('treeitem', { name: 'Reports' });
+      fireEvent.keyDown(reports, { key: 'Enter' });
+      expect(reports).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.getByRole('heading', { name: 'Reports' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Archive' }));
+      expect(screen.getByRole('heading', { name: 'Archive' })).toBeInTheDocument();
+      expect(filesApi.fetchFile).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole('button', { name: 'index.htm' }));
+      expect(await screen.findByTitle('Archive/index.htm — HTML preview')).toHaveAttribute(
+        'sandbox',
+        '',
+      );
+      expect(screen.getByRole('tab', { name: 'Preview' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.queryByRole('region', { name: 'HTML gallery' })).toBeNull();
+      expect(filesApi.fetchFile).toHaveBeenLastCalledWith('Archive/index.htm');
+    });
+
+    it('keeps the draft while browsing folders and respects cancelled card navigation', async () => {
+      vi.mocked(filesApi.fetchTree).mockResolvedValue([
+        { name: 'note.md', path: 'note.md', isDirectory: false },
+        {
+          name: 'Reports',
+          path: 'Reports',
+          isDirectory: true,
+          children: [{ name: 'q3.html', path: 'Reports/q3.html', isDirectory: false }],
+        },
+      ]);
+      vi.mocked(filesApi.fetchFile).mockResolvedValue(remote('note.md', '# Saved', 'markdown'));
+      renderApp();
+      fireEvent.click(await screen.findByRole('treeitem', { name: 'note.md' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Edit' }));
+      const editor = await screen.findByRole('textbox', { name: 'Markdown source' });
+      await waitFor(() => expect(editor).toHaveValue('# Saved'));
+      fireEvent.change(editor, { target: { value: '# Draft' } });
+      fireEvent.click(screen.getByRole('treeitem', { name: 'Reports' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'q3.html' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+      expect(filesApi.fetchFile).toHaveBeenCalledTimes(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Back to viewer' }));
+      expect(await screen.findByRole('textbox', { name: 'Markdown source' })).toHaveValue(
+        '# Draft',
+      );
+    });
+
     it('opens read-only: sandboxed preview and raw source, editing unavailable, then back to markdown', async () => {
       mockVault();
       renderApp();
