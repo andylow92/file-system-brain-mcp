@@ -211,12 +211,12 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
   register(
     'list_notes',
     'List all markdown note paths in the vault (optionally under a subtree). ' +
-      'Read-only HTML documents are listed separately by `list_documents`.',
+      'HTML documents are listed separately by `list_documents`.',
     { path: z.string().optional().describe('Subtree path; omit for the whole vault.') },
     tool(async ({ path: subtree }: { path?: string }) => {
       const query = subtree ? `?path=${encodeURIComponent(subtree)}` : '';
       const tree = await apiRequest<FileNode[]>(`/api/tree${query}`);
-      // Markdown notes only — read-only HTML documents are listed by `list_documents`.
+      // Markdown notes only — HTML documents are listed by `list_documents`.
       const paths = flattenDocuments(tree)
         .filter((document) => document.format === 'markdown')
         .map((document) => document.path);
@@ -229,9 +229,8 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
     'List every supported document in the vault (optionally under a subtree) with ' +
       'its `format` and `mimeType`: markdown notes (`markdown`, text/markdown) and ' +
       'HTML documents (`html`, text/html — `.html` / `.htm`). Read any of them with ' +
-      '`read_note`, which returns the original source verbatim. HTML documents are ' +
-      'read-only (create/update/patch/move/delete are markdown-only) and are not ' +
-      'indexed for search, wikilinks, backlinks, or the graph. Returns ' +
+      '`read_note`, which returns the original source verbatim. Use `propose_edit` ' +
+      'for HTML reports intended for human review. Returns ' +
       '{ documents: [{ path, format, mimeType }] }.',
     { path: z.string().optional().describe('Subtree path; omit for the whole vault.') },
     tool(async ({ path: subtree }: { path?: string }) => {
@@ -250,8 +249,7 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
     'Read a document by its logical path, or a markdown note by its stable id. ' +
       'Returns the source plus `etag`, `lastModified`, `format` ("markdown" | ' +
       '"html") and `mimeType`; markdown notes also carry their frontmatter `id`. ' +
-      'Works for read-only HTML documents (`.html` / `.htm`, see `list_documents`), ' +
-      'returned verbatim — the block, patch, update, and move tools are markdown-only.',
+      'HTML documents (.html / .htm) are returned verbatim. Block reads and patch_note require Markdown.',
     {
       path: z.string().optional().describe('Logical path, e.g. "notes/idea.md" or "report.html".'),
       id: z.string().optional().describe('Stable note id from frontmatter `id:`.'),
@@ -311,10 +309,10 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'create_note',
-    'Create a new markdown note. Fails if it already exists.',
+    'Create Markdown (.md) or HTML (.html / .htm, up to 5 MiB). Returns format. Fails if it already exists. Propose human-facing reports with propose_edit.',
     {
-      path: z.string().describe('Logical path ending in .md.'),
-      content: z.string().default('').describe('Initial markdown content.'),
+      path: z.string().describe('Logical path ending in .md, .html, or .htm.'),
+      content: z.string().default('').describe('Initial document source.'),
     },
     tool(async ({ path: notePath, content }: { path: string; content: string }) => {
       return apiRequest('/api/file', {
@@ -327,7 +325,7 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'update_note',
-    'Overwrite an existing note. Pass the current etag for safe optimistic-concurrency writes.',
+    'Overwrite Markdown (.md) or HTML (.html / .htm, up to 5 MiB). Returns format. Pass the current etag to reject stale writes.',
     {
       path: z.string(),
       content: z.string(),
@@ -575,33 +573,47 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'move_path',
-    'Move or rename a note or folder.',
-    { fromPath: z.string(), toPath: z.string() },
-    tool(async ({ fromPath, toPath }: { fromPath: string; toPath: string }) => {
-      return apiRequest('/api/path', {
-        method: 'PATCH',
-        body: JSON.stringify({ fromPath, toPath }),
-        actor: true,
-      });
-    }),
+    'Move or rename Markdown (.md), HTML (.html / .htm), or a folder. Documents keep their format and return it.',
+    { fromPath: z.string(), toPath: z.string(), etag: z.string().optional() },
+    tool(
+      async ({ fromPath, toPath, etag }: { fromPath: string; toPath: string; etag?: string }) => {
+        return apiRequest('/api/path?includeFormat=1', {
+          method: 'PATCH',
+          body: JSON.stringify({ fromPath, toPath, etag }),
+          actor: true,
+        });
+      },
+    ),
   );
 
   register(
     'delete_path',
-    'Delete a note or folder. Set recursive to remove a non-empty folder.',
-    { path: z.string(), recursive: z.boolean().optional() },
-    tool(async ({ path: targetPath, recursive }: { path: string; recursive?: boolean }) => {
-      const params = new URLSearchParams({
+    'Delete Markdown (.md), HTML (.html / .htm), or a folder. Returns the document format. Set recursive for non-empty folders.',
+    { path: z.string(), recursive: z.boolean().optional(), etag: z.string().optional() },
+    tool(
+      async ({
         path: targetPath,
-        recursive: String(Boolean(recursive)),
-      });
-      return apiRequest(`/api/path?${params.toString()}`, { method: 'DELETE', actor: true });
-    }),
+        recursive,
+        etag,
+      }: {
+        path: string;
+        recursive?: boolean;
+        etag?: string;
+      }) => {
+        const params = new URLSearchParams({
+          path: targetPath,
+          recursive: String(Boolean(recursive)),
+          includeFormat: '1',
+        });
+        if (etag) params.set('etag', etag);
+        return apiRequest(`/api/path?${params.toString()}`, { method: 'DELETE', actor: true });
+      },
+    ),
   );
 
   register(
     'patch_note',
-    'Granular edits to a note: append text, prepend text (after frontmatter), ' +
+    'Granular edits to a Markdown note only (.md): append text, prepend text (after frontmatter), ' +
       'replace the body under a heading, replace the block carrying a ' +
       '`^block-id` anchor, or ensure the note has a stable `id:` in frontmatter. ' +
       'Address the note by `path` or by stable `id`. Pass `etag` (from read_note) ' +
@@ -676,8 +688,8 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'propose_edit',
-    'Propose a create/update/delete for human review instead of writing directly. ' +
-      'Use this when changes should be approved by the human before they land.',
+    'Propose a create/update/delete for Markdown (.md) or HTML (.html / .htm, up to 5 MiB). ' +
+      'Returns format. Prefer this for reports a human will read.',
     {
       action: z.enum(['create', 'update', 'delete']),
       path: z.string(),
@@ -685,7 +697,7 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
       baseEtag: z
         .string()
         .optional()
-        .describe('Etag from read_note, so a stale update is rejected on approval.'),
+        .describe('Etag from read_note, so a stale update or deletion is rejected on approval.'),
       note: z.string().optional().describe('Why you are proposing this change.'),
     },
     tool(
@@ -695,12 +707,14 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
         content?: string;
         baseEtag?: string;
         note?: string;
-      }) =>
-        apiRequest('/api/proposals', {
+      }) => {
+        const proposal = await apiRequest<EditProposal>('/api/proposals', {
           method: 'POST',
           body: JSON.stringify(args),
           actor: true,
-        }),
+        });
+        return { ...proposal, format: documentFormatForPath(proposal.path) };
+      },
     ),
   );
 

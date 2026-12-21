@@ -206,6 +206,61 @@ describe('live vault events (SSE + file watcher)', () => {
     stream.close();
   });
 
+  it('attributes every HTML mutation to its actor in the audit and live stream', async () => {
+    const stream = openEventStream(baseUrl);
+    const actor = 'agent:reports';
+    const file = 'reports/current.htm';
+    const moved = 'archive/previous.html';
+    try {
+      await stream.ready;
+      expect(
+        (await api('POST', '/api/file', { body: { path: file, content: 'v1' }, actor })).status,
+      ).toBe(201);
+      expect(
+        (await api('PUT', '/api/file', { body: { path: file, content: 'v2' }, actor })).status,
+      ).toBe(200);
+      expect(
+        (await api('PATCH', '/api/path', { body: { fromPath: file, toPath: moved }, actor }))
+          .status,
+      ).toBe(200);
+      expect((await api('DELETE', '/api/path?path=' + moved, { actor })).status).toBe(200);
+
+      const audit = (await api<unknown[]>('GET', '/api/audit')).body.data!;
+      expect(audit).toHaveLength(4);
+      for (const [action, type, path] of [
+        ['create', 'created', file],
+        ['update', 'updated', file],
+        ['move', 'moved', file],
+        ['delete', 'deleted', moved],
+      ]) {
+        const fields = { path, actor, ...(action === 'move' ? { toPath: moved } : {}) };
+        expect(audit).toContainEqual(expect.objectContaining({ action, ...fields }));
+        const event = await stream.waitFor(
+          (e) => e.source === 'api' && e.type === type && e.path === path,
+        );
+        expect(event).toMatchObject(fields);
+      }
+
+      const proposal = await api<{ id: string }>('POST', '/api/proposals', {
+        actor,
+        body: { action: 'create', path: moved, content: '<p>Reviewed</p>' },
+      });
+      expect(proposal.status).toBe(201);
+      const approval = await api('POST', '/api/proposals/resolve', {
+        body: { id: proposal.body.data!.id, decision: 'approve' },
+      });
+      expect(approval.status).toBe(200);
+      for (const type of ['proposal_created', 'created', 'proposal_resolved']) {
+        const event = await stream.waitFor(
+          (e) => e.source === 'api' && e.type === type && e.path === moved,
+        );
+        expect(event.actor).toBe(type === 'proposal_resolved' ? 'human' : actor);
+      }
+    } finally {
+      stream.close();
+    }
+  });
+
   it('emits watch events for out-of-band html create / update / delete', async () => {
     const stream = openEventStream(baseUrl);
     await stream.ready;

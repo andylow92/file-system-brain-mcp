@@ -266,6 +266,51 @@ async function clickInFrame(harness: Harness, selector: string): Promise<void> {
 }
 
 describe('sandboxed HTML preview — security (real Chromium)', () => {
+  it('isolates the current and proposed HTML previews from each other and the app', async () => {
+    const harness = await openPreview(build(attackDocument()));
+    try {
+      const proposed = build(attackDocument().replace('Attack fixture', 'Proposed report'));
+      await harness.page.evaluate((srcdoc) => {
+        const current = document.querySelector('#doc')!;
+        const next = current.cloneNode(false) as HTMLIFrameElement;
+        next.id = 'proposed';
+        next.srcdoc = srcdoc;
+        current.after(next);
+      }, proposed);
+      const page = harness.page;
+      expect(await page.frameLocator('#doc').locator('#title').textContent()).toBe(
+        'Attack fixture',
+      );
+      expect(await page.frameLocator('#proposed').locator('#title').textContent()).toBe(
+        'Proposed report',
+      );
+      await settle(page);
+      expect(await page.getAttribute('#proposed', 'sandbox')).toBe('');
+      const frames = page.mainFrame().childFrames();
+      expect(frames).toHaveLength(2);
+      for (const frame of frames) {
+        expect(await frameIsolation(frame)).toMatchObject({
+          origin: 'null',
+          parentDocument: 'SecurityError',
+          scriptMarkers: [],
+        });
+        expect(
+          await frame.evaluate(() => {
+            try {
+              const sibling = parent.frames[0] === window ? parent.frames[1] : parent.frames[0];
+              return sibling.document.title;
+            } catch (error) {
+              return (error as Error).name;
+            }
+          }),
+        ).toBe('SecurityError');
+      }
+      await expectAppUntouched(harness);
+    } finally {
+      await harness.context.close();
+    }
+  });
+
   it('runs no script, loads nothing, and cannot escape — even when every control is clicked', async () => {
     const harness = await openPreview(build(attackDocument()));
     try {

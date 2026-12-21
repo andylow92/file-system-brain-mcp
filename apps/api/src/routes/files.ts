@@ -112,10 +112,7 @@ interface FileResponse {
   encoding: 'utf-8';
   lastModified: string;
   etag: string;
-  /**
-   * Document format. Always `markdown` on write responses; `GET /api/file` may
-   * also return a read-only `html` document's source verbatim.
-   */
+  /** Document format for whole-file reads and writes. */
   format: DocumentFormat;
   /** MIME type for `format` (`text/markdown` / `text/html`). */
   mimeType: string;
@@ -297,11 +294,7 @@ async function readDocumentFile(
   };
 }
 
-/**
- * Load a **markdown** note. Every caller except `GET /api/file` (block reads,
- * PUT/PATCH/POST, proposal resolution) goes through here, so they all keep
- * rejecting non-markdown paths — including read-only HTML — with a 400.
- */
+/** Markdown-only reads for block and patch operations. */
 async function loadFileFromContext(
   context: RequestContext,
   logicalPath: string,
@@ -310,10 +303,7 @@ async function loadFileFromContext(
   return readDocumentFile(absolutePath, logicalPath, 'markdown');
 }
 
-/**
- * Load any readable document — a markdown note or a read-only HTML document —
- * for `GET /api/file`. Same root confinement and hidden-path rules as markdown.
- */
+/** Whole-file reads, including concurrency checks for writes. */
 async function loadDocumentFromContext(
   context: RequestContext,
   logicalPath: string,
@@ -421,7 +411,7 @@ async function handleGetTree({ res, url, repository }: RequestContext): Promise<
 }
 
 /**
- * Markdown note paths only. The tree also lists read-only HTML documents, but
+ * Markdown note paths only. The tree also lists HTML documents, but
  * backlinks and `?id=` lookups read every path as markdown — so HTML must never
  * reach them.
  */
@@ -570,6 +560,26 @@ async function handleGetFile(context: RequestContext): Promise<void> {
   sendJson(res, 200, { success: true, data });
 }
 
+const MAX_HTML_BYTES = 5 * 1024 * 1024;
+
+// Count the UTF-8 source, excluding JSON escaping and request metadata. Check
+// again at approval because pending proposals can predate the limit.
+function validateDocumentWrite(
+  context: RequestContext,
+  logicalPath: string,
+  content = '',
+): boolean {
+  const { format } = context.pathResolver.resolveDocumentPath(logicalPath);
+  if (format === 'html' && Buffer.byteLength(content, 'utf8') > MAX_HTML_BYTES) {
+    sendError(context.res, 413, {
+      code: 'validation_error',
+      message: 'HTML exceeds the 5 MiB limit.',
+    });
+    return false;
+  }
+  return true;
+}
+
 async function handlePutFile(context: RequestContext): Promise<void> {
   const { req, res, repository } = context;
   const body = await readJsonBody<Record<string, unknown>>(req);
@@ -578,7 +588,8 @@ async function handlePutFile(context: RequestContext): Promise<void> {
   const expectedEtag = requireOptionalString(body.etag, 'etag');
   const expectedLastModified = requireOptionalString(body.lastModified, 'lastModified');
 
-  const current = await loadFileFromContext(context, logicalPath);
+  if (!validateDocumentWrite(context, logicalPath, content)) return;
+  const current = await loadDocumentFromContext(context, logicalPath);
 
   if (expectedEtag && expectedEtag !== current.etag) {
     sendError(res, 409, {
@@ -596,8 +607,8 @@ async function handlePutFile(context: RequestContext): Promise<void> {
     return;
   }
 
-  await repository.updateMarkdownFile(logicalPath, content);
-  const updated = await loadFileFromContext(context, logicalPath);
+  await repository.updateDocumentFile(logicalPath, content);
+  const updated = await loadDocumentFromContext(context, logicalPath);
   await recordAudit(context, { action: 'update', path: logicalPath, etag: updated.etag });
   publishVaultEvent(context, { type: 'updated', path: logicalPath });
   sendJson(res, 200, { success: true, data: updated });
@@ -656,6 +667,8 @@ async function handlePatchFile(context: RequestContext): Promise<void> {
   const dryRun = requireBoolean(body.dryRun, 'dryRun') ?? false;
   const idempotencyKey = requireOptionalString(body.idempotencyKey, 'idempotencyKey')?.trim();
 
+  // A cached Markdown response cannot make an HTML patch valid.
+  context.pathResolver.resolveMarkdownPath(logicalPath);
   if (idempotencyKey) {
     const cached = patchIdempotency.get(idempotencyKey);
     if (cached) {
@@ -745,8 +758,9 @@ async function handlePostFile(context: RequestContext): Promise<void> {
   const logicalPath = requireString(body.path, 'path');
   const content = requireOptionalString(body.content, 'content') ?? '';
 
+  if (!validateDocumentWrite(context, logicalPath, content)) return;
   try {
-    await repository.createMarkdownFile(logicalPath, content);
+    await repository.createDocumentFile(logicalPath, content);
   } catch (error: unknown) {
     if (error instanceof StoragePathError && error.message === 'File already exists') {
       sendError(res, 409, { code: 'conflict', message: error.message });
@@ -756,7 +770,7 @@ async function handlePostFile(context: RequestContext): Promise<void> {
     throw error;
   }
 
-  const created = await loadFileFromContext(context, logicalPath);
+  const created = await loadDocumentFromContext(context, logicalPath);
   await recordAudit(context, { action: 'create', path: logicalPath, etag: created.etag });
   publishVaultEvent(context, { type: 'created', path: logicalPath });
   sendJson(res, 201, { success: true, data: created });
@@ -773,26 +787,42 @@ async function handlePostDir(context: RequestContext): Promise<void> {
   sendJson(res, 201, { success: true, data: { path: logicalPath } });
 }
 
+async function checkPathEtag(
+  context: RequestContext,
+  logicalPath: string,
+  etag: string,
+): Promise<boolean> {
+  const current = await loadDocumentFromContext(context, logicalPath);
+  if (current.etag === etag) return true;
+  sendError(context.res, 409, {
+    code: 'stale_write',
+    message: 'The file has changed since it was read.',
+  });
+  return false;
+}
+
 async function handlePatchPath(context: RequestContext): Promise<void> {
   const { req, res, pathResolver } = context;
   const body = await readJsonBody<Record<string, unknown>>(req);
   const fromPath = requireString(body.fromPath, 'fromPath');
   const toPath = requireString(body.toPath, 'toPath');
 
-  const sourceCandidatePath = pathResolver.resolvePath(fromPath);
-  const sourceStat = await fs.stat(sourceCandidatePath);
+  const sourceAbsolutePath = pathResolver.resolvePath(fromPath);
+  const sourceStat = await fs.stat(sourceAbsolutePath);
+  const destinationAbsolutePath = pathResolver.resolvePath(toPath);
 
-  let sourceAbsolutePath = sourceCandidatePath;
-  let destinationAbsolutePath = pathResolver.resolvePath(toPath);
-
-  if (sourceStat.isDirectory()) {
-    sourceAbsolutePath = sourceCandidatePath;
-    destinationAbsolutePath = pathResolver.resolvePath(toPath);
-  } else if (sourceStat.isFile()) {
-    sourceAbsolutePath = pathResolver.resolveMarkdownPath(fromPath);
-    destinationAbsolutePath = pathResolver.resolveMarkdownPath(toPath);
-  } else {
-    throw new StoragePathError('Only directories and .md files can be moved');
+  let format: DocumentFormat | undefined;
+  if (sourceStat.isFile()) {
+    format = pathResolver.resolveDocumentPath(fromPath).format;
+    if (format === 'markdown') {
+      pathResolver.resolveMarkdownPath(toPath);
+    } else if (pathResolver.resolveDocumentPath(toPath).format !== format) {
+      throw new StoragePathError('Cannot move a document across formats');
+    }
+    const etag = requireOptionalString(body.etag, 'etag');
+    if (etag && !(await checkPathEtag(context, fromPath, etag))) return;
+  } else if (!sourceStat.isDirectory()) {
+    throw new StoragePathError('Only directories and documents can be moved');
   }
 
   try {
@@ -815,7 +845,12 @@ async function handlePatchPath(context: RequestContext): Promise<void> {
   publishVaultEvent(context, { type: 'moved', path: fromPath, toPath });
   sendJson(res, 200, {
     success: true,
-    data: { fromPath, toPath },
+    // MCP asks for the actual file format. A folder may also end in .html.
+    data: {
+      fromPath,
+      toPath,
+      format: context.url.searchParams.get('includeFormat') === '1' ? format : undefined,
+    },
   });
 }
 
@@ -829,10 +864,19 @@ async function handleDeletePath(context: RequestContext): Promise<void> {
     throw new Error('DELETE /api/path does not accept a request body');
   }
 
-  await repository.deletePath(logicalPath, { recursive });
+  const etag = url.searchParams.get('etag');
+  if (etag && !(await checkPathEtag(context, logicalPath, etag))) return;
+  const format = await repository.deletePath(logicalPath, { recursive });
   await recordAudit(context, { action: 'delete', path: logicalPath });
   publishVaultEvent(context, { type: 'deleted', path: logicalPath });
-  sendJson(res, 200, { success: true, data: { path: logicalPath, deleted: true } });
+  sendJson(res, 200, {
+    success: true,
+    data: {
+      path: logicalPath,
+      deleted: true,
+      format: url.searchParams.get('includeFormat') === '1' ? format : undefined,
+    },
+  });
 }
 
 const DEFAULT_SEARCH_LIMIT = 50;
@@ -1359,6 +1403,7 @@ async function handleCreateProposal(context: RequestContext): Promise<void> {
     throw new Error('"content" is required for create and update proposals');
   }
 
+  if (!validateDocumentWrite(context, logicalPath, content)) return;
   const proposal = await proposalStore.create({
     actor,
     action,
@@ -1411,20 +1456,21 @@ async function handleProposalStats({ res, proposalStore }: RequestContext): Prom
 async function applyProposal(context: RequestContext, proposal: EditProposal): Promise<void> {
   const { repository, res } = context;
 
-  if (proposal.action === 'delete') {
-    // Share the stale-write contract with `update`: don't delete a file that
-    // materially changed since the proposal was made.
-    if (proposal.baseEtag) {
-      const current = await loadFileFromContext(context, proposal.path);
-      if (proposal.baseEtag !== current.etag) {
-        sendError(res, 409, {
-          code: 'stale_write',
-          message:
-            'The file changed since this proposal was created; re-propose against the latest.',
-        });
-        throw new ProposalAborted();
-      }
+  if (!validateDocumentWrite(context, proposal.path, proposal.content)) throw new ProposalAborted();
+
+  if (proposal.action !== 'create') {
+    // Both destructive actions must target the reviewed version of a file.
+    const current = await loadDocumentFromContext(context, proposal.path);
+    if (proposal.baseEtag && proposal.baseEtag !== current.etag) {
+      sendError(res, 409, {
+        code: 'stale_write',
+        message: 'The file changed since this proposal was created; re-propose against the latest.',
+      });
+      throw new ProposalAborted();
     }
+  }
+
+  if (proposal.action === 'delete') {
     await repository.deletePath(proposal.path, { recursive: false });
     await recordAuditAs(context, proposal.actor, { action: 'delete', path: proposal.path });
     publishVaultEvent(context, { type: 'deleted', path: proposal.path, actor: proposal.actor });
@@ -1435,7 +1481,7 @@ async function applyProposal(context: RequestContext, proposal: EditProposal): P
 
   if (proposal.action === 'create') {
     try {
-      await repository.createMarkdownFile(proposal.path, content);
+      await repository.createDocumentFile(proposal.path, content);
     } catch (error: unknown) {
       if (error instanceof StoragePathError && error.message === 'File already exists') {
         sendError(res, 409, { code: 'conflict', message: error.message });
@@ -1444,19 +1490,10 @@ async function applyProposal(context: RequestContext, proposal: EditProposal): P
       throw error;
     }
   } else {
-    // update — reject if the file changed since the proposal was based on it.
-    const current = await loadFileFromContext(context, proposal.path);
-    if (proposal.baseEtag && proposal.baseEtag !== current.etag) {
-      sendError(res, 409, {
-        code: 'stale_write',
-        message: 'The file changed since this proposal was created; re-propose against the latest.',
-      });
-      throw new ProposalAborted();
-    }
-    await repository.updateMarkdownFile(proposal.path, content);
+    await repository.updateDocumentFile(proposal.path, content);
   }
 
-  const updated = await loadFileFromContext(context, proposal.path);
+  const updated = await loadDocumentFromContext(context, proposal.path);
   await recordAuditAs(context, proposal.actor, {
     action: proposal.action,
     path: proposal.path,

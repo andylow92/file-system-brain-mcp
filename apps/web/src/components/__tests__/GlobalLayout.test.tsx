@@ -359,7 +359,7 @@ describe('GlobalLayout', () => {
   });
 
   // -------------------------------------------------------------------------
-  // HTML documents (read-only presentation format)
+  // HTML document tree actions and read-only viewer
   // -------------------------------------------------------------------------
 
   const htmlTree: FileNode[] = [
@@ -377,14 +377,16 @@ describe('GlobalLayout', () => {
   ];
 
   function renderHtmlLayout() {
+    const onCreateFile = vi.fn(async () => {});
+    const onSelectFile = vi.fn();
     const onRenamePath = vi.fn(async () => {});
     const onDeletePath = vi.fn(async () => {});
     const view = render(
       <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <GlobalLayout
           tree={htmlTree}
-          onSelectFile={vi.fn()}
-          onCreateFile={vi.fn(async () => {})}
+          onSelectFile={onSelectFile}
+          onCreateFile={onCreateFile}
           onCreateFolder={vi.fn(async () => {})}
           onRenamePath={onRenamePath}
           onDeletePath={onDeletePath}
@@ -394,7 +396,7 @@ describe('GlobalLayout', () => {
         </GlobalLayout>
       </MemoryRouter>,
     );
-    return { ...view, onRenamePath, onDeletePath };
+    return { ...view, onCreateFile, onSelectFile, onRenamePath, onDeletePath };
   }
 
   it('marks html documents with a distinct icon and a text badge', () => {
@@ -414,39 +416,75 @@ describe('GlobalLayout', () => {
     expect(markdownRow.querySelector('.tree-icon-file')).not.toBeNull();
   });
 
-  it('does not let html documents be dragged or moved', async () => {
+  it('drags a nested HTML document to the root and a legacy .htm into a folder', async () => {
     const { onRenamePath } = renderHtmlLayout();
-
     const htmlRow = screen.getByRole('treeitem', { name: /report\.html/ });
-    expect(htmlRow).toHaveAttribute('draggable', 'false');
-    expect(screen.queryByTitle('Drag report.html')).not.toBeInTheDocument();
+    expect(htmlRow).toHaveAttribute('draggable', 'true');
+    expect(screen.getByTitle('Drag report.html')).toBeInTheDocument();
     expect(screen.getByRole('treeitem', { name: 'guide.md' })).toHaveAttribute('draggable', 'true');
 
     const dt = new DataTransferStub();
     fireEvent.dragStart(htmlRow, { dataTransfer: dt });
-    expect(dt.getData('text/plain')).toBe('');
-    expect(screen.queryByLabelText('Move to repository root')).not.toBeInTheDocument();
+    expect(dt.getData('text/plain')).toBe('docs/report.html');
+    const root = await screen.findByLabelText('Move to repository root');
+    fireEvent.dragOver(root, { dataTransfer: dt });
+    fireEvent.drop(root, { dataTransfer: dt });
+    fireEvent.dragEnd(htmlRow, { dataTransfer: dt });
+    await waitFor(() =>
+      expect(onRenamePath).toHaveBeenCalledWith('docs/report.html', 'report.html'),
+    );
 
-    // Even a forged drop of the html path is refused.
-    fireEvent.drop(screen.getByRole('treeitem', { name: /legacy\.htm/ }), {
-      dataTransfer: { getData: () => 'docs/report.html' },
-    });
-    expect(
-      await screen.findByText('HTML documents are read-only and cannot be moved.'),
-    ).toBeInTheDocument();
-    expect(onRenamePath).not.toHaveBeenCalled();
+    const legacy = screen.getByRole('treeitem', { name: /legacy\.htm/ });
+    const folder = screen.getByRole('treeitem', { name: 'docs' });
+    fireEvent.dragStart(legacy, { dataTransfer: dt });
+    fireEvent.dragOver(folder, { dataTransfer: dt });
+    fireEvent.drop(folder, { dataTransfer: dt });
+    fireEvent.dragEnd(legacy, { dataTransfer: dt });
+    await waitFor(() => expect(onRenamePath).toHaveBeenCalledWith('legacy.htm', 'docs/legacy.htm'));
   });
 
-  it('disables rename and delete for a selected html document, and explains why', () => {
+  it('creates and opens a new HTML file in the selected folder', async () => {
+    const { onCreateFile, onSelectFile } = renderHtmlLayout();
+    fireEvent.click(screen.getByRole('treeitem', { name: 'docs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New file' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'brief.html' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() => expect(onCreateFile).toHaveBeenCalledWith('docs/brief.html'));
+    await waitFor(() => expect(onSelectFile).toHaveBeenCalledWith('docs/brief.html'));
+  });
+
+  it('renames HTML within its parent directory', async () => {
+    const { onRenamePath } = renderHtmlLayout();
+    fireEvent.click(screen.getByRole('treeitem', { name: /report\.html/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.change(screen.getByLabelText('New name'), { target: { value: 'final.htm' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    await waitFor(() =>
+      expect(onRenamePath).toHaveBeenCalledWith('docs/report.html', 'docs/final.htm'),
+    );
+    expect(await screen.findByText('Renamed to final.htm.')).toBeInTheDocument();
+  });
+
+  it('requires confirmation before deleting an HTML document', async () => {
+    const { onDeletePath } = renderHtmlLayout();
+    fireEvent.click(screen.getByRole('treeitem', { name: /legacy\.htm/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onDeletePath).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Delete item' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(onDeletePath).toHaveBeenCalledWith('legacy.htm', false));
+    expect(await screen.findByText('legacy.htm deleted.')).toBeInTheDocument();
+  });
+
+  it('enables rename and delete for documents and folders', () => {
     renderHtmlLayout();
     const rename = () => screen.getByRole('button', { name: 'Rename' });
     const remove = () => screen.getByRole('button', { name: 'Delete' });
-
     fireEvent.click(screen.getByRole('treeitem', { name: /report\.html/ }));
-    expect(rename()).toBeDisabled();
-    expect(remove()).toBeDisabled();
-    expect(rename()).toHaveAttribute('title', 'Rename — HTML documents are read-only');
-    expect(remove()).toHaveAttribute('title', 'Delete — HTML documents are read-only');
+    expect(rename()).toBeEnabled();
+    expect(remove()).toBeEnabled();
+    expect(rename()).toHaveAttribute('title', 'Rename');
+    expect(remove()).toHaveAttribute('title', 'Delete');
 
     // Markdown notes and folders keep their actions.
     fireEvent.click(screen.getByRole('treeitem', { name: 'guide.md' }));

@@ -3,10 +3,11 @@
 The API exposes filesystem-backed endpoints for GitHub-like tree browsing and Notion-style content editing.
 
 **Document formats.** Markdown (`.md`) is the knowledge format: readable,
-writable, and indexed. HTML (`.html` / `.htm`) is a **read-only presentation
-format**: listed by `GET /api/tree` and read verbatim by `GET /api/file`, but
-every write endpoint keeps rejecting it (`400 invalid_path`, file untouched) and
-it never enters frontmatter / `id:`, wikilinks, backlinks, the graph, search,
+writable, and indexed. HTML (`.html` / `.htm`) supports whole-file writes,
+moves, deletion, and review. HTML source over 5 MiB (5,242,880 UTF-8 bytes,
+excluding JSON overhead) returns `413 validation_error` on create, update,
+proposal submission, or approval. HTML never enters frontmatter / `id:`,
+wikilinks, backlinks, the graph, search,
 semantic / hybrid search, `context`, `think`, maintenance, skills, or feedback.
 The API never sanitises or rewrites HTML — the web UI isolates it at render
 time (see the README's _HTML documents_ section). Folder moves and deletes stay
@@ -44,7 +45,7 @@ curl "http://localhost:3001/api/tree?path=notes"
 
 ### `GET /api/file?path=...` (or `?id=...`)
 
-Reads a document: a markdown note or a read-only HTML document.
+Reads a Markdown note or HTML document.
 
 - Address it by `path` (logical path under `CONTENT_ROOT`; `.md`, `.html`, or
   `.htm`) or a markdown note by `id` (frontmatter `id:`, when present — `?id=`
@@ -82,14 +83,13 @@ Response includes:
 }
 ```
 
-Markdown responses keep their existing fields and add `format: "markdown"` /
-`mimeType: "text/markdown"`, as do the responses of the write endpoints below.
+Markdown responses include `format: "markdown"` and `mimeType: "text/markdown"`.
+POST and PUT return the same document fields as GET for both formats.
 
 ### `PUT /api/file`
 
-Updates an existing markdown file. (Markdown only: an `.html` / `.htm` path is
-rejected with `400 invalid_path` — HTML documents are read-only. The same holds
-for `PATCH /api/file` and `POST /api/file`.)
+Replaces an existing Markdown or HTML document. Granular `PATCH /api/file`
+operations still reject HTML with `400 invalid_path`.
 
 Request body schema:
 
@@ -179,7 +179,7 @@ curl -X PATCH "http://localhost:3001/api/file" \
 
 ### `POST /api/file`
 
-Creates a new markdown file.
+Creates a new Markdown or HTML document, including parent directories. An existing path returns `409 conflict`.
 
 Request body schema:
 
@@ -220,7 +220,9 @@ curl -X POST "http://localhost:3001/api/dir" \
 
 ### `PATCH /api/path`
 
-Moves/renames a path.
+Moves/renames a path. On both PATCH and DELETE, set the query parameter `includeFormat=1`
+to request the affected file's `format`. Directories omit it even if their
+names end in a document extension.
 
 Request body schema:
 
@@ -231,9 +233,9 @@ Request body schema:
 }
 ```
 
-Supports directories and markdown files. A read-only HTML document can't be
-moved or renamed (`400 invalid_path`), and a markdown note can't be renamed to
-`.html`; a folder containing HTML moves as a whole.
+Supports directories, Markdown, and HTML. Renames between `.htm` and `.html`
+are valid. Switching between Markdown and HTML returns `400 invalid_path`.
+For files, an optional `etag` in the body rejects stale moves with `409 stale_write`.
 
 Example:
 
@@ -245,9 +247,8 @@ curl -X PATCH "http://localhost:3001/api/path" \
 
 ### `DELETE /api/path?path=...&recursive=...`
 
-Deletes a markdown file or directory. Deleting a single HTML document is
-rejected (`400 invalid_path`); a folder that contains HTML can be deleted with
-`recursive`.
+Deletes a Markdown file, HTML document, or directory. For files, an optional
+`etag` query parameter rejects stale deletes with `409 stale_write`.
 
 - `path` (required): file or directory path.
 - `recursive` (optional): `true`/`1` to recursively delete non-empty directories.
@@ -641,11 +642,11 @@ curl -N "http://localhost:3001/api/events"
 
 ### Edit proposals (review queue)
 
-Lets agents suggest changes a human approves before they touch the vault.
+Agents can propose Markdown and HTML changes for human approval. The Review tab shows sandboxed HTML previews alongside the source comparison.
 
 - `POST /api/proposals` — create a proposal. Body: `{ action: "create"|"update"|"delete",
 path, content?, baseEtag?, note?, category? }`. `content` is required for create/update;
-  `baseEtag` (from a prior read) makes a stale `update` fail on approval; the optional
+  `baseEtag` (from a prior read) guards updates and deletes on approval. The optional
   `category` is a grouping key for review-queue stats (see below). The proposer is the
   `X-Actor` header. Returns the `EditProposal` (status `pending`).
 - `GET /api/proposals?status=pending|approved|rejected` — list proposals (newest first).
