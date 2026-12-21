@@ -126,6 +126,13 @@ describe('fresh-clone MCP end-to-end', () => {
       ].sort(),
     );
 
+    for (const name of ['create_note', 'update_note', 'move_path', 'delete_path', 'propose_edit']) {
+      const description = tools.find((entry) => entry.name === name)?.description;
+      expect(description).toContain('HTML');
+      expect(description).toContain('.htm');
+      expect(description).toContain('format');
+    }
+
     // 2) create_note → read_note round-trip.
     const createResult = (await client.callTool({
       name: 'create_note',
@@ -153,7 +160,7 @@ describe('fresh-clone MCP end-to-end', () => {
     // 3a) The empty-vault seed should have created welcome.md.
     await expect(fs.access(path.join(vault, 'welcome.md'))).resolves.toBeUndefined();
 
-    // 3b) A read-only HTML document dropped straight into the vault is listed by
+    // 3b) An HTML document dropped straight into the vault is listed by
     // list_documents (with its format) but not by list_notes, and read_note
     // returns its source verbatim with an explicit format.
     const reportHtml =
@@ -277,6 +284,77 @@ describe('fresh-clone MCP end-to-end', () => {
     const lastEntry = JSON.parse(auditLines[auditLines.length - 1]) as AuditEntry;
     expect(lastEntry.actor).toBe('agent:fresh-clone');
     expect(lastEntry.path).toBe('notes/idea.md');
+
+    // Exercise every whole-document write over real stdio, after checking the
+    // original Markdown audit tail. A proposal must leave the current file alone.
+    const htmlPath = 'reports/2026/summary.htm';
+    const archived = 'archive/summary.html';
+    const htmlCreate = decode<{ etag: string }>(
+      (await client.callTool({
+        name: 'create_note',
+        arguments: { path: htmlPath, content: reportHtml },
+      })) as ContentResult,
+    );
+    expect(htmlCreate).toMatchObject({ format: 'html', path: htmlPath, content: reportHtml });
+    const readBack = decode<{ etag: string }>(
+      (await client.callTool({
+        name: 'read_note',
+        arguments: { path: htmlPath },
+      })) as ContentResult,
+    );
+    expect(readBack).toMatchObject({ format: 'html', content: reportHtml, etag: htmlCreate.etag });
+    const update = decode<{ etag: string }>(
+      (await client.callTool({
+        name: 'update_note',
+        arguments: { path: htmlPath, content: '<p>Updated</p>', etag: readBack.etag },
+      })) as ContentResult,
+    );
+    expect(update).toMatchObject({ format: 'html', content: '<p>Updated</p>' });
+    expect(
+      (
+        await client.callTool({
+          name: 'patch_note',
+          arguments: { path: htmlPath, op: { type: 'append', text: 'bad' } },
+        })
+      ).isError,
+    ).toBe(true);
+    const move = decode(
+      (await client.callTool({
+        name: 'move_path',
+        arguments: { fromPath: htmlPath, toPath: archived, etag: update.etag },
+      })) as ContentResult,
+    );
+    expect(move).toMatchObject({ format: 'html', fromPath: htmlPath, toPath: archived });
+    const removed = decode(
+      (await client.callTool({
+        name: 'delete_path',
+        arguments: { path: archived, etag: update.etag },
+      })) as ContentResult,
+    );
+    expect(removed).toMatchObject({ format: 'html', path: archived, deleted: true });
+    await expect(fs.access(path.join(vault, archived))).rejects.toMatchObject({ code: 'ENOENT' });
+
+    const htmlProposal = decode<EditProposal>(
+      (await client.callTool({
+        name: 'propose_edit',
+        arguments: { action: 'create', path: htmlPath, content: reportHtml },
+      })) as ContentResult,
+    );
+    expect(htmlProposal).toMatchObject({
+      format: 'html',
+      status: 'pending',
+      actor: 'agent:fresh-clone',
+      path: htmlPath,
+      content: reportHtml,
+    });
+    const pending = decode<EditProposal[]>(
+      (await client.callTool({
+        name: 'list_proposals',
+        arguments: { status: 'pending' },
+      })) as ContentResult,
+    );
+    expect(pending.map((item) => item.id)).toContain(htmlProposal.id);
+    await expect(fs.access(path.join(vault, htmlPath))).rejects.toMatchObject({ code: 'ENOENT' });
 
     // 8) run_maintenance — the dream cycle. Seed a note with a broken link,
     // kick the scan, and assert the missing target was filed as a pending

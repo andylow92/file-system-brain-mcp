@@ -15,13 +15,13 @@ feed and the audit log at `<CONTENT_ROOT>/.fsbrain/audit.jsonl`.
 | Tool                | Description                                                                              |
 | ------------------- | ---------------------------------------------------------------------------------------- |
 | `list_notes`        | List all markdown note paths (optionally under a subtree).                               |
-| `list_documents`    | List every document with `format` + `mimeType` (markdown notes and read-only HTML).      |
+| `list_documents`    | List every document with `format` + `mimeType` (Markdown notes and HTML).                |
 | `read_note`         | Read a document by path, or a note by id (content + etag + `format`/`mimeType` + `id`).  |
 | `read_block`        | Read a single `^block-id` block + surrounding context.                                   |
 | `get_block_anchors` | List every `^block-id` anchor in a note.                                                 |
-| `create_note`       | Create a new note.                                                                       |
-| `update_note`       | Overwrite a note (pass `etag` for safe writes).                                          |
-| `patch_note`        | append/prepend/replace_section/replace_block/ensure_id, etag + dry-run.                  |
+| `create_note`       | Create a Markdown or HTML document.                                                      |
+| `update_note`       | Replace Markdown or HTML (pass `etag` for safe writes).                                  |
+| `patch_note`        | Markdown-only append/prepend/replace_section/replace_block/ensure_id, etag + dry-run.    |
 | `search_notes`      | Full-text and/or tag search.                                                             |
 | `semantic_search`   | Relevance-ranked retrieval (TF-IDF) for RAG.                                             |
 | `hybrid_search`     | Fuses keyword + semantic ranking via Reciprocal Rank Fusion.                             |
@@ -33,8 +33,8 @@ feed and the audit log at `<CONTENT_ROOT>/.fsbrain/audit.jsonl`.
 | `recent_activity`   | Read the provenance/audit trail.                                                         |
 | `recent_questions`  | Question log + recurring knowledge gaps (what the vault can't answer yet).               |
 | `create_folder`     | Create a folder.                                                                         |
-| `move_path`         | Move/rename a note or folder.                                                            |
-| `delete_path`       | Delete a note or folder.                                                                 |
+| `move_path`         | Move/rename a Markdown or HTML document or folder.                                       |
+| `delete_path`       | Delete a Markdown or HTML document or folder.                                            |
 | `propose_edit`      | Propose a create/update/delete for human review.                                         |
 | `list_proposals`    | List proposals + review status (resolve is human).                                       |
 | `proposal_stats`    | Per-category approve/reject rates + threshold nudges (review-queue learning).            |
@@ -43,17 +43,19 @@ feed and the audit log at `<CONTENT_ROOT>/.fsbrain/audit.jsonl`.
 | `run_maintenance`   | Dream-cycle scan: broken-link/orphan/duplicate fixes + stale-note & schema flags.        |
 | `run_feedback`      | Learn from reviewed draft→final outreach pairs; file lessons as proposals.               |
 
-`update_note` and `move_path` reject stale writes via the API's optimistic
-concurrency check. There is **no** `resolve` tool: edit-proposal resolution is
-human-only by design.
+Pass the `etag` from `read_note` to `update_note`, `move_path`, or `delete_path`
+to reject stale file changes. Proposal resolution is human-only.
 
-**HTML documents (read-only).** `.html` / `.htm` files in the vault are listed
-by `list_documents` (`format: "html"`, `mimeType: "text/html"`) — `list_notes`
-stays markdown-only, so existing agents see no difference — and `read_note`
-returns their source verbatim with `format: "html"` (and no `id`). They are a
-presentation format: `create_note`, `update_note`, `patch_note`, `read_block`,
-`get_block_anchors`, `move_path`, and `delete_path` reject them, and they are
-not indexed for search, wikilinks, backlinks, or the graph.
+**HTML documents.** Use `list_documents` to find `.html` and `.htm` files.
+`read_note` returns the source verbatim with `format: "html"`, `mimeType: "text/html"`,
+and no note ID. `list_notes`, `patch_note`, and block reads remain Markdown-only.
+
+`create_note`, `update_note`, `move_path`, `delete_path`, and `propose_edit`
+return `format` for documents. HTML source is limited to 5 MiB of UTF-8.
+Moves preserve format. Direct writes are audited. **Prefer `propose_edit` for
+reports a human will read.** Include `baseEtag` for updates and deletes so
+approval fails if the file changed. Review shows the source and isolated
+previews with scripts and network access disabled.
 
 **Skill notes (procedural memory).** A note whose frontmatter declares
 `type: skill` (plus optional `name:` / `description:`) is a reusable playbook —
@@ -134,6 +136,6 @@ It asserts `tools/list` returns all 28 expected names, round-trips
 → `run_maintenance`, and confirms the write landed both on disk and in
 `.fsbrain/audit.jsonl`. It also drops a `report.html` straight into the vault
 and checks that `list_documents` lists it as `html`, `list_notes` does not, and
-`read_note` returns its source verbatim. A second test exercises
+`read_note` returns its source verbatim. It also creates, reads, updates, moves, deletes, and proposes HTML through MCP. A second test exercises
 the bundled `dist/server.js` (skipped if `npm run build` hasn't been run).
 Runs in `npm test`.
