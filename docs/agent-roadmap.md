@@ -171,7 +171,7 @@ Expect small docs conflicts there, and resolve them by keeping both sides.
 
 ### H1 — Viewer: full screen, device widths, document title, colour tint
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #117
 
 **Depends on:** H0
 

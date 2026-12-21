@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { extractHtmlMeta, previewTint } from '../html/meta';
 import { buildSandboxedSrcdoc, HTML_PREVIEW_SANDBOX } from '../html/sandbox';
 
 interface HtmlPaneProps {
@@ -6,6 +7,17 @@ interface HtmlPaneProps {
   /** The document's verbatim source; `undefined` while it is still loading. */
   source: string | undefined;
 }
+
+const WIDTHS = [
+  { label: 'Fit', width: 0 },
+  { label: 'Desktop 1280', width: 1280 },
+  { label: 'Tablet 768', width: 768 },
+  { label: 'Phone 390', width: 390 },
+];
+
+// The tab panel unmounts on a switch to Source. Keep the last choice for
+// newly opened previews without writing preferences into the vault or storage.
+let lastWidth = 0;
 
 function fileName(filePath: string): string {
   return filePath.split('/').pop() ?? filePath;
@@ -28,12 +40,43 @@ function SourceBlock({ source }: { source: string }) {
  * available instead.
  */
 export function HtmlPreviewPane({ filePath, source }: HtmlPaneProps) {
+  const pane = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(() => lastWidth);
+  const [fullscreen, setFullscreen] = useState(false);
+  const canFullscreen =
+    document.fullscreenEnabled !== false &&
+    typeof HTMLElement.prototype.requestFullscreen === 'function';
+
+  useEffect(() => {
+    function syncFullscreen() {
+      setFullscreen(!!pane.current && document.fullscreenElement === pane.current);
+    }
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    return () => document.removeEventListener('fullscreenchange', syncFullscreen);
+  }, []);
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement === pane.current) {
+        await document.exitFullscreen();
+      } else {
+        await pane.current?.requestFullscreen();
+      }
+    } catch {
+      // The browser may deny a request. Only fullscreenchange updates the UI.
+    }
+  }
+
   const built = useMemo(() => {
     if (!source?.trim()) {
       return { srcdoc: null, error: null };
     }
     try {
-      return { srcdoc: buildSandboxedSrcdoc(source), error: null };
+      // Parse once, detached. The builder sanitises this document in place.
+      const doc = new DOMParser().parseFromString(source, 'text/html');
+      const meta = extractHtmlMeta(doc);
+      const srcdoc = buildSandboxedSrcdoc(source, { parseFromString: () => doc });
+      return { srcdoc, meta, tint: previewTint(meta.themeColor), error: null };
     } catch (error: unknown) {
       return { srcdoc: null, error: error instanceof Error ? error.message : 'Unknown error' };
     }
@@ -60,16 +103,55 @@ export function HtmlPreviewPane({ filePath, source }: HtmlPaneProps) {
     );
   }
 
+  const title = built.meta.title ?? fileName(filePath);
   return (
-    <div className="html-pane">
-      <p className="html-pane__caption">HTML · read-only · scripts and network disabled</p>
-      <iframe
-        className="html-preview-frame"
-        title={`${fileName(filePath)} — HTML preview`}
-        sandbox={HTML_PREVIEW_SANDBOX}
-        srcDoc={built.srcdoc}
-        referrerPolicy="no-referrer"
-      />
+    <div
+      className="html-pane html-pane--preview"
+      ref={pane}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && document.fullscreenElement === event.currentTarget) {
+          void toggleFullscreen();
+        }
+      }}
+    >
+      <div className="html-pane__caption">
+        <div className="html-pane__summary" style={{ borderInlineStartColor: built.tint }}>
+          <strong dir="auto">{title}</strong>
+          {built.meta.description && <span dir="auto">{built.meta.description}</span>}
+          <span>HTML · read-only · scripts and network disabled</span>
+        </div>
+        <div className="html-pane__controls" role="group" aria-label="Preview width">
+          {WIDTHS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              className="toolbar-btn"
+              aria-pressed={width === preset.width}
+              onClick={() => {
+                lastWidth = preset.width;
+                setWidth(preset.width);
+              }}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
+        {canFullscreen && (
+          <button type="button" className="toolbar-btn" onClick={toggleFullscreen}>
+            {fullscreen ? 'Exit full screen' : 'Full screen'}
+          </button>
+        )}
+      </div>
+      <div className="html-pane__viewport">
+        <iframe
+          className="html-preview-frame"
+          title={`${title} — HTML preview`}
+          style={{ width: width || undefined, borderColor: built.tint }}
+          sandbox={HTML_PREVIEW_SANDBOX}
+          srcDoc={built.srcdoc}
+          referrerPolicy="no-referrer"
+        />
+      </div>
     </div>
   );
 }

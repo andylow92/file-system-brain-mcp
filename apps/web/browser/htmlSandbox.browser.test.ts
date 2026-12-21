@@ -8,11 +8,14 @@
  * Every other request the server sees is logged, so "no network" is measured,
  * not assumed. Kept out of `npm test`: run `npm run test:browser`.
  */
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import path from 'node:path';
 
 import { JSDOM } from 'jsdom';
 import { chromium, type Browser, type BrowserContext, type Frame, type Page } from 'playwright';
+import { build as viteBuild } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildSandboxedSrcdoc, HTML_PREVIEW_CSP, HTML_PREVIEW_SANDBOX } from '../src/html/sandbox';
@@ -394,6 +397,156 @@ describe('sandboxed HTML preview — security (real Chromium)', () => {
       });
     } finally {
       await harness.context.close();
+    }
+  });
+});
+
+/** Bundle the actual pane in memory. Both parsing and rendering run in Chromium. */
+async function bundlePane() {
+  const entry = path.resolve(__dirname, 'preview-entry.tsx');
+  const result = await viteBuild({
+    configFile: false,
+    publicDir: false,
+    logLevel: 'silent',
+    esbuild: { jsx: 'automatic' },
+    plugins: [
+      {
+        name: 'preview-entry',
+        resolveId: (id) => (id === entry ? entry : null),
+        load: (id) =>
+          id === entry
+            ? `
+        import { createRoot } from 'react-dom/client';
+        import { HtmlPreviewPane } from '../src/components/HtmlPreviewPane';
+        createRoot(document.getElementById('root')).render(
+          <HtmlPreviewPane filePath="reports/test.htm" source={window.report} />
+        );
+      `
+            : null,
+      },
+    ],
+    build: {
+      write: false,
+      rollupOptions: { input: entry, output: { format: 'iife' } },
+    },
+  });
+  const output = Array.isArray(result) ? result[0] : result;
+  if (!('output' in output)) throw new Error('Expected an in-memory preview bundle');
+  return output.output[0].code;
+}
+
+describe('HTML viewer controls (real Chromium)', () => {
+  it('keeps the attack document isolated at every width and in native full screen', async () => {
+    const bundle = await bundlePane();
+    // Load the app's real layout rules without its unrelated external font import.
+    const css = readFileSync(path.resolve(__dirname, '../src/styles.css'), 'utf8').replace(
+      /^@import .*$/gm,
+      '',
+    );
+    parentHtml = `<!DOCTYPE html><link rel="icon" href="data:,"><style>${css}</style>
+      <div id="root" style="width: 960px"></div>`;
+    requests.length = 0;
+    parentLoads = 0;
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const network: string[] = [];
+      // Playwright's request event also fires for loads rejected by CSP.
+      // Intercept at the network boundary and keep the server log as a second check.
+      await context.route('**/*', (route) => {
+        network.push(route.request().url());
+        return route.continue();
+      });
+      const source = attackDocument().replace(
+        '<head>',
+        `<head>
+        <title>Viewer test</title><meta name="description" content="Width checks">
+        <meta name="theme-color" content="teal">
+        <style>
+          @media (width: 390px) { #title { background-image: url('${origin}/x-phone'); } }
+          @media (width: 768px) { #title { background-image: url('${origin}/x-tablet'); } }
+          @media (width: 1280px) { #title { background-image: url('${origin}/x-desktop'); } }
+        </style>`,
+      );
+      await page.evaluate((html) => {
+        (window as unknown as { report: string }).report = html;
+      }, source);
+      await page.addScriptTag({ content: bundle });
+      const iframe = page.getByTitle('Viewer test — HTML preview');
+      await page.frameLocator('.html-preview-frame').locator('#title').waitFor();
+      const frame = page.frames().find((child) => child.parentFrame() === page.mainFrame());
+      if (!frame) throw new Error('Missing HTML preview');
+      expect(await iframe.getAttribute('sandbox')).toBe('');
+      expect(await iframe.getAttribute('allowfullscreen')).toBeNull();
+      expect(await iframe.getAttribute('allow')).toBeNull();
+      expect(await page.getByText('Width checks').isVisible()).toBe(true);
+      expect(await iframe.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(
+        'rgb(0, 128, 128)',
+      );
+      const button = (name: string) => page.getByRole('button', { name, exact: true });
+      const isFullscreen = () =>
+        page.evaluate(
+          () => document.fullscreenElement === document.querySelector('.html-pane--preview'),
+        );
+      const viewport = page.locator('.html-pane__viewport');
+
+      const checkWidth = async (width: number) => {
+        await expect
+          .poll(() =>
+            frame!.evaluate(
+              (px) => window.innerWidth === px && matchMedia(`(width: ${px}px)`).matches,
+              width,
+            ),
+          )
+          .toBe(true);
+        await settle(page, 100);
+        expect(network).toEqual([]);
+        expect(requests).toEqual([]);
+      };
+
+      expect(await button('Fit').getAttribute('aria-pressed')).toBe('true');
+      await checkWidth(958);
+      for (const fullscreen of [false, true]) {
+        if (fullscreen) {
+          await button('Full screen').press('Enter');
+          await expect.poll(isFullscreen).toBe(true);
+          await button('Exit full screen').waitFor();
+        }
+        for (const [label, width] of [
+          ['Desktop 1280', 1280],
+          ['Tablet 768', 768],
+          ['Phone 390', 390],
+        ] as const) {
+          await button(label).click();
+          await checkWidth(width);
+          if (!fullscreen && width === 1280) {
+            expect(await viewport.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+          }
+          if (width === 390) {
+            const box = await iframe.boundingBox();
+            const area = await viewport.boundingBox();
+            expect(box!.x + box!.width / 2).toBeCloseTo(area!.x + area!.width / 2);
+          }
+        }
+        await button('Fit').click();
+        await checkWidth(await viewport.evaluate((el) => el.clientWidth - 2));
+      }
+      await page.keyboard.press('Escape');
+      await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+      await checkWidth(958);
+      await settle(page);
+      expect(await frameIsolation(frame)).toMatchObject({
+        origin: 'null',
+        parentDocument: 'SecurityError',
+        scriptMarkers: [],
+      });
+      expect(frame.url()).toBe('about:srcdoc');
+      expect(parentLoads).toBe(1);
+      expect(network).toEqual([]);
+      expect(requests).toEqual([]);
+    } finally {
+      await context.close();
     }
   });
 });
