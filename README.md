@@ -332,6 +332,10 @@ tree with an **HTML** badge and open in a **Preview** that keeps the document's
 own layout, typography, and colours, plus a read-only **Source** tab. Markdown
 stays the knowledge format; HTML is a presentation format, never converted.
 
+Use **Ctrl/Cmd-K** to find reports by title, heading or body text in Text,
+Semantic or Hybrid mode. Choose a result with the **HTML** badge to open it.
+Context bundles and `think` can cite reports by path.
+
 **Supported subset — self-contained documents:**
 
 - HTML structure, classes, and inline SVG;
@@ -353,9 +357,9 @@ stays the knowledge format; HTML is a presentation format, never converted.
   through the UI, the API, or MCP (Split and Edit are shown but disabled). Edit
   the file on disk and the open preview refreshes live. Folders containing HTML
   still move and delete as a whole.
-- **Not indexed** — HTML is never parsed for frontmatter, `[[wikilinks]]`,
-  `#tags`, backlinks, the graph, search (text / semantic / hybrid), `think`,
-  context bundles, maintenance, or skills.
+- **Searchable text only** — search skips scripts, styles, templates, comments,
+  attributes and `data:` URIs. Frontmatter, `[[wikilinks]]`, `#tags`, backlinks,
+  the graph, maintenance, schema checks, skills and feedback stay Markdown-only.
 - **UTF-8 only** — other charsets are not converted.
 
 **How it's isolated.** The API returns the source verbatim

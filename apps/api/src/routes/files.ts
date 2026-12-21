@@ -37,6 +37,7 @@ import {
   assembleAnswerKit,
   assembleContextBundle,
   buildGraph,
+  chunkDocument,
   chunkNote,
   curateSkills,
   ensureNoteId,
@@ -61,7 +62,7 @@ import {
 } from '@repo/shared';
 
 import type { EventBus } from '../events/eventBus.js';
-import type { VaultIndex } from '../index/vaultIndex.js';
+import type { SearchDocument, VaultIndex } from '../index/vaultIndex.js';
 import type { AuditLog } from '../storage/auditLog.js';
 import type { FileRepository, TreeNode } from '../storage/fileRepository.js';
 import type { IdempotencyCache } from '../storage/idempotencyCache.js';
@@ -847,9 +848,7 @@ async function handleSearch({ res, url, vaultIndex }: RequestContext): Promise<v
     throw new Error('"q" or "tag" is required');
   }
 
-  // Read from the cached index instead of the disk each query; behavior is
-  // identical (same corpus, same order) but it doesn't re-read the whole vault.
-  const documents = await vaultIndex.getDocuments();
+  const documents = await vaultIndex.getSearchDocuments();
   const tagLower = tag.toLowerCase();
 
   let matches: SearchMatch[];
@@ -865,13 +864,22 @@ async function handleSearch({ res, url, vaultIndex }: RequestContext): Promise<v
   } else {
     // Tag-only search: every note carrying the tag, with no ranking signal.
     matches = [];
-    for (const { path: filePath, content } of documents) {
+    for (const { path: filePath, content, format } of documents) {
+      if (format === 'html') continue;
       const note = parseNote(content);
       if (!note.tags.some((noteTag) => noteTag.toLowerCase() === tagLower)) {
         continue;
       }
       const name = filePath.split('/').pop() ?? filePath;
-      matches.push({ path: filePath, name, score: 1, snippet: '', line: 0, tags: note.tags });
+      matches.push({
+        path: filePath,
+        format,
+        name,
+        score: 1,
+        snippet: '',
+        line: 0,
+        tags: note.tags,
+      });
     }
   }
 
@@ -974,13 +982,10 @@ const HYBRID_CHUNK_OVERSAMPLE = 4;
  * its response) and `/api/hybrid-search` (which feeds it into RRF), so the two
  * endpoints can never drift on how they score keyword relevance.
  */
-function rankByText(
-  documents: readonly { path: string; content: string }[],
-  query: string,
-): SearchMatch[] {
+function rankByText(documents: readonly SearchDocument[], query: string): SearchMatch[] {
   const matches: SearchMatch[] = [];
-  for (const { path: filePath, content } of documents) {
-    const note = parseNote(content);
+  for (const { path: filePath, content, format } of documents) {
+    const note = format === 'html' ? { body: content, tags: [] } : parseNote(content);
     const name = filePath.split('/').pop() ?? filePath;
     const textMatch = findTextMatch(note.body, query);
     const nameMatches = name.toLowerCase().includes(query.toLowerCase());
@@ -989,6 +994,7 @@ function rankByText(
     }
     matches.push({
       path: filePath,
+      format,
       name,
       score: (textMatch?.count ?? 0) + (nameMatches ? 1 : 0),
       snippet: textMatch?.snippet ?? '',
@@ -1031,7 +1037,7 @@ async function handleHybridSearch({ res, url, vaultIndex }: RequestContext): Pro
     throw new Error('"q" is required');
   }
 
-  const documents = await vaultIndex.getDocuments();
+  const documents = await vaultIndex.getSearchDocuments();
 
   // Lexical ranking: notes ordered by full-text + filename match.
   const lexical = rankByText(documents, query).slice(0, HYBRID_CANDIDATE_LIMIT);
@@ -1066,19 +1072,23 @@ async function handleHybridSearch({ res, url, vaultIndex }: RequestContext): Pro
     const lex = lexicalByPath.get(item.key);
     const sem = bestChunk.get(item.key);
     const content = contentByPath.get(item.key) ?? '';
+    const format = lex?.format ?? sem!.format;
     const semSnippet = sem ? sem.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     const useLexicalSnippet = Boolean(lex?.snippet);
     // Prefer the exact lexical line, then the semantic chunk; fall back to the
     // note's first line so a filename-only hit never renders a blank preview.
-    const snippet = (useLexicalSnippet ? lex!.snippet : semSnippet) || firstBodyLine(content);
+    const snippet =
+      (useLexicalSnippet ? lex!.snippet : semSnippet) ||
+      (format === 'html' ? content.split('\n', 1)[0].slice(0, 200) : firstBodyLine(content));
     return {
       path: item.key,
+      format,
       name: item.key.split('/').pop() ?? item.key,
       score: Number(item.score.toFixed(4)),
       snippet,
       ...(!useLexicalSnippet && sem?.heading ? { heading: sem.heading } : {}),
       line: lex?.line ?? 0,
-      tags: lex?.tags ?? parseNote(content).tags,
+      tags: lex?.tags ?? (format === 'html' ? [] : parseNote(content).tags),
       sources: item.sources as ('text' | 'semantic')[],
     };
   });
@@ -1093,7 +1103,7 @@ const NEIGHBOR_EXCERPT_CHARS = 280;
 
 /** Build focus-note + backlink neighbor passages for a context bundle. */
 function buildContextNeighbors(
-  documents: readonly { path: string; content: string }[],
+  documents: readonly SearchDocument[],
   focusPath: string,
 ): ContextCandidate[] {
   const neighbors: ContextCandidate[] = [];
@@ -1102,7 +1112,7 @@ function buildContextNeighbors(
   // matches (de-duped away); the rest provide surrounding context.
   const focusDoc = documents.find((doc) => doc.path === focusPath);
   if (focusDoc) {
-    for (const chunk of chunkNote(focusPath, focusDoc.content).slice(0, FOCUS_CHUNK_LIMIT)) {
+    for (const chunk of chunkDocument(focusDoc).slice(0, FOCUS_CHUNK_LIMIT)) {
       neighbors.push({
         path: focusPath,
         ...(chunk.heading ? { heading: chunk.heading } : {}),
@@ -1114,8 +1124,10 @@ function buildContextNeighbors(
 
   // Notes that link to the focus note, each as a short excerpt — the neighbor
   // graph around the note the agent is centered on.
-  const allPaths = documents.map((doc) => doc.path);
-  for (const doc of documents) {
+  if (focusDoc?.format === 'html') return neighbors;
+  const notes = documents.filter((doc) => doc.format === 'markdown');
+  const allPaths = notes.map((doc) => doc.path);
+  for (const doc of notes) {
     if (doc.path === focusPath) {
       continue;
     }
@@ -1161,7 +1173,7 @@ async function handleGetContext({ res, url, vaultIndex }: RequestContext): Promi
 
   // (2) When focused on a note, add it + its backlinks as neighbor context.
   const neighbors = focusPath
-    ? buildContextNeighbors(await vaultIndex.getDocuments(), focusPath)
+    ? buildContextNeighbors(await vaultIndex.getSearchDocuments(), focusPath)
     : undefined;
 
   // (3) De-dupe + pack within the token budget (pure, tested in @repo/shared).
@@ -1206,7 +1218,7 @@ async function handleThink(context: RequestContext): Promise<void> {
       ? Math.floor(budgetParam)
       : DEFAULT_THINK_BUDGET;
 
-  const documents = await vaultIndex.getDocuments();
+  const documents = await vaultIndex.getSearchDocuments();
 
   // Hybrid match selection: fuse lexical + semantic by rank, then bring in each
   // fused note's full passage text (the semantic chunk, or — for a lexical-only
@@ -1231,7 +1243,7 @@ async function handleThink(context: RequestContext): Promise<void> {
     { keys: [...bestChunk.keys()], label: 'semantic' },
   ]);
 
-  const contentByPath = new Map(documents.map((doc) => [doc.path, doc.content]));
+  const documentsByPath = new Map(documents.map((doc) => [doc.path, doc]));
   const matches: ContextCandidate[] = [];
   for (const item of fused.slice(0, THINK_MATCH_LIMIT)) {
     const sem = bestChunk.get(item.key);
@@ -1249,7 +1261,8 @@ async function handleThink(context: RequestContext): Promise<void> {
     // not count toward coverage *strength* (`gaps.weakCoverage` / `topScore`).
     // Its terms still register as covered via `uncoveredTerms`, so a pure
     // keyword hit can read as "weak coverage" yet leave no term uncovered.
-    const lead = chunkNote(item.key, contentByPath.get(item.key) ?? '')[0];
+    const doc = documentsByPath.get(item.key);
+    const lead = doc && chunkDocument(doc)[0];
     if (lead?.text) {
       matches.push({
         path: item.key,

@@ -52,8 +52,12 @@ by `list_documents` (`format: "html"`, `mimeType: "text/html"`) — `list_notes`
 stays markdown-only, so existing agents see no difference — and `read_note`
 returns their source verbatim with `format: "html"` (and no `id`). They are a
 presentation format: `create_note`, `update_note`, `patch_note`, `read_block`,
-`get_block_anchors`, `move_path`, and `delete_path` reject them, and they are
-not indexed for search, wikilinks, backlinks, or the graph.
+`get_block_anchors`, `move_path`, and `delete_path` reject them, and they stay
+out of tag filters, wikilinks, backlinks and the graph.
+
+`search_notes`, `semantic_search`, `hybrid_search`, `get_context` and `think`
+include extracted HTML titles, headings and text. Check `format` on each hit,
+passage or citation. Cite HTML by path without a Markdown block anchor.
 
 **Skill notes (procedural memory).** A note whose frontmatter declares
 `type: skill` (plus optional `name:` / `description:`) is a reusable playbook —

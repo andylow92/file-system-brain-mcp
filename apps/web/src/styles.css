@@ -1114,7 +1114,8 @@ select:focus-visible {
   line-height: 1.45;
 }
 
-.tree-item.selected .tree-badge {
+.tree-item.selected .tree-badge,
+.search-dialog__result.is-active .tree-badge {
   color: var(--color-on-accent);
   border-color: color-mix(in oklab, var(--color-on-accent) 55%, transparent);
 }

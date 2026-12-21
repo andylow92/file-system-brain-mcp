@@ -9,6 +9,8 @@
  * dependency — close enough to pack a budget for a local, offline tool.
  */
 
+import { documentFormatForPath, type DocumentFormat } from './documents.js';
+
 /** A retrieved passage, before it is placed into a bundle. */
 export interface ContextCandidate {
   path: string;
@@ -21,6 +23,7 @@ export interface ContextCandidate {
 
 /** A passage included in the assembled bundle. */
 export interface ContextItem extends ContextCandidate {
+  format: DocumentFormat;
   /** `match` = ranked for the query; `neighbor` = focus-note / backlink context. */
   kind: 'match' | 'neighbor';
 }
@@ -83,7 +86,7 @@ function dedupeKey(candidate: ContextCandidate): string {
 export function assembleContextBundle(input: AssembleContextInput): ContextBundle {
   const { query, focusPath, tokenBudget } = input;
 
-  const ordered: ContextItem[] = [
+  const ordered = [
     ...input.matches.map((m) => ({ ...m, kind: 'match' as const })),
     ...(input.neighbors ?? []).map((n) => ({ ...n, kind: 'neighbor' as const })),
   ];
@@ -107,7 +110,7 @@ export function assembleContextBundle(input: AssembleContextInput): ContextBundl
     }
 
     seen.add(key);
-    items.push(candidate);
+    items.push({ ...candidate, format: documentFormatForPath(candidate.path) ?? 'markdown' });
     usedTokens += cost;
   }
 
