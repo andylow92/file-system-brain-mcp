@@ -332,6 +332,10 @@ tree with an **HTML** badge and open in a **Preview** that keeps the document's
 own layout, typography, and colours, plus a read-only **Source** tab. Markdown
 stays the knowledge format; HTML is a presentation format, never converted.
 
+Use **Ctrl/Cmd-K** to find reports by title, heading or body text in Text,
+Semantic or Hybrid mode. Choose a result with the **HTML** badge to open it.
+Context bundles and `think` can cite reports by path.
+
 The preview caption shows the document’s `<title>` (or file name) and
 `<meta name="description">`. Choose **Fit** (the default), **Desktop 1280**,
 **Tablet 768**, or **Phone 390** to check media queries. Wider previews scroll
@@ -359,12 +363,12 @@ The tab bar keeps its own colours.
   frames, media, prefetches) are never fetched; inline them as `data:` URIs.
 - **No forms, popups, downloads, or navigation** — links other than
   `#fragment`s are inert, and nothing can navigate or reach the app.
+- **Searchable text only** — search skips scripts, styles, templates, comments,
+  attributes and `data:` URIs. Frontmatter, `[[wikilinks]]`, `#tags`, backlinks,
+  the graph, maintenance, schema checks, skills and feedback stay Markdown-only.
 - **Whole-file writes** — create or replace up to 5 MiB of UTF-8 HTML through
   the API or MCP. The tree supports rename, drag to move, and delete. Moves
   preserve the document format. Split and Edit stay disabled for HTML.
-- **Not indexed** — HTML is never parsed for frontmatter, `[[wikilinks]]`,
-  `#tags`, backlinks, the graph, search (text / semantic / hybrid), `think`,
-  context bundles, maintenance, or skills.
 - **UTF-8 only** — other charsets are not converted.
 
 **How it's isolated.** The API returns the source verbatim

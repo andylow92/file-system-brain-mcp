@@ -7,8 +7,11 @@ writable, and indexed. HTML (`.html` / `.htm`) supports whole-file writes,
 moves, deletion, and review. HTML source over 5 MiB (5,242,880 UTF-8 bytes,
 excluding JSON overhead) returns `413 validation_error` on create, update,
 proposal submission, or approval. HTML never enters frontmatter / `id:`,
-wikilinks, backlinks, the graph, search,
-semantic / hybrid search, `context`, `think`, maintenance, skills, or feedback.
+tags, wikilinks, backlinks, the graph, maintenance, schema checks, skills or
+feedback. Retrieval indexes extracted HTML titles, headings and text. Search
+hits, context items, `think` passages and citations include `format` (`"markdown"`
+or `"html"`). HTML citations refer to the document path and may include a
+heading. They never carry a block anchor.
 The API never sanitises or rewrites HTML — the web UI isolates it at render
 time (see the README's _HTML documents_ section). Folder moves and deletes stay
 format-agnostic, so a folder that contains HTML moves or deletes as a whole.
@@ -367,9 +370,11 @@ for an agent to discover stable addresses before patching by block.
 
 ### `GET /api/search?q=...&tag=...&limit=...`
 
-Full-text and/or tag search across note bodies. At least one of `q` or `tag`
-is required. Returns `SearchMatch[]` (`{ path, name, score, snippet, line, tags }`)
-sorted by score.
+Full-text search covers filenames, Markdown bodies and extracted HTML text.
+HTML skips scripts, styles, templates, comments, attributes and `data:` URIs.
+Its `line` refers to extracted text and `tags` is empty. Tag filters only match
+Markdown. At least one of `q` or `tag` is required. Returns `SearchMatch[]`
+(`{ path, format, name, score, snippet, line, tags }`) sorted by score.
 
 ```bash
 curl "http://localhost:3001/api/search?q=roadmap"
@@ -421,11 +426,10 @@ curl "http://localhost:3001/api/skills/curator?duplicateThreshold=0.75&staleAfte
 
 ### `GET /api/semantic-search?q=...&limit=...`
 
-Relevance-ranked retrieval. Chunks every note (frontmatter stripped) and ranks
-the chunks against `q` by TF-IDF cosine similarity, so it surfaces passages
-that are topically about the query rather than exact substring matches. `q` is
-required. Returns `SemanticHit[]` (`{ path, heading?, snippet, score, chunkIndex }`)
-sorted by score. Runs locally with no API key.
+Ranks Markdown passages and extracted HTML sections against the required `q`
+by TF-IDF cosine similarity by default. Opt-in embeddings use the same chunks.
+Returns `SemanticHit[]` (`{ path, format, heading?, snippet, score, chunkIndex }`)
+sorted by score.
 
 ```bash
 curl "http://localhost:3001/api/semantic-search?q=how%20do%20backups%20work"
@@ -433,7 +437,7 @@ curl "http://localhost:3001/api/semantic-search?q=how%20do%20backups%20work"
 
 Internally, both `/api/search` and `/api/semantic-search` read through an
 in-memory cached index (chunks + IDF computed once, reused across queries and
-rebuilt when a note changes), so retrieval no longer re-reads the whole vault
+rebuilt when a document changes), so retrieval no longer re-reads the whole vault
 per request. Ranking is identical to reading the vault fresh each time.
 
 ### `GET /api/hybrid-search?q=...&limit=...`
@@ -442,7 +446,7 @@ per request. Ranking is identical to reading the vault fresh each time.
 (`/api/semantic-search`) engines and fuses their rankings by **Reciprocal Rank
 Fusion** (`hybrid.ts`), so a note found by either — or modestly by both — ranks
 well without normalizing the engines' non-comparable scores. `q` is required.
-Returns `HybridHit[]` (`{ path, name, score, snippet, heading?, line, tags,
+Returns `HybridHit[]` (`{ path, format, name, score, snippet, heading?, line, tags,
 sources }`, where `sources` is a subset of `["text","semantic"]`) sorted by the
 fused score; the exact lexical line is preferred as the display snippet. Reads
 through the same cached index, and runs locally with no API key.
@@ -454,13 +458,12 @@ curl "http://localhost:3001/api/hybrid-search?q=backup%20restore%20procedure"
 ### `GET /api/context?q=...&path=...&budget=...`
 
 Assembles a token-budgeted **context bundle** — the passages an agent should
-read before answering or editing — ready to feed an LLM. Stays local: it ranks
-with the same offline TF-IDF engine, no embedding provider or network.
+read before answering or editing. It uses the same ranking engine as semantic
+search and runs offline by default.
 
 - `q` (required): the query to retrieve passages for.
-- `path` (optional): a focus note. When given, the bundle also includes that
-  note's chunks and its backlinks (a short excerpt each) as **neighbor**
-  context.
+- `path` (optional) adds the focus document's chunks as **neighbor** context.
+  Markdown notes also get backlink excerpts.
 - `budget` (optional): approximate token budget (default `2000`). Tokens are
   approximated as `ceil(chars / 4)` — no tokenizer dependency.
 
@@ -479,6 +482,7 @@ Returns a `ContextBundle` (from `@repo/shared`):
   "items": [
     {
       "path": "ops/backups.md",
+      "format": "markdown",
       "heading": "Backup strategy",
       "text": "Snapshots run nightly…",
       "score": 0.42,
@@ -486,6 +490,7 @@ Returns a `ContextBundle` (from `@repo/shared`):
     },
     {
       "path": "ops/runbook.md",
+      "format": "markdown",
       "text": "See [[backups]] before a restore…",
       "score": 0,
       "kind": "neighbor"
@@ -501,8 +506,7 @@ curl "http://localhost:3001/api/context?q=restore&path=ops/backups.md"
 ```
 
 The bundle-shaping (token estimation, de-dupe, budget packing) lives as pure,
-tested helpers in `@repo/shared` (`context.ts`); the ranking engine is swappable
-for real vector embeddings later behind the same `documents → ranked` contract.
+tested helpers in `@repo/shared` (`context.ts`).
 
 ### `GET /api/think?q=...&path=...&budget=...&synthesize=...`
 
@@ -514,8 +518,8 @@ numbered citations + an **offline gap analysis** via the pure `assembleAnswerKit
 cached index — no extra vault read.
 
 - `q` (required): the question to answer.
-- `path` (optional): a focus note. When given, the bundle also includes that
-  note's chunks and its backlinks as **neighbor** context (also citable).
+- `path` (optional) adds citable **neighbor** context from the focus document
+  and, for Markdown, its backlinks.
 - `budget` (optional): approximate token budget for the gathered passages
   (default `2000`).
 - `synthesize` (optional): `1`/`true` to also return a synthesized prose
@@ -533,6 +537,7 @@ Returns an `AnswerKit` (from `@repo/shared`), optionally with `answer`:
   "passages": [
     {
       "path": "ops/backups.md",
+      "format": "markdown",
       "heading": "Strategy",
       "text": "Snapshots run nightly…",
       "score": 0.42,
@@ -543,6 +548,7 @@ Returns an `AnswerKit` (from `@repo/shared`), optionally with `answer`:
     {
       "n": 1,
       "path": "ops/backups.md",
+      "format": "markdown",
       "heading": "Strategy",
       "block": "claim-1",
       "score": 0.42,

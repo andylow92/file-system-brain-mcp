@@ -25,7 +25,7 @@ interface FileData {
 // A self-contained report whose text *looks* like markdown metadata — a
 // frontmatter block, `[[wikilinks]]`, `#tags`, a skill `type:` — and shares
 // words with the markdown notes, so any leak into a markdown-only pipeline
-// (search, backlinks, graph, maintenance, skills, `?id=`) would surface it.
+// (tag search, backlinks, graph, maintenance, skills, `?id=`) would surface it.
 // BOM, CRLF line endings, and non-ASCII text prove the read is verbatim.
 const REPORT_HTML =
   '﻿---\r\nid: html-note-id\r\ntype: skill\r\nname: Zebrafish skill\r\n---\r\n' +
@@ -443,6 +443,101 @@ describe('HTML documents', () => {
     });
   });
 
+  it('retrieves HTML beside Markdown with formats across all five endpoints', async () => {
+    for (const endpoint of [
+      '/api/search?q=zebrafish',
+      '/api/semantic-search?q=zebrafish%20aquaculture%20metrics',
+      '/api/hybrid-search?q=zebrafish',
+      '/api/context?q=zebrafish',
+      '/api/think?q=zebrafish%20quarterly%20report',
+    ]) {
+      type Hit = { path: string; format: string };
+      const { status, body } = await api<
+        Hit[] | { items: Hit[] } | { passages: Hit[]; citations: Hit[] }
+      >('GET', endpoint);
+      expect(status, endpoint).toBe(200);
+      const data = body.data!;
+      const hits = Array.isArray(data) ? data : 'items' in data ? data.items : data.passages;
+      expect(hits, endpoint).toContainEqual(
+        expect.objectContaining({ path: 'report.html', format: 'html' }),
+      );
+      expect(hits, endpoint).toContainEqual(
+        expect.objectContaining({ path: 'target.md', format: 'markdown' }),
+      );
+      if ('citations' in data) {
+        expect(data.citations).toContainEqual(
+          expect.objectContaining({ path: 'report.html', format: 'html' }),
+        );
+      }
+      expect(JSON.stringify(data)).not.toContain('never executed');
+    }
+    const tagged = await api<unknown[]>('GET', '/api/search?q=zebrafish&tag=shared');
+    expect(tagged.body.data).toEqual([
+      expect.objectContaining({ path: 'linker.md', format: 'markdown' }),
+    ]);
+  });
+
+  it('keeps extracted sections in context and cites HTML by path without block anchors', async () => {
+    await seed(
+      'reports/shelf.HTM',
+      '<title>Coastal atlas</title><h2>Sea <em>grass</em></h2>' +
+        '<p class="hiddenneedle">Eelgrass habitat #habitat ^pretend</p>' +
+        '<style>hiddenneedle</style><script>hiddenneedle</script><p>data:,hiddenneedle</p>',
+    );
+    const match = { path: 'reports/shelf.HTM', format: 'html', heading: 'Sea grass' };
+    const context = await api<{ items: unknown[] }>('GET', '/api/context?q=eelgrass');
+    expect(context.body.data?.items).toEqual([
+      expect.objectContaining({
+        ...match,
+        text: 'Eelgrass habitat #habitat ^pretend',
+        kind: 'match',
+      }),
+    ]);
+    const kit = await api<{ citations: unknown[] }>('GET', '/api/think?q=eelgrass');
+    expect(kit.body.data?.citations[0]).toMatchObject(match);
+    expect(kit.body.data?.citations[0]).not.toHaveProperty('block');
+    const focused = await api<{ items: unknown[] }>(
+      'GET',
+      '/api/context?q=absentword&path=reports/shelf.HTM',
+    );
+    expect(focused.body.data?.items).toContainEqual(
+      expect.objectContaining({ ...match, kind: 'neighbor' }),
+    );
+    const byName = await api<{ citations: unknown[] }>('GET', '/api/think?q=shelf');
+    expect(byName.body.data?.citations).toEqual([
+      expect.objectContaining({ path: match.path, format: 'html', excerpt: 'Coastal atlas' }),
+    ]);
+    const semanticOnly = await api<unknown[]>('GET', '/api/hybrid-search?q=habitat%20eelgrass');
+    expect(semanticOnly.body.data).toEqual([
+      expect.objectContaining({ ...match, sources: ['semantic'], tags: [] }),
+    ]);
+    for (const endpoint of ['search', 'semantic-search', 'hybrid-search']) {
+      const hidden = await api<unknown[]>('GET', '/api/' + endpoint + '?q=hiddenneedle');
+      expect(hidden.body.data).toEqual([]);
+    }
+  });
+
+  it('invalidates warm text and semantic results on an external HTML change', async () => {
+    const initial = await api<unknown[]>('GET', '/api/search?q=aquaculture');
+    expect(initial.body.data).toEqual([
+      expect.objectContaining({ path: 'report.html', format: 'html', tags: [] }),
+    ]);
+    await seed('report.html', '<h2>New survey</h2><p>Seahorse count</p>');
+    await vi.waitFor(
+      async () => {
+        const updated = await api<unknown[]>('GET', '/api/semantic-search?q=seahorse');
+        expect(updated.body.data).toEqual([
+          expect.objectContaining({ path: 'report.html', format: 'html', heading: 'New survey' }),
+        ]);
+      },
+      { timeout: 3000 },
+    );
+    for (const endpoint of ['search', 'semantic-search']) {
+      const stale = await api<unknown[]>('GET', '/api/' + endpoint + '?q=aquaculture');
+      expect(stale.body.data).toEqual([]);
+    }
+  });
+
   it('never feeds html into markdown-only pipelines', async () => {
     // Backlinks and `?id=` lookups read every listed path as markdown; an HTML
     // document in the tree must not break them (or appear in them).
@@ -459,8 +554,11 @@ describe('HTML documents', () => {
 
     const reads: Array<[string, (data: unknown) => void]> = [
       [
-        '/api/search?q=zebrafish',
-        (data) => expect((data as Array<{ path: string }>).length).toBeGreaterThan(0),
+        '/api/context?q=absentword&path=target.md',
+        (data) =>
+          expect(
+            (data as { items: Array<{ path: string }> }).items.map((item) => item.path),
+          ).toEqual(['target.md', 'linker.md']),
       ],
       ['/api/search?tag=htmltag', (data) => expect(data).toEqual([])],
       [
@@ -468,19 +566,7 @@ describe('HTML documents', () => {
         (data) =>
           expect((data as Array<{ path: string }>).map((m) => m.path)).toEqual(['linker.md']),
       ],
-      [
-        '/api/semantic-search?q=zebrafish%20aquaculture%20metrics',
-        (data) => expect((data as unknown[]).length).toBeGreaterThan(0),
-      ],
-      [
-        '/api/hybrid-search?q=zebrafish',
-        (data) => expect((data as unknown[]).length).toBeGreaterThan(0),
-      ],
-      [
-        '/api/context?q=zebrafish',
-        (data) => expect((data as { items: unknown[] }).items.length).toBeGreaterThan(0),
-      ],
-      ['/api/think?q=zebrafish%20quarterly%20report', () => undefined],
+      ['/api/search?q=zebrafish&tag=htmltag', (data) => expect(data).toEqual([])],
       [
         '/api/graph',
         (data) =>

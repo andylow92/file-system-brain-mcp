@@ -15,6 +15,8 @@
  * paths and projects the fused order onto display hits (`HybridHit`).
  */
 
+import type { DocumentFormat } from './documents.js';
+
 /** One ranked input list for fusion. */
 export interface RankingInput {
   /**
@@ -45,6 +47,7 @@ export interface FusedItem {
  */
 export interface HybridHit {
   path: string;
+  format: DocumentFormat;
   /** Basename of the matched note. */
   name: string;
   /** Fused RRF score (rounded to 4dp); meaningful only *within* one query. */

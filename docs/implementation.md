@@ -15,10 +15,9 @@ _Last updated: 2026-12-21 (HTML writes and review, H2)_
 > `resolveDocumentPath` (same normalisation, root confinement, and hidden-path
 > rules as markdown) and every read now carries `format` + `mimeType` (HTML never
 > gets an `id`). Block reads and `PATCH /api/file` reject HTML with `400`.
-> Both `flattenMarkdownPaths` copies (routes + `VaultIndex`) keep markdown
-> only, so HTML never reaches backlinks, `?id=`,
-> search/semantic/hybrid, context, `think`, graph, maintenance, skills, or
-> feedback. The watcher emits events for HTML too, so out-of-band edits refresh
+> HTML stays out of backlinks, `?id=`, graph, maintenance, skills, and
+> feedback. H3 adds extracted text to retrieval. The watcher emits events
+> for HTML too, so out-of-band edits refresh
 > the open preview. **MCP:** new `list_documents` (28th tool) returns
 > `{ documents: [{ path, format, mimeType }] }`; `list_notes` output is unchanged
 > (markdown only); `read_note` reads HTML verbatim. **Web:** HTML renders in an
@@ -441,6 +440,18 @@ target, type? } }`) using the same link extraction (`extractWikilinks` +
 > `apps/api/.env` or your shell) to keep the old location.
 
 ---
+
+## H3 — Searchable HTML reports
+
+`VaultIndex.getSearchDocuments()` includes HTML titles, headings and text extracted
+by `packages/shared/src/htmlText.ts`. HTML events invalidate the cache. TF-IDF and
+opt-in embeddings use the same sections. Text, semantic and hybrid hits,
+context items and `think` citations carry `format`. HTML citations have no block
+anchor. The quick-switcher labels HTML hits and opens them through the existing
+viewer. `getDocuments()` keeps Markdown-only consumers separate.
+
+Coverage includes `htmlText.test.ts`, `htmlDocuments.test.ts`,
+`retrievalEngine.test.ts`, the extended golden retrieval fixture and `App.test.tsx`.
 
 ## H2 — HTML writes and review
 
@@ -935,14 +946,14 @@ into infrastructure we already have rather than adding a new subsystem.
     `gbrain-base-v2` with 15 canonical types._
 20. **Retrieval eval harness.** ✅ **Done.** A golden fixture of
     `query → expected-note` pairs (`apps/api`
-    `__tests__/fixtures/retrievalCorpus.ts` — 12 notes, 9 judged queries
-    covering exact phrases, filename-only hits, paraphrases, and stemming) is
+    `__tests__/fixtures/retrievalCorpus.ts` — 12 notes, 2 HTML reports, 11 queries
+    covering exact phrases, filenames, paraphrases, stemming and HTML text) is
     run against the three **real** ranking stacks — `/api/search`,
     `/api/semantic-search`, `/api/hybrid-search` — through a live server +
     cached `VaultIndex` (`routes/retrievalEval.test.ts`), with per-engine
-    recall floors pinned just below measured scores (lexical ≥ 0.4, measured
-    0.44; semantic ≥ 0.85, measured 0.89; **hybrid must retrieve every
-    expected note**, and must be ≥ either engine alone). The metric side is
+    recall floors for the original Markdown cases and the combined fixture
+    (lexical ≥ 0.4, semantic ≥ 0.85, **hybrid must retrieve every expected
+    document** and must be ≥ either engine alone). The metric side is
     pure in `@repo/shared` (`retrievalEval.ts` — `scoreEvalCase`,
     `summarizeEval`, `formatEvalReport`: recall@k + MRR@k over a de-duplicated
     top-k). Runs in `npm test`, so a ranking change (tokenizer, chunking, or a

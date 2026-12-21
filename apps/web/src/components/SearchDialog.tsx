@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { DocumentFormat } from '@repo/shared';
 import { getErrorMessage, hybridSearch, searchNotes, semanticSearch } from '../api/files';
 
 interface SearchDialogProps {
@@ -12,6 +13,7 @@ type SearchMode = 'text' | 'semantic' | 'hybrid';
 interface DisplayItem {
   key: string;
   path: string;
+  format: DocumentFormat;
   title: string;
   subtitle: string;
   snippet: string;
@@ -184,7 +186,8 @@ export function SearchDialog({ open, onClose, onSelectFile }: SearchDialogProps)
                   onClick={() => choose(item)}
                 >
                   <span className="search-dialog__result-name">
-                    {item.title}
+                    {item.title}{' '}
+                    {item.format === 'html' ? <span className="tree-badge">HTML</span> : null}
                     {item.score !== undefined ? (
                       <span className="search-dialog__result-score">{item.score.toFixed(2)}</span>
                     ) : null}
@@ -218,6 +221,7 @@ async function runSearch(mode: SearchMode, trimmed: string): Promise<DisplayItem
     return hits.map((hit) => ({
       key: hit.path,
       path: hit.path,
+      format: hit.format,
       title: hit.name,
       subtitle: hit.heading ? `${hit.path} › ${hit.heading}` : hit.path,
       snippet: hit.snippet,
@@ -236,6 +240,7 @@ async function runSearch(mode: SearchMode, trimmed: string): Promise<DisplayItem
       .map((hit) => ({
         key: hit.path,
         path: hit.path,
+        format: hit.format,
         title: basename(hit.path),
         subtitle: hit.heading ? `${hit.path} › ${hit.heading}` : hit.path,
         snippet: hit.snippet,
@@ -249,6 +254,7 @@ async function runSearch(mode: SearchMode, trimmed: string): Promise<DisplayItem
   return matches.map((match) => ({
     key: match.path,
     path: match.path,
+    format: match.format,
     title: match.name,
     subtitle: match.path,
     snippet: match.snippet,

@@ -555,6 +555,7 @@ export function App() {
         open={searchOpen}
         onClose={() => setSearchOpen(false)}
         onSelectFile={(path) => {
+          if (documentFormatForPath(path) === 'html') setActiveTab('preview');
           void navigateToFile(path);
         }}
       />

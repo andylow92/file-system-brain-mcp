@@ -57,6 +57,10 @@ reports a human will read.** Include `baseEtag` for updates and deletes so
 approval fails if the file changed. Review shows the source and isolated
 previews with scripts and network access disabled.
 
+`search_notes`, `semantic_search`, `hybrid_search`, `get_context` and `think`
+include extracted HTML titles, headings and text. Check `format` on each hit,
+passage or citation. Cite HTML by path without a Markdown block anchor.
+
 **Skill notes (procedural memory).** A note whose frontmatter declares
 `type: skill` (plus optional `name:` / `description:`) is a reusable playbook —
 goal, steps, gotchas. `list_skills` finds them; read one with `read_note`.
