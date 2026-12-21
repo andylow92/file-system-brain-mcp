@@ -85,6 +85,21 @@ Response includes:
 Markdown responses keep their existing fields and add `format: "markdown"` /
 `mimeType: "text/markdown"`, as do the responses of the write endpoints below.
 
+### `GET /api/asset?path=...`
+
+Returns raw bytes for a relative vault asset. The preview app uses this route
+to inline assets before creating the sandboxed frame. Reopening the report
+reads the assets again.
+
+- The extension determines the MIME type. PNG, GIF, WebP and AVIF use
+  `image/<extension>`, JPG/JPEG use `image/jpeg`, and SVG uses `image/svg+xml`.
+  WOFF, WOFF2, TTF and OTF use `font/<extension>`. CSS uses `text/css`.
+- Responses include `X-Content-Type-Options: nosniff`,
+  `Content-Security-Policy: sandbox` and `Cache-Control: no-store`.
+- Invalid paths, hidden segments, traversal, symlinks, multiply linked files,
+  directories and unsupported extensions are rejected. Missing files return `404`. Files over
+  5 MiB return `413`. Assets stay out of the document tree.
+
 ### `PUT /api/file`
 
 Updates an existing markdown file. (Markdown only: an `.html` / `.htm` path is

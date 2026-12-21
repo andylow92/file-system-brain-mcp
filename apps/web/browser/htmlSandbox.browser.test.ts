@@ -10,6 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
@@ -391,6 +392,115 @@ async function bundlePane() {
 }
 
 describe('HTML viewer controls (real Chromium)', () => {
+  it('renders a folder report with only app-initiated asset requests and inert frame links', async () => {
+    const bundle = await bundlePane();
+    // Use the real WOFF2 shipped with the web workspace's existing KaTeX dependency.
+    const katex = createRequire(import.meta.url).resolve('katex');
+    const font = readFileSync(path.join(path.dirname(katex), 'fonts/KaTeX_Main-Regular.woff2'));
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const folder = new Map<string, { contentType: string; body: string | Buffer }>([
+      [
+        'reports/css/report.css',
+        {
+          contentType: 'text/css',
+          body: `@font-face { font-family: Report; src: url(../fonts/main.woff2) format("woff2"); }
+          h1 { font-family: Report; color: rgb(12, 34, 56); background-image: url(../dot.png); }
+          /* </style><a id="injected" target="_self" href="/escape">escape</a> */`,
+        },
+      ],
+      ['reports/fonts/main.woff2', { contentType: 'font/woff2', body: font }],
+      ['reports/dot.png', { contentType: 'image/png', body: png }],
+    ]);
+
+    parentHtml = '<!doctype html><link rel="icon" href="data:,"><div id="root"></div>';
+    requests.length = 0;
+    parentLoads = 0;
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const appRequests: string[] = [];
+      const frameRequests: string[] = [];
+      // Observe actual network dispatch, excluding CSP-blocked request events.
+      await context.route('**/*', (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (request.frame() !== page.mainFrame()) {
+          frameRequests.push(request.url());
+          return route.abort();
+        }
+        appRequests.push(request.method() + ' ' + request.url());
+        const asset = folder.get(url.searchParams.get('path') ?? '');
+        if (url.origin !== origin || url.pathname !== '/api/asset' || !asset) return route.abort();
+        return route.fulfill({
+          ...asset,
+          headers: {
+            'Content-Security-Policy': 'sandbox',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      });
+      await page.evaluate(
+        (source) => {
+          (window as unknown as { report: string }).report = source;
+        },
+        `<link rel="stylesheet" href="css/report.css">
+        <h1>Report</h1><img id="dot" src="dot.png">
+        <img src="${origin}/blocked.png"><img src="//${new URL(origin).host}/also-blocked.png">
+        <a id="note" href="../notes.md" target="_self">Open note</a>`,
+      );
+      await page.addScriptTag({ content: bundle });
+      const preview = page.frameLocator('.html-preview-frame');
+      await preview.locator('#dot').waitFor();
+      const frame = page.frames().find((child) => child.parentFrame() === page.mainFrame());
+      if (!frame) throw new Error('Missing HTML preview');
+      expect(
+        await frame.evaluate(async () => {
+          const image = document.querySelector<HTMLImageElement>('#dot')!;
+          await image.decode();
+          const faces = await document.fonts.load('16px Report', 'Report');
+          const style = getComputedStyle(document.querySelector('h1')!);
+          return {
+            width: image.naturalWidth,
+            image: image.src.startsWith('data:image/png;base64,'),
+            background: style.backgroundImage.includes('data:image/png;base64,'),
+            color: style.color,
+            fonts: faces.map((face) => face.status),
+            injected: !!document.querySelector('#injected'),
+            origin: self.origin,
+          };
+        }),
+      ).toEqual({
+        width: 1,
+        image: true,
+        background: true,
+        color: 'rgb(12, 34, 56)',
+        fonts: ['loaded'],
+        injected: false,
+        origin: 'null',
+      });
+      expect(await page.locator('.html-preview-frame').getAttribute('sandbox')).toBe('');
+      await preview.locator('#note').click();
+      await settle(page);
+      expect(frame.url()).toBe('about:srcdoc');
+      expect(context.pages()).toHaveLength(1);
+      expect(frameRequests).toEqual([]);
+      expect(appRequests.sort()).toEqual(
+        Array.from(
+          folder.keys(),
+          (file) => `GET ${origin}/api/asset?path=${encodeURIComponent(file)}`,
+        ).sort(),
+      );
+      expect(requests).toEqual([]);
+      expect(parentLoads).toBe(1);
+    } finally {
+      await context.close();
+    }
+  });
+
   it('keeps the attack document isolated at every width and in native full screen', async () => {
     const bundle = await bundlePane();
     // Load the app's real layout rules without its unrelated external font import.

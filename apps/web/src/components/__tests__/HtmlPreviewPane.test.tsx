@@ -181,6 +181,75 @@ describe('HtmlPreviewPane', () => {
     expect(screen.getByText(REPORT)).toBeInTheDocument();
   });
 
+  it('shows a limit notice, leaving the skipped reference behind the same CSP', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 413 })),
+    );
+    render(<HtmlPreviewPane filePath="reports/test.htm" source='<img src="big.png">' />);
+    expect(await screen.findByRole('status')).toHaveTextContent('size or request limit');
+    const frame = screen.getByTitle('test.htm — HTML preview');
+    expect(frame).toHaveAttribute('sandbox', '');
+    expect(frame.getAttribute('srcdoc')).toContain(HTML_PREVIEW_CSP);
+    expect(frame.getAttribute('srcdoc')).toContain('src="big.png"');
+  });
+
+  it('aborts outstanding asset reads and never shows the old document on a switch', async () => {
+    const fetchAsset = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(
+      () => new Promise<Response>(() => {}),
+    );
+    vi.stubGlobal('fetch', fetchAsset);
+    const { rerender } = render(
+      <HtmlPreviewPane filePath="a/old.html" source='<img src="a.png">' />,
+    );
+    expect(fetchAsset.mock.calls[0][0]).toBe('/api/asset?path=a%2Fa.png');
+    expect(document.querySelector('iframe')).toBeNull();
+    rerender(<HtmlPreviewPane filePath="b/next.htm" source={REPORT} />);
+    expect(fetchAsset.mock.calls[0][1].signal?.aborted).toBe(true);
+    expect(screen.getByTitle('next.htm — HTML preview').getAttribute('srcdoc')).toContain('Q3');
+  });
+
+  it('lists only distinct, existing relative documents as plain path buttons', () => {
+    const onNavigate = vi.fn();
+    const source = `<base href="https://outside.test/">
+      <a href="../one.md#heading">Misleading label</a><a href="../one.md">Duplicate</a>
+      <a href="Next%20report.HTML">Next</a><area href="more.htm">
+      <a href="missing.md">Missing</a><a href="folder.md">Directory</a>
+      <a href="//host/one.md">Host</a><a href="javascript:one.md">Script</a>
+      <a href="../../one.md">Traversal</a><a href="../.hidden.md">Hidden</a>
+      <a href="/one.md">Absolute</a><a href="#here">Fragment</a>`;
+    const tree = [
+      { name: 'one.md', path: 'one.md', isDirectory: false },
+      {
+        name: 'reports',
+        path: 'reports',
+        isDirectory: true,
+        children: [
+          { name: 'Next report.HTML', path: 'reports/Next report.HTML', isDirectory: false },
+          { name: 'more.htm', path: 'reports/more.htm', isDirectory: false },
+          { name: 'folder.md', path: 'reports/folder.md', isDirectory: true },
+        ],
+      },
+    ];
+    render(
+      <HtmlPreviewPane
+        filePath="reports/q3.htm"
+        source={source}
+        tree={tree}
+        onNavigate={onNavigate}
+      />,
+    );
+    const strip = screen.getByRole('navigation', { name: 'Linked documents' });
+    expect(Array.from(strip.querySelectorAll('button'), (button) => button.textContent)).toEqual([
+      'one.md',
+      'reports/Next report.HTML',
+      'reports/more.htm',
+    ]);
+    expect(strip.querySelector('a')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'reports/Next report.HTML' }));
+    expect(onNavigate).toHaveBeenCalledWith('reports/Next report.HTML');
+  });
+
   it('says so when the document is empty', () => {
     render(<HtmlPreviewPane filePath="blank.html" source="   " />);
 

@@ -580,6 +580,17 @@ colour, subject to 3:1 contrast in both themes using `src/contrast.ts`.
 Coverage includes `meta.test.ts`, `HtmlPreviewPane.test.tsx` and the bundled
 pane with the attack fixture in `browser/htmlSandbox.browser.test.ts`.
 
+### HTML vault assets and linked documents (H4)
+
+`GET /api/asset?path=…` serves allowlisted images, fonts and CSS up to 5 MiB.
+The app resolves relative references, including URLs relative to each stylesheet,
+before `buildSandboxedSrcdoc`. Each preview allows 32 requests, 10 MiB of reads
+and 16 MiB of substitutions. The empty sandbox and frame CSP are unchanged.
+`HtmlLinksStrip` opens existing documents through normal app navigation.
+Reopen the report to refresh its assets. Coverage includes the API and web
+`assets.test.ts` suites, `HtmlPreviewPane.test.tsx`, `App.test.tsx` and the
+real-pane folder fixture in `browser/htmlSandbox.browser.test.ts`.
+
 ## 4. Known gaps (the backlog, prioritized)
 
 ### For humans (vs Obsidian)
@@ -598,9 +609,9 @@ pane with the attack fixture in `browser/htmlSandbox.browser.test.ts`.
 
 The link graph now has both backlinks and a **visual force-directed graph view**
 (the Graph tab + `/api/graph`). ◑ = quick switcher + split done;
-palette/outline/daily-notes open. Attachments ◑ = self-contained **HTML
-documents** render read-only (#112); images/PDFs/canvas and a vault-scoped asset
-resolver for HTML's relative assets remain open. † renderer shipped and lazy-loaded, now
+palette/outline/daily-notes open. Attachments ◑ = read-only **HTML documents**
+support relative vault assets (H4). Standalone images, PDFs and canvas remain
+open. † renderer shipped and lazy-loaded, now
 including **Mermaid diagrams** (fenced ` ```mermaid ` blocks render as SVG).
 
 ### For agents (the brain)
@@ -967,9 +978,8 @@ into infrastructure we already have rather than adding a new subsystem.
     the web renders them in an empty-sandbox `srcdoc` iframe behind a
     no-network CSP, with a Source view; the MCP server gains `list_documents`
     (28th tool). Viewer tabs gain per-tab accent tokens and full WAI-ARIA
-    keyboard support. Proven in real Chromium by `npm run test:browser`. Open
-    follow-ups: a vault-scoped asset resolver for relative assets (never raw
-    filesystem paths), non-UTF-8 charsets, and HTML editing — all out of scope
+    keyboard support. Proven in real Chromium by `npm run test:browser`. H4 adds
+    relative vault assets. Non-UTF-8 charsets and HTML editing remain out of scope
     for v1.
 
 A broader brainstorm of follow-on **self-improvement loops** (skill notes,

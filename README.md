@@ -83,7 +83,7 @@ release. Every PR runs tests, lint, build, and format checks in CI
 | Area                                                                       | Status                  | Notes                                                                                                      |
 | -------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Markdown workspace: tree, Preview / Split / Edit, wikilinks, Mermaid       | ✅ Shipped              | Web UI at `localhost:5173`; live-refreshes on any vault change (SSE + file watcher)                        |
-| Read-only HTML documents                                                   | ✅ Shipped              | Sandboxed preview and read-only source for self-contained `.html` / `.htm` reports                         |
+| Read-only HTML documents                                                   | ✅ Shipped              | Sandboxed preview and read-only source for `.html` / `.htm` reports with optional vault assets             |
 | Search & retrieval: full-text, semantic, hybrid, RAG context, `think`      | ✅ Shipped              | Fully offline by default (TF-IDF); recall is pinned by an eval suite in `npm test`                         |
 | Real embeddings                                                            | ✅ Shipped, **opt-in**  | `FSBRAIN_EMBEDDINGS=on` + a key; falls back to TF-IDF if the provider fails                                |
 | MCP server (28 agent tools)                                                | ✅ Shipped              | `npm run start:agent`; a fresh-clone end-to-end test runs in `npm test`                                    |
@@ -137,7 +137,7 @@ This repo bridges both worlds:
 - Search across notes — **full-text**, **semantic**, and **hybrid** (Ctrl/Cmd-K)
 - Link notes with `[[wikilinks]]`, browse **backlinks**, and explore an
   interactive **knowledge graph**
-- Open self-contained **HTML reports** next to your notes — rendered with their
+- Open **HTML reports** next to your notes — rendered with their
   own design in an isolated, read-only preview (see [HTML documents](#html-documents-read-only))
 - Hand the vault to an AI agent through a built-in **MCP server**
   (read / search / patch / propose), with every agent write attributed in an
@@ -342,12 +342,29 @@ A `<meta name="theme-color">` can tint the frame border and caption marker
 when it has at least 3:1 contrast against both the light and dark backgrounds.
 The tab bar keeps its own colours.
 
-**Supported subset — self-contained documents:**
+**Reports with local files**
+
+Keep images, stylesheets and fonts alongside the report. For example,
+`reports/q3.html` can link to `css/report.css`, which can load
+`url(../fonts/main.woff2)`. The app resolves each path relative to the file
+that references it. It fetches vault assets and embeds them before displaying
+the preview. **Reopen the report after changing an asset** to see the update.
+
+Each file can be up to 5 MiB. A preview allows 32 asset requests, 10 MiB of
+asset reads and 16 MiB of inlined content including repeated references. A
+notice appears when a limit prevents an asset from loading.
+
+Relative links to existing `.md`, `.html` and `.htm` files appear as buttons
+below the preview. Select a path there to open the document.
+
+**Supported content**
 
 - HTML structure, classes, and inline SVG;
 - CSS in `<style>` blocks and `style=""` attributes (media queries,
   `@font-face`, `color-scheme` — a dark-aware document follows the app theme);
-- images and fonts embedded as `data:` URIs;
+- images and fonts embedded as `data:` URIs, or relative vault images
+  (PNG, JPEG, GIF, WebP, AVIF, SVG), fonts (WOFF, WOFF2, TTF, OTF) and CSS
+  stylesheets loaded with `<link rel="stylesheet">`;
 - in-page `#fragment` links, which scroll within the document;
 - UTF-8 text.
 
@@ -355,8 +372,8 @@ The tab bar keeps its own colours.
 
 - **No scripts** — `<script>`, inline event handlers, and `javascript:` URLs
   never run.
-- **No network** — external _and_ relative assets (images, stylesheets, fonts,
-  frames, media, prefetches) are never fetched; inline them as `data:` URIs.
+- **No frame network access** — external resources, frames, media and prefetches
+  stay blocked. Only the app requests supported relative assets from the vault.
 - **No forms, popups, downloads, or navigation** — links other than
   `#fragment`s are inert, and nothing can navigate or reach the app.
 - **Read-only** — HTML can't be edited, created, renamed, moved, or deleted
@@ -433,6 +450,7 @@ FSBRAIN_EMBEDDINGS=on EMBEDDINGS_API_KEY=sk-... npm run dev:api
 - `GET /health`
 - `GET /api/tree?path=...`
 - `GET /api/file?path=...` (or `?id=...`) — markdown or read-only HTML, with `format` + `mimeType`
+- `GET /api/asset?path=...` — raw vault image, font or stylesheet for HTML previews
 - `POST /api/file` · `PUT /api/file` · `PATCH /api/file` (granular ops)
 - `POST /api/dir`
 - `PATCH /api/path` (move/rename) · `DELETE /api/path?path=...&recursive=true|false`
