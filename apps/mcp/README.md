@@ -10,6 +10,21 @@ Agent writes are attributed via the `X-Actor` header (default `agent:mcp`,
 override via `MCP_ACTOR`), so they appear in the human-facing **Activity**
 feed and the audit log at `<CONTENT_ROOT>/.fsbrain/audit.jsonl`.
 
+Embedded mode ignores proxy credentials. For a shared vault, set `API_BASE_URL`
+to the hub's HTTPS URL and configure `FSBRAIN_API_TOKEN_FILE` for a rotating
+JWT-SVID or `FSBRAIN_API_TOKEN` for a static token. A static token takes
+precedence. The client also supports `FSBRAIN_CLIENT_TLS_CERT` and
+`FSBRAIN_CLIENT_TLS_KEY` together, plus `FSBRAIN_CLIENT_TLS_CA` for private
+server trust. A verified identity replaces `MCP_ACTOR` on the hub.
+
+The built entry point needs the installed MCP SDK and `undici` at runtime.
+Run `npm run build` before `npm test` to exercise the built stdio server.
+For a fresh clone, launch it with `node apps/mcp/dist/server.js` from the
+repo root. If you want the local `fsbrain-mcp` shortcut and npm installed
+before the bundle existed, run `npm rebuild --workspace @repo/mcp` after
+building and use `node_modules/.bin/fsbrain-mcp`.
+See [distributed auth](../../docs/distributed-auth.md) for deployment details.
+
 ## Tools
 
 | Tool                | Description                                                                              |

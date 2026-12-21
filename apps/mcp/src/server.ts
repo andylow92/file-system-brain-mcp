@@ -13,8 +13,14 @@
  * Run it standalone:
  *   npm --workspace @repo/mcp run start            # in-process API on 127.0.0.1
  *   API_BASE_URL=http://localhost:3001 npm --workspace @repo/mcp run start
+ *
+ * Proxying a shared vault whose optional SPIFFE auth is enabled? Provide
+ * credentials via FSBRAIN_API_TOKEN / FSBRAIN_API_TOKEN_FILE (JWT-SVID) and
+ * FSBRAIN_CLIENT_TLS_* (X.509-SVID mTLS / private CA) — see clientAuth.ts.
+ * The vault then attributes writes to the *verified* identity, ignoring the
+ * self-declared X-Actor.
  */
-import { promises as fs } from 'node:fs';
+import { promises as fs, realpathSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +29,8 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createServer as createApiServer, loadConfig, type ServerConfig } from '@repo/api';
 import { z } from 'zod';
+
+import { configureClientTls, resolveAuthHeader } from './clientAuth.js';
 
 import type {
   AnswerKit,
@@ -50,7 +58,7 @@ import type {
 
 // Empty string also counts as "not set" — that's what the fresh-clone e2e test
 // uses to force embedded mode while inheriting the rest of the parent env.
-const EXPLICIT_API_BASE_URL = process.env.API_BASE_URL?.replace(/\/$/, '') || undefined;
+const EXPLICIT_API_BASE_URL = process.env.API_BASE_URL?.trim().replace(/\/$/, '') || undefined;
 const ACTOR = process.env.MCP_ACTOR ?? 'agent:mcp';
 
 class ApiError extends Error {
@@ -79,6 +87,11 @@ function createApiClient(context: AppContext) {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (init?.actor) {
       headers['X-Actor'] = ACTOR;
+    }
+    // Embedded requests must never read or forward proxy credentials.
+    if (!context.embeddedServer) {
+      const authorization = await resolveAuthHeader();
+      if (authorization) headers['Authorization'] = authorization;
     }
 
     const response = await fetch(`${context.apiBaseUrl}${pathname}`, { ...init, headers });
@@ -824,6 +837,10 @@ export async function bootstrap(): Promise<{
 }> {
   let context: AppContext;
   if (EXPLICIT_API_BASE_URL) {
+    // Diagnose missing or empty token files before announcing readiness.
+    await resolveAuthHeader();
+    // Client TLS identity/trust for the remote vault, when configured.
+    configureClientTls();
     context = { apiBaseUrl: EXPLICIT_API_BASE_URL };
   } else {
     const { baseUrl, server, config } = await startEmbeddedApi();
@@ -843,6 +860,9 @@ function installShutdownHandlers(context: AppContext): void {
   };
   process.once('SIGINT', close);
   process.once('SIGTERM', close);
+  // MCP hosts close stdin to end a session. The embedded HTTP listener would
+  // otherwise keep the process alive even after the host has disconnected.
+  process.stdin.once('end', () => context.embeddedServer?.close());
 }
 
 async function main() {
@@ -863,9 +883,18 @@ async function main() {
 
 // Run as an entry point (CLI / bin / `tsx src/server.ts`) but stay quiet when
 // imported as a library (e.g. from tests that drive `bootstrap()` themselves).
-const entryPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
-const selfPath = fileURLToPath(import.meta.url);
-if (entryPath && entryPath === selfPath) {
+function isEntryPoint(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    // Library hosts may supply a virtual or nonexistent entry point.
+    return false;
+  }
+}
+
+if (isEntryPoint()) {
   main().catch((error: unknown) => {
     // eslint-disable-next-line no-console
     console.error('fsbrain MCP server failed to start:', error);

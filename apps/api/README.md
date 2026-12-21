@@ -6,7 +6,22 @@ The API exposes filesystem-backed endpoints for GitHub-like tree browsing and No
 
 ### `GET /health`
 
-Simple service health check.
+Credential-free liveness check. While auth is enabled, only exempt loopback
+requests receive `contentRoot`. Turning off the loopback exemption always
+redacts the path.
+
+### Optional SPIFFE authentication
+
+Auth starts disabled. `GET /api/auth` returns status and caller information.
+Only exempt loopback callers and verified admins see `agents` or can submit
+partial settings changes with `PUT /api/auth`. `POST /api/auth/test` accepts
+`{ "token": "…" }` for a dry run against the saved configuration.
+
+When enabled, non-exempt callers need a JWT-SVID or verified client certificate.
+Unmatched identities get no access by default. Verified identities replace
+`X-Actor` for attribution and cannot resolve proposals, even with admin access.
+See [distributed auth](../../docs/distributed-auth.md) for key sources, TLS,
+reverse proxies and recovery.
 
 ### `GET /api/tree?path=...`
 

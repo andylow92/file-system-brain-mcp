@@ -30,6 +30,7 @@ import type {
 } from '@repo/shared';
 import {
   BlockNotFoundError,
+  MAX_SPIFFE_ID_LENGTH,
   PATCH_OP_TYPES,
   SectionNotFoundError,
   applyPatchOp,
@@ -87,6 +88,8 @@ interface RequestContext {
   vaultIndex: VaultIndex;
   /** Who is making the request, from the `X-Actor` header (default `human`). */
   actor: string;
+  /** Set by the request guard only, never inferred from a client header. */
+  spiffeId?: string;
 }
 
 type ErrorCode =
@@ -120,6 +123,7 @@ export interface PatchFileResponse extends FileResponse {
 }
 
 export interface FileRouteDependencies {
+  spiffeId?: string;
   repository: FileRepository;
   pathResolver: PathResolver;
   auditLog: AuditLog;
@@ -130,6 +134,7 @@ export interface FileRouteDependencies {
   vaultIndex: VaultIndex;
 }
 
+// Preserve the existing bound on self-declared local actor labels.
 const MAX_ACTOR_LENGTH = 64;
 
 function readActor(req: http.IncomingMessage): string {
@@ -1439,11 +1444,9 @@ async function recordAuditAs(
 async function handleResolveProposal(context: RequestContext): Promise<void> {
   const { req, res, proposalStore, actor } = context;
 
-  // Resolution is a human action. This guard rejects the obvious case (an
-  // `agent:` actor approving its own work); it is convention-level, not
-  // airtight, because `X-Actor` is unauthenticated — true enforcement needs
-  // authn/z (intentionally out of scope for this local, single-user tool).
-  if (/^agent:/i.test(actor)) {
+  // SPIFFE principals are workloads, including settings admins. Local agents
+  // continue to identify themselves by convention via the agent: prefix.
+  if (context.spiffeId || /^agent:/i.test(actor)) {
     sendError(res, 403, { code: 'forbidden', message: 'Only a human can resolve proposals.' });
     return;
   }
@@ -1834,7 +1837,8 @@ export async function handleFileRoutes(
   }
 
   const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
-  const context: RequestContext = { req, res, url, actor: readActor(req), ...dependencies };
+  const actor = dependencies.spiffeId?.slice(0, MAX_SPIFFE_ID_LENGTH) ?? readActor(req);
+  const context: RequestContext = { req, res, url, actor, ...dependencies };
 
   if (req.method === 'GET' && url.pathname === '/api/tree') {
     await executeHandler(context, handleGetTree);

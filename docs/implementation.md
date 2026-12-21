@@ -5,9 +5,22 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-18 (Removed the RocketReach integration)_
+_Last updated: 2026-12-20 (Optional SPIFFE auth and MCP startup hardening)_
 
-> **Latest change.** **Removed the RocketReach prospect-research integration.**
+> **Latest change.** [Optional SPIFFE auth](distributed-auth.md) supports
+> JWT-SVIDs and mTLS with per-request access rules. Unmatched identities
+> default to no access. Verified workloads retain their full audit identity
+> and cannot resolve proposals, including admins. Disabling loopback requires
+> a reachable admin rule and a verification source. The settings dialog
+> preserves drafts across toggles. Embedded MCP ignores proxy credentials.
+> CI builds before testing and requires the built stdio entry point, which
+> loads `undici` externally. The stdio tests cover direct and symlinked
+> launch, shutdown on stdin EOF and a real mTLS write to a temporary vault.
+> Local build, lint, formatting and tests passed (496 passed, one opt-in
+> live embedding evaluation skipped). Loopback checks also verified HTTPS
+> JWKS, bearer rotation and hot reload of server and client certificates.
+
+> **Previous change.** **Removed the RocketReach prospect-research integration.**
 > It was the only thing in the `integrations` layer, so the whole layer went with
 > it: the `/api/integrations/*` routes, the RocketReach HTTPS client, and the
 > `.fsbrain/integrations.json` settings store (`apps/api`); the opt-in
@@ -511,7 +524,8 @@ Key facts an agent must know:
 | Context bundles (token-budgeted RAG)        |   ✅   | `GET /api/context`, `get_context` tool, `context.ts` (pure packing)                                         |
 | `npm run build` green (all workspaces)      |   ✅   | NodeNext `.js` imports + shared `rootDir`                                                                   |
 | Retrieval eval harness (recall floors)      |   ✅   | `retrievalEval.ts`, fixture + `routes/retrievalEval.test.ts` (in `npm test`)                                |
-| CI (test + lint + build + format on PRs)    |   ✅   | `.github/workflows/ci.yml` — mirrors the local quality gate                                                 |
+| Optional SPIFFE auth                        |   ✅   | [Shared vault setup](distributed-auth.md), JWT-SVID and mTLS, human-only proposal resolution                |
+| CI (build + test + lint + format on PRs)    |   ✅   | `.github/workflows/ci.yml` — builds before testing the MCP bundle                                           |
 | Skill notes (procedural memory)             |   ✅   | `skills.ts`, `GET /api/skills`, `list_skills` tool; writes via proposals                                    |
 | Skill curator (report-only, Phase 1)        |   ✅   | `skillCurator.ts` (`curateSkills`), `GET /api/skills/curator`, `curate_skills` tool; shared `similarity.ts` |
 | Question log (demand-driven gaps)           |   ✅   | `questions.ts`, `questions.jsonl`, `GET /api/questions`, `recent_questions`                                 |

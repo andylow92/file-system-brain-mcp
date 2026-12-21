@@ -9,9 +9,10 @@
  *
  * The second test exercises the bundled bin (`dist/server.js`) when it
  * exists: spawns it via `node`, drives a `tools/list` round-trip, and
- * asserts the readiness banner. It's skipped silently if `npm run build`
- * hasn't been run, so `npm test` doesn't fail on a clean checkout.
+ * asserts the readiness banner. CI requires the artifact. Local source-only
+ * runs can still exercise the first test before building.
  */
+import { spawnSync } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -83,6 +84,10 @@ describe('fresh-clone MCP end-to-end', () => {
         CONTENT_ROOT: vault,
         API_BASE_URL: '',
         MCP_ACTOR: 'agent:fresh-clone',
+        FSBRAIN_API_TOKEN: '',
+        FSBRAIN_API_TOKEN_FILE: path.join(vault, 'absent.jwt'),
+        FSBRAIN_CLIENT_TLS_CERT: path.join(vault, 'absent.pem'),
+        FSBRAIN_CLIENT_TLS_KEY: '',
       },
       // Surface server stderr (readiness banner, errors) on the test runner stderr.
       stderr: 'inherit',
@@ -262,25 +267,41 @@ describe('fresh-clone MCP end-to-end', () => {
     expect(afterScan.map((p) => p.id)).toContain(stub!.id);
   });
 
-  it('drives `tools/list` over the bundled `dist/server.js` when it exists', async () => {
-    // Skip silently when the bundle hasn't been produced — `npm run build` is
-    // its own gate. This second test catches bundle-config regressions (e.g. a
-    // dep accidentally externalized) that the `tsx` path above can't see.
+  it('releases the embedded API when the stdio host closes stdin', () => {
+    const child = spawnSync(process.execPath, ['--import', 'tsx', serverEntry], {
+      input: '',
+      encoding: 'utf8',
+      env: { ...process.env, CONTENT_ROOT: vault, API_BASE_URL: '' },
+      timeout: 5000,
+    });
+    expect(child.stderr).toContain('mode=embedded');
+    expect(child.error).toBeUndefined();
+    expect(child.status).toBe(0);
+  });
+
+  async function checkBundledServer(useSymlink: boolean) {
+    // CI builds before testing, so a missing artifact is a regression.
     const distEntry = path.join(mcpRoot, 'dist', 'server.js');
     try {
       await fs.access(distEntry);
-    } catch {
+    } catch (error) {
+      if (process.env.CI || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       return;
     }
 
+    const entry = useSymlink ? path.join(vault, 'fsbrain-mcp') : distEntry;
+    if (useSymlink) await fs.symlink(distEntry, entry);
+
     let stderr = '';
     transport = new StdioClientTransport({
-      command: process.execPath,
-      args: [distEntry],
+      command: useSymlink ? entry : process.execPath,
+      args: useSymlink ? [] : [entry],
       env: {
         ...process.env,
         CONTENT_ROOT: vault,
         API_BASE_URL: '',
+        FSBRAIN_API_TOKEN: '',
+        FSBRAIN_API_TOKEN_FILE: path.join(vault, 'absent.jwt'),
       },
       stderr: 'pipe',
     });
@@ -301,10 +322,20 @@ describe('fresh-clone MCP end-to-end', () => {
     expect(tools.map((tool) => tool.name)).toContain('think');
     expect(tools.map((tool) => tool.name)).toContain('proposal_stats');
     expect(tools.map((tool) => tool.name)).toContain('schema_pack');
+    const listed = (await client.callTool({ name: 'list_notes', arguments: {} })) as ContentResult;
+    expect(listed.isError).not.toBe(true);
 
     // The readiness banner is what an MCP host log shows on a spawn — assert
     // both the prefix and the mode so a silent regression here is visible.
     expect(stderr).toMatch(/fsbrain-mcp ready/);
     expect(stderr).toMatch(/mode=embedded/);
+  }
+
+  it('drives `tools/list` over the bundled `dist/server.js` when it exists', async () => {
+    await checkBundledServer(false);
+  });
+
+  it.skipIf(process.platform === 'win32')('drives `tools/list` through a bin symlink', async () => {
+    await checkBundledServer(true);
   });
 });
