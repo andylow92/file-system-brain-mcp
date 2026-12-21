@@ -569,6 +569,17 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started
 
 ---
 
+### HTML viewer controls (H1)
+
+`HtmlPreviewPane` offers native full screen on the app wrapper and remembers
+Fit, Desktop (1280px), Tablet (768px) or Phone (390px) in memory. The frame
+keeps its empty sandbox and no-network CSP. `html/meta.ts` reads the first
+title, description and theme colour from a detached document. The title falls
+back to the file name. Only the frame border and caption marker can use the
+colour, subject to 3:1 contrast in both themes using `src/contrast.ts`.
+Coverage includes `meta.test.ts`, `HtmlPreviewPane.test.tsx` and the bundled
+pane with the attack fixture in `browser/htmlSandbox.browser.test.ts`.
+
 ## 4. Known gaps (the backlog, prioritized)
 
 ### For humans (vs Obsidian)
