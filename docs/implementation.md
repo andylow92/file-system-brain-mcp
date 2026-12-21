@@ -718,6 +718,12 @@ polish, mobile, and multi-device sync are **explicitly deprioritized** for now.
 
 ### Next up (open, in priority order)
 
+> **Active agent track — HTML documents.** Building on PR #113 (read-only HTML),
+> the next work is broken into agent-sized tasks `H0`–`H8`, with dependencies,
+> file ownership, and parallel waves, on the task board
+> [`agent-roadmap.md`](agent-roadmap.md). Agents pick up work there and flip each
+> task to ✅ when its PR is opened; the outcome is recorded here as it lands.
+
 The planned roadmap is complete, and with schema packs (#19) shipped the entire
 gbrain-inspired "Brain ideas" sequence (#15–22) is done too. Both original
 enhancement items (real embeddings #13, Mermaid diagrams #14) have now shipped as
