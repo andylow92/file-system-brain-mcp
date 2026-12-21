@@ -332,6 +332,16 @@ tree with an **HTML** badge and open in a **Preview** that keeps the document's
 own layout, typography, and colours, plus a read-only **Source** tab. Markdown
 stays the knowledge format; HTML is a presentation format, never converted.
 
+The preview caption shows the document’s `<title>` (or file name) and
+`<meta name="description">`. Choose **Fit** (the default), **Desktop 1280**,
+**Tablet 768**, or **Phone 390** to check media queries. Wider previews scroll
+horizontally. The app remembers the width until you reload it. Where supported,
+choose **Full screen** and press **Esc** to return.
+
+A `<meta name="theme-color">` can tint the frame border and caption marker
+when it has at least 3:1 contrast against both the light and dark backgrounds.
+The tab bar keeps its own colours.
+
 **Supported subset — self-contained documents:**
 
 - HTML structure, classes, and inline SVG;
