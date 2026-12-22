@@ -29,14 +29,14 @@
 
 <p align="center">
   <a href="docs/assets/ui-tour.svg">
-    <img src="docs/assets/ui-tour.svg" alt="Animated tour of the fsbrain web UI: reading a markdown note, Cmd/Ctrl-K hybrid search, the knowledge graph, approving an agent proposal in the Review queue, and the live Activity feed" width="100%" />
+    <img src="docs/assets/ui-tour.svg" alt="Animated tour of the fsbrain web UI: reading a markdown note, resizing an HTML report to phone width, Cmd/Ctrl-K hybrid search, the knowledge graph, approving an agent proposal in the Review queue, and the live Activity feed" width="100%" />
   </a>
 </p>
 
 <p align="center"><sub>
-A 25-second loop through the web UI: <b>read</b> a note → <b>⌘K search</b> → <b>graph</b> →
-<b>approve</b> an agent's proposal → watch the <b>activity</b> feed. Click it to open full size
-(hover to pause there).
+A 30-second tour: <b>read</b> a note → <b>preview an HTML report</b> at phone width →
+<b>⌘K search</b> → <b>graph</b> → <b>approve</b> an agent's proposal → watch the <b>activity</b> feed.
+Click to open full size (hover to pause there).
 </sub></p>
 
 **Click to expand real screenshots** (from `npm run dev:web` on a small sample vault):
