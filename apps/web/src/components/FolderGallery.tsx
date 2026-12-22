@@ -13,10 +13,14 @@ interface FolderGalleryProps {
   onClose: () => void;
 }
 
-type Thumbnail = HtmlMeta & { srcdoc: string };
+type Thumbnail = HtmlMeta & { srcdoc?: string };
 
 // Gallery reads must be abortable as cards leave the viewport.
-async function readThumbnail(path: string, signal: AbortSignal): Promise<Thumbnail | null> {
+async function readThumbnail(
+  path: string,
+  signal: AbortSignal,
+  buildFrame: boolean,
+): Promise<Thumbnail | null> {
   const response = await fetch(`/api/file?path=${encodeURIComponent(path)}`, { signal });
   if (!response.ok || signal.aborted) return null;
   const result = (await response.json()) as ApiResponse<RemoteFile>;
@@ -27,6 +31,7 @@ async function readThumbnail(path: string, signal: AbortSignal): Promise<Thumbna
   // As in HtmlPreviewPane, read metadata before the builder sanitises the detached document.
   const doc = new DOMParser().parseFromString(source, 'text/html');
   const meta = extractHtmlMeta(doc);
+  if (!buildFrame) return meta;
   return { ...meta, srcdoc: buildSandboxedSrcdoc(source, { parseFromString: () => doc }) };
 }
 
@@ -50,24 +55,28 @@ export function FolderGallery({ folder, onOpen, onClose }: FolderGalleryProps) {
     const visible = new Set<string>();
     const pending = new Map<string, AbortController>();
     const ready = new Map<string, Thumbnail | null>();
-    let live = 0;
+    const reserved = new Set<string>();
     let disposed = false;
 
     function pump() {
       if (disposed) return;
       for (const path of visible) {
-        // Reserve a frame for each read. Failed reads leave their slot free.
-        if (pending.size >= MAX_FETCHES || live + pending.size >= MAX_LIVE) break;
-        if (pending.has(path) || ready.has(path)) continue;
+        if (pending.size >= MAX_FETCHES) break;
+        if (pending.has(path) || reserved.has(path) || ready.get(path) === null) continue;
+        // Metadata stays available beyond the cap. Re-read only when a
+        // frame opens up, so placeholders never retain full document bodies.
+        const buildFrame = reserved.size < MAX_LIVE;
+        if (!buildFrame && ready.has(path)) continue;
+        if (buildFrame) reserved.add(path);
 
         const controller = new AbortController();
         pending.set(path, controller);
-        void readThumbnail(path, controller.signal)
+        void readThumbnail(path, controller.signal, buildFrame)
           .catch(() => null)
           .then((thumbnail) => {
             if (controller.signal.aborted) return;
             pending.delete(path);
-            if (thumbnail) live++;
+            if (!thumbnail) reserved.delete(path);
             ready.set(path, thumbnail);
             setThumbnails(new Map(ready));
             pump();
@@ -87,7 +96,7 @@ export function FolderGallery({ folder, onOpen, onClose }: FolderGalleryProps) {
             visible.delete(path);
             pending.get(path)?.abort();
             pending.delete(path);
-            if (ready.get(path)) live--;
+            reserved.delete(path);
             ready.delete(path);
           }
         }
@@ -140,7 +149,7 @@ export function FolderGallery({ folder, onOpen, onClose }: FolderGalleryProps) {
           return (
             <li className="folder-gallery__card" key={file.path} data-path={file.path}>
               <span className="folder-gallery__thumbnail" aria-hidden="true">
-                {preview ? (
+                {preview?.srcdoc ? (
                   <iframe
                     title={`${title} — HTML thumbnail`}
                     sandbox={HTML_PREVIEW_SANDBOX}

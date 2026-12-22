@@ -102,17 +102,26 @@ describe('FolderGallery', () => {
   });
 
   it('caps live frames at 24 and promotes a placeholder when a slot is freed', async () => {
+    const build = vi.spyOn(sandbox, 'buildSandboxedSrcdoc');
+    fetchSource.mockImplementation(async (url) =>
+      String(url).endsWith('24.html')
+        ? report('<title>Report 25</title><meta name="description" content="Beyond the cap">')
+        : report(),
+    );
     render(<FolderGallery folder={folder(26)} onOpen={vi.fn()} onClose={vi.fn()} />);
     const cards = screen.getAllByRole('listitem');
     Visibility.current.show(cards);
     await waitFor(() => expect(document.querySelectorAll('iframe')).toHaveLength(24));
-    expect(fetchSource).toHaveBeenCalledTimes(24);
+    expect(await within(cards[24]).findByText('Report 25')).toBeInTheDocument();
+    expect(within(cards[24]).getByText('Beyond the cap')).toBeInTheDocument();
+    expect(fetchSource).toHaveBeenCalledTimes(26);
+    expect(build).toHaveBeenCalledTimes(24);
     expect(within(cards[24]).getByText('HTML')).toBeInTheDocument();
     Visibility.current.show([cards[0]], false);
     expect(cards[0].querySelector('iframe')).toBeNull();
-    expect(await screen.findByTitle('24.html — HTML thumbnail')).toBeInTheDocument();
+    expect(await screen.findByTitle('Report 25 — HTML thumbnail')).toBeInTheDocument();
     expect(document.querySelectorAll('iframe')).toHaveLength(24);
-    expect(fetchSource).toHaveBeenCalledTimes(25);
+    expect(build).toHaveBeenCalledTimes(25);
     expect(cards[25].querySelector('iframe')).toBeNull();
   });
 
