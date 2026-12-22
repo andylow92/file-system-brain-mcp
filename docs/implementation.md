@@ -613,6 +613,14 @@ Reopen the report to refresh its assets. Coverage includes the API and web
 `assets.test.ts` suites, `HtmlPreviewPane.test.tsx`, `App.test.tsx` and the
 real-pane folder fixture in `browser/htmlSandbox.browser.test.ts`.
 
+### HTML report skill (H7)
+
+The [HTML report skill](skills/html-report.md) includes a self-contained SVG
+chart in a responsive HTML template, optional vault asset guidance and MCP
+examples for proposing and verifying reports. Install it as `skills/html-report.md`
+in a vault. Confirm that `list_skills` finds it and `curate_skills` reports no
+`incomplete` finding for that path.
+
 ## 4. Known gaps (the backlog, prioritized)
 
 ### For humans (vs Obsidian)

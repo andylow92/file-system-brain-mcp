@@ -61,6 +61,9 @@ previews with scripts and network access disabled.
 include extracted HTML titles, headings and text. Check `format` on each hit,
 passage or citation. Cite HTML by path without a Markdown block anchor.
 
+See the [HTML report skill](../../docs/skills/html-report.md) for a script-free
+template, MCP calls for writing and verifying reports, and installation steps.
+
 **Skill notes (procedural memory).** A note whose frontmatter declares
 `type: skill` (plus optional `name:` / `description:`) is a reusable playbook —
 goal, steps, gotchas. `list_skills` finds them; read one with `read_note`.
