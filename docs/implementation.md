@@ -60,8 +60,10 @@ _Last updated: 2026-12-22 (HTML reports, H0–H7)_
 
 > **Latest change.** **README UI tour + project status** (docs only, no code
 > change). The README now opens with an animated SVG walkthrough of the web UI
-> (`docs/assets/ui-tour.svg`: Preview → ⌘K hybrid search → Graph → approving a
-> proposal in Review → live Activity). It is plain shapes plus CSS keyframes with
+> (`docs/assets/ui-tour.svg`: Markdown → HTML report → ⌘K hybrid search →
+> Graph → approving a proposal in Review → live Activity). The second scene
+> shows the [June deliveries template](skills/html-report.md) switching from
+> Fit to Phone 390. The six scenes loop in 30 seconds using CSS keyframes with
 > no script, so it animates inside GitHub's `<img>`. Below it is a click-to-expand
 > gallery of real screenshots (`docs/assets/screenshots/*.jpg`, taken from
 > `npm run dev:web` on a sample vault) and a **Project status** table that
