@@ -447,7 +447,7 @@ gallery of the attack fixture makes zero requests.
 
 ### H7 — "HTML report" skill note for agents
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #123
 
 **Depends on:** H1, H2 (mention H4's folder assets if H4 has merged)
 
