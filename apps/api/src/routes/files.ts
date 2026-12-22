@@ -71,6 +71,7 @@ import { StoragePathError } from '../storage/pathResolver.js';
 import type { ProposalStore } from '../storage/proposalStore.js';
 import type { QuestionLog } from '../storage/questionLog.js';
 import { loadSynthesisConfig, synthesizeAnswer } from '../think/synthesize.js';
+import { routeAsset } from './assets.js';
 
 interface RouteResult {
   handled: boolean;
@@ -1938,6 +1939,8 @@ export async function handleFileRoutes(
     await executeHandler(context, handleGetTree);
     return { handled: true };
   }
+
+  if (await routeAsset(context, executeHandler)) return { handled: true };
 
   if (req.method === 'GET' && url.pathname === '/api/file') {
     await executeHandler(context, handleGetFile);

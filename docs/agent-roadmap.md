@@ -321,7 +321,7 @@ context / think handlers in `apps/api/src/routes/files.ts`,
 
 ### H4 — Documents made of several files: vault assets + links strip
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #120
 
 **Depends on:** H0, H1
 
