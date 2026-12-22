@@ -217,7 +217,7 @@ widths, and show its own name and colour.
 
 ### H2 — Agents (and humans) can write HTML
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #118
 
 **Depends on:** H0
 
@@ -272,7 +272,7 @@ hand.
 
 ### H3 — Make HTML searchable
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #119
 
 **Depends on:** H0
 

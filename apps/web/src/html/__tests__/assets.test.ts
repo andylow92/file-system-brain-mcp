@@ -44,6 +44,25 @@ describe('relativeVaultPath', () => {
 });
 
 describe('inlineAssets', () => {
+  it('resolves escaped spaces and skips the entire remainder of an unfinished CSS comment', async () => {
+    const fetchAsset = vi.fn(async (path: string) =>
+      path.endsWith('.css')
+        ? asset(String.raw`div{background:url(header\20 image.png)}`, 'text/css')
+        : asset(),
+    );
+    const { doc } = await inlineAssets(
+      String.raw`<link rel="stylesheet" href="css/main.css"><style>p{background:url(\62 ody\ image.png)} /* url(ignored.png) /* unfinished</style>`,
+      report,
+      fetchAsset,
+    );
+    expect(fetchAsset.mock.calls.map(([path]) => path)).toEqual([
+      'reports/q3/css/main.css',
+      'reports/q3/css/header image.png',
+      'reports/q3/body image.png',
+    ]);
+    for (const style of doc.querySelectorAll('style')) expect(style.textContent).toContain(png);
+  });
+
   it('rewrites image candidates, SVG fragments and CSS relative to the correct file', async () => {
     const fetchAsset = vi.fn(async (path: string) => {
       if (path.endsWith('.css'))
@@ -62,7 +81,7 @@ describe('inlineAssets', () => {
       <style>/* url(fake.png) */ p{background:URL('logo.png')} p:after{content:"url(fake.png)"}</style>
       <picture><source srcset="a.png, b.png 2x">
       <img src="./logo.png?v=2" srcset="data:image/png;base64,eA== 1x, logo.png 2x, //host/a.png 3x"></picture>
-      <svg><image href="../chart.svg#plot"/></svg>
+      <svg><image href="../chart.svg#plot%201"/></svg>
       <div style="background:url( 'my (image).png' )"></div>`,
       report,
       fetchAsset,
@@ -90,7 +109,7 @@ describe('inlineAssets', () => {
       `${png} 1x, ${png} 2x, //host/a.png 3x`,
     );
     expect(doc.querySelector('image')?.getAttribute('href')).toBe(
-      'data:image/svg+xml;base64,cw==#plot',
+      'data:image/svg+xml;base64,cw==#plot%201',
     );
   });
 
@@ -126,6 +145,18 @@ describe('inlineAssets', () => {
     );
     const srcdoc = buildSandboxedSrcdoc(source, { parseFromString: () => doc });
     expect(new DOMParser().parseFromString(srcdoc, 'text/html').querySelector('a')).toBeNull();
+  });
+
+  it('budgets repeated CSS by the escaped size and keeps over-budget links intact', async () => {
+    const sheet = '/*' + '</style'.repeat(68000) + '*/';
+    const { doc, limited } = await inlineAssets(
+      '<link rel="stylesheet" href="sheet.css">'.repeat(32),
+      report,
+      async () => asset(sheet, 'text/css'),
+    );
+    expect(limited).toBe(true);
+    expect(doc.querySelectorAll('style')).toHaveLength(30);
+    expect(doc.querySelectorAll('link[href="sheet.css"]')).toHaveLength(2);
   });
 
   it('counts failures against the request limit and preserves skipped URLs', async () => {

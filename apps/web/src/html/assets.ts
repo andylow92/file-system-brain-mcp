@@ -56,9 +56,20 @@ function readAsset(blob: Blob, sheet: boolean): Promise<string> {
   });
 }
 
-// Skip comments and strings (including literal "url(...)" in generated content).
+// Consume comments through their terminator or EOF, including malformed ones.
+// Escapes consume a pair, so an escaped space is part of an unquoted URL.
 const CSS_TOKENS =
-  /\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^'"\s()]+))\s*\)/gi;
+  /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|\burl\(\s*(?:"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|((?:\\[\da-f]{1,6}\s|\\.|[^'"\s()\\])+))\s*\)/gi;
+
+function decodeCssUrl(value: string) {
+  return value.replace(/\\(?:([\da-f]{1,6})\s?|(.))/gi, (_, hex, char) => {
+    if (!hex) return char;
+    const code = parseInt(hex, 16);
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+      ? String.fromCodePoint(code)
+      : '\ufffd';
+  });
+}
 // A srcset URL runs to whitespace, with trailing commas as separators. A comma
 // inside a data URI belongs to the URL, not a second candidate.
 const SRCSET = /(?:^|,)\s*([^\s,]+(?:,[^\s,]+)*)(?:\s+[^,]*)?/g;
@@ -111,8 +122,11 @@ export async function inlineAssets(source: string, documentPath: string, fetchAs
         chunks.push(new Uint8Array(value));
       }
       const blob = new Blob(chunks, { type: mime });
-      const value = await readAsset(blob, sheet);
-      const asset = { value, size: sheet ? size : value.length };
+      const decoded = await readAsset(blob, sheet);
+      // Style is raw text in srcdoc. Escape before caching so every reuse
+      // counts the escaped UTF-8 bytes against the insertion budget.
+      const value = sheet ? decoded.replace(/<\/style/gi, '<\\/style') : decoded;
+      const asset = { value, size: sheet ? new TextEncoder().encode(value).length : value.length };
       cache.set(path, asset);
       return asset;
     } catch {
@@ -132,7 +146,10 @@ export async function inlineAssets(source: string, documentPath: string, fetchAs
     const asset = await load(path, sheet);
     if (!asset) return null;
     const hash = raw.indexOf('#');
-    const fragment = !sheet && hash >= 0 ? '#' + encodeURIComponent(raw.slice(hash + 1)) : '';
+    const fragment =
+      !sheet && hash >= 0
+        ? '#' + encodeURIComponent(raw.slice(hash + 1)).replace(/%25([\da-f]{2})/gi, '%$1')
+        : '';
     if (asset.size + fragment.length > space) {
       limited = true;
       return null;
@@ -147,7 +164,7 @@ export async function inlineAssets(source: string, documentPath: string, fetchAs
     for (const match of text.matchAll(srcset ? SRCSET : CSS_TOKENS)) {
       const raw = match[1] ?? match[2] ?? match[3];
       if (!raw) continue;
-      const asset = await resolve(raw, from);
+      const asset = await resolve(srcset ? raw : decodeCssUrl(raw), from);
       if (!asset) continue;
       const index = match.index + (srcset ? match[0].indexOf(raw) : 0);
       output += text.slice(start, index) + (srcset ? asset.value : 'url("' + asset.value + '")');
@@ -168,12 +185,7 @@ export async function inlineAssets(source: string, documentPath: string, fetchAs
       if (sheet) {
         const style = doc.createElement('style');
         if (el.hasAttribute('media')) style.setAttribute('media', el.getAttribute('media')!);
-        // A style element serializes as raw text. Never let a fetched sheet
-        // close it and inject new markup after the sanitizer runs.
-        style.textContent = (await rewrite(sheet.value, sheet.path)).replace(
-          /<\/style/gi,
-          '<\\/style',
-        );
+        style.textContent = await rewrite(sheet.value, sheet.path);
         el.replaceWith(style);
       }
       continue;

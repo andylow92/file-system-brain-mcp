@@ -64,6 +64,30 @@ describe('createTfidfEngine (offline default)', () => {
 });
 
 describe('createEmbeddingsEngine', () => {
+  it('embeds only extracted HTML headings and text and returns the document format', async () => {
+    const { embed, calls } = makeMockEmbed();
+    const index = await createEmbeddingsEngine(embed).build([
+      {
+        path: 'pets.htm',
+        content:
+          '<h2>Cats</h2><p title="private">felines purr and hunt</p>' +
+          '<script>hidden</script><style>hidden</style><p>data:,secret</p>',
+      },
+    ]);
+    expect(calls).toEqual([['Cats\nfelines purr and hunt']]);
+    expect((await index.queryRanked('kitten', {}))[0]).toMatchObject({
+      path: 'pets.htm',
+      heading: 'Cats',
+      format: 'html',
+      text: 'felines purr and hunt',
+    });
+    expect((await index.querySemantic('kitten', {}))[0]).toMatchObject({
+      path: 'pets.htm',
+      format: 'html',
+      snippet: 'felines purr and hunt',
+    });
+  });
+
   it('ranks by embedding similarity, not word overlap', async () => {
     const { embed } = makeMockEmbed();
     const engine = createEmbeddingsEngine(embed);

@@ -25,7 +25,7 @@ interface FileData {
 // A self-contained report whose text *looks* like markdown metadata — a
 // frontmatter block, `[[wikilinks]]`, `#tags`, a skill `type:` — and shares
 // words with the markdown notes, so any leak into a markdown-only pipeline
-// (search, backlinks, graph, maintenance, skills, `?id=`) would surface it.
+// (tag search, backlinks, graph, maintenance, skills, `?id=`) would surface it.
 // BOM, CRLF line endings, and non-ASCII text prove the read is verbatim.
 const REPORT_HTML =
   '﻿---\r\nid: html-note-id\r\ntype: skill\r\nname: Zebrafish skill\r\n---\r\n' +
@@ -36,7 +36,7 @@ const REPORT_HTML =
   '<p>zebrafish zebrafish zebrafish aquaculture metrics</p>\r\n' +
   '<script>alert("never executed by the API")</script>\r\n</body></html>\r\n';
 
-describe('HTML documents (read-only presentation format)', () => {
+describe('HTML documents', () => {
   let contentRoot = '';
   let outsideRoot = '';
   let baseUrl = '';
@@ -46,10 +46,11 @@ describe('HTML documents (read-only presentation format)', () => {
     method: string,
     pathname: string,
     body?: unknown,
+    actor = 'human',
   ): Promise<{ status: number; body: ApiResponse<T> }> {
     const response = await fetch(`${baseUrl}${pathname}`, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-Actor': actor },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     return { status: response.status, body: (await response.json()) as ApiResponse<T> };
@@ -219,19 +220,79 @@ describe('HTML documents (read-only presentation format)', () => {
     expect(anchors.body.error?.code).toBe('invalid_path');
   });
 
-  it('rejects every write to an html document and leaves it untouched', async () => {
+  it('writes nested HTML verbatim and rejects duplicates and stale mutations', async () => {
+    const file = 'reports/2026/Q3.HTM';
+    const target = 'archive/2026/q3.html';
+    const created = await api<FileData>('POST', '/api/file', { path: file, content: REPORT_HTML });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      path: file,
+      format: 'html',
+      mimeType: 'text/html',
+      content: REPORT_HTML,
+    });
+    expect(created.body.data).not.toHaveProperty('id');
+    expect((await fingerprint(file)).bytes).toBe(REPORT_HTML);
+    expect((await api('POST', '/api/file', { path: file, content: 'duplicate' })).status).toBe(409);
+
+    const etag = created.body.data!.etag;
+    const updated = await api<FileData>('PUT', '/api/file', {
+      path: file,
+      etag,
+      content: '<p>new</p>',
+    });
+    expect(updated.status).toBe(200);
+    expect(updated.body.data).toMatchObject({
+      content: '<p>new</p>',
+      format: 'html',
+      mimeType: 'text/html',
+    });
+    expect(updated.body.data!.etag).not.toBe(etag);
+    const before = await fingerprint(file);
+    const move = { fromPath: file, toPath: target };
+    for (const result of [
+      await api('PUT', '/api/file', { path: file, etag, content: 'stale' }),
+      await api('PUT', '/api/file', { path: file, lastModified: 'old', content: 'stale' }),
+      await api('PATCH', '/api/path', { ...move, etag }),
+      await api('DELETE', '/api/path?path=' + file + '&etag=' + etag),
+    ]) {
+      expect(result.status).toBe(409);
+      expect(result.body.error?.code).toBe('stale_write');
+    }
+    expect((await api('PATCH', '/api/path', { ...move, toPath: 'report.html' })).status).toBe(409);
+    expect(await fingerprint(file)).toEqual(before);
+    const latest = updated.body.data!.etag;
+    expect((await api('PATCH', '/api/path', { ...move, etag: latest })).status).toBe(200);
+    expect((await fingerprint(target)).bytes).toBe('<p>new</p>');
+    await expect(fingerprint(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await api('DELETE', '/api/path?path=' + target + '&etag=' + latest)).status).toBe(200);
+    await expect(fingerprint(target)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await api<unknown[]>('GET', '/api/audit')).body.data).toHaveLength(4);
+  });
+
+  it('rejects markdown patches, invalid paths and cross-format renames without changing files', async () => {
     const before = await fingerprint('report.html');
 
+    const cachedPatch = {
+      op: { type: 'append', text: 'preview' },
+      dryRun: true,
+      idempotencyKey: 'preview',
+    };
+    expect((await api('PATCH', '/api/file', { ...cachedPatch, path: 'target.md' })).status).toBe(
+      200,
+    );
     const attempts: Array<[string, string, unknown]> = [
-      ['PUT', '/api/file', { path: 'report.html', content: '<p>overwritten</p>' }],
+      ['PATCH', '/api/file', { ...cachedPatch, path: 'report.html' }],
+      ['PUT', '/api/file', { path: 'docs/../report.html', content: '<p>overwritten</p>' }],
       ['PATCH', '/api/file', { path: 'report.html', op: { type: 'append', text: 'x' } }],
       ['PATCH', '/api/file', { path: 'report.html', op: { type: 'ensure_id' } }],
-      ['POST', '/api/file', { path: 'report.html', content: '<p>recreated</p>' }],
-      ['POST', '/api/file', { path: 'created.html', content: '<p>new</p>' }],
-      ['PATCH', '/api/path', { fromPath: 'report.html', toPath: 'moved.html' }],
+      ['POST', '/api/file', { path: '.fsbrain/created.html', content: '<p>new</p>' }],
+      ['POST', '/api/file', { path: '../created.html', content: '<p>new</p>' }],
+      ['POST', '/api/proposals', { action: 'delete', path: 'docs/.hidden/a.htm' }],
+      ['PATCH', '/api/path', { fromPath: 'report.html', toPath: 'docs/.hidden/moved.html' }],
       ['PATCH', '/api/path', { fromPath: 'report.html', toPath: 'report.md' }],
       ['PATCH', '/api/path', { fromPath: 'linker.md', toPath: 'linker.html' }],
-      ['DELETE', '/api/path?path=report.html', undefined],
+      ['DELETE', '/api/path?path=../report.html', undefined],
     ];
     for (const [method, pathname, body] of attempts) {
       const result = await api(method, pathname, body);
@@ -258,29 +319,111 @@ describe('HTML documents (read-only presentation format)', () => {
     expect(audit.body.data).toEqual([]);
   });
 
-  it('never applies an approved proposal against an html document', async () => {
+  it('checks the 5 MiB limit on UTF-8 source at write, proposal filing and approval', async () => {
+    const limit = 5 * 1024 * 1024;
+    const content = 'é'.repeat(limit / 2 - 1) + '"\n';
+    const accepted = await api<FileData>('POST', '/api/file', { path: 'exact.htm', content });
+    expect(accepted.status).toBe(201);
+    expect(accepted.body.data!.content).toBe(content);
+    const oversized = content + 'x';
     const before = await fingerprint('report.html');
-
-    for (const proposal of [
-      { action: 'update', path: 'report.html', content: '<p>agent rewrite</p>' },
-      { action: 'delete', path: 'report.html' },
-      { action: 'create', path: 'agent.html', content: '<p>agent page</p>' },
+    for (const [action, file] of [
+      ['create', 'new.htm'],
+      ['update', 'report.html'],
     ]) {
-      const created = await api<{ id: string }>('POST', '/api/proposals', proposal);
-      expect(created.status).toBe(201);
-
-      const resolved = await api('POST', '/api/proposals/resolve', {
-        id: created.body.data!.id,
-        decision: 'approve',
-      });
-      expect(resolved.status).toBe(400);
-      expect(resolved.body.error?.code).toBe('invalid_path');
+      const body = { path: file, content: oversized };
+      expect((await api(action === 'create' ? 'POST' : 'PUT', '/api/file', body)).status).toBe(413);
+      expect((await api('POST', '/api/proposals', { ...body, action })).status).toBe(413);
     }
+    expect((await api('GET', '/api/proposals')).body.data).toEqual([]);
 
+    // A pending proposal written before the limit was introduced must be rechecked.
+    await seed(
+      '.fsbrain/proposals/old.json',
+      JSON.stringify({
+        id: 'old',
+        actor: 'agent:test',
+        status: 'pending',
+        action: 'update',
+        path: 'report.html',
+        content: oversized,
+      }),
+    );
+    expect(
+      (await api('POST', '/api/proposals/resolve', { id: 'old', decision: 'approve' })).status,
+    ).toBe(413);
     expect(await fingerprint('report.html')).toEqual(before);
-    await expect(stat(path.join(contentRoot, 'agent.html'))).rejects.toMatchObject({
-      code: 'ENOENT',
+    await expect(fingerprint('new.htm')).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await api<unknown[]>('GET', '/api/audit')).body.data).toHaveLength(1);
+  });
+
+  it('approves HTML create, update and delete as the proposer and rejects without writing', async () => {
+    const file = 'nested/reports/agent.htm';
+    const actor = 'agent:reports';
+    async function propose(action: string, content?: string, baseEtag?: string) {
+      const result = await api<{ id: string }>(
+        'POST',
+        '/api/proposals',
+        { action, path: file, content, baseEtag },
+        actor,
+      );
+      expect(result.status).toBe(201);
+      return result.body.data!.id;
+    }
+    const resolve = (id: string, decision = 'approve', who = 'human') =>
+      api('POST', '/api/proposals/resolve', { id, decision }, who);
+
+    const create = await propose('create', REPORT_HTML);
+    expect((await resolve(create, 'approve', actor)).status).toBe(403);
+    await expect(fingerprint(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect((await resolve(create)).body.data).toMatchObject({
+      status: 'approved',
+      resolvedBy: 'human',
     });
+    const first = (await api<FileData>('GET', '/api/file?path=' + file)).body.data!;
+    expect(first.content).toBe(REPORT_HTML);
+    expect(first.format).toBe('html');
+    const before = await fingerprint(file);
+    const rejected = await resolve(await propose('update', 'discard', first.etag), 'reject');
+    expect(rejected.body.data).toMatchObject({ status: 'rejected' });
+    expect(await fingerprint(file)).toEqual(before);
+
+    const staleUpdate = await propose('update', 'stale', first.etag);
+    const staleDelete = await propose('delete', undefined, first.etag);
+    expect((await resolve(await propose('update', '<p>new</p>', first.etag))).status).toBe(200);
+    const updated = (await api<FileData>('GET', '/api/file?path=' + file)).body.data!;
+    expect(updated.content).toBe('<p>new</p>');
+    for (const id of [staleUpdate, staleDelete]) {
+      const stale = await resolve(id);
+      expect(stale.status).toBe(409);
+      expect(stale.body.error?.code).toBe('stale_write');
+    }
+    expect((await fingerprint(file)).bytes).toBe(updated.content);
+    expect((await resolve(await propose('delete', undefined, updated.etag))).status).toBe(200);
+    await expect(fingerprint(file)).rejects.toMatchObject({ code: 'ENOENT' });
+    const audit = await api<unknown[]>('GET', '/api/audit');
+    expect(audit.body.data).toHaveLength(3);
+    for (const action of ['create', 'update', 'delete']) {
+      expect(audit.body.data).toContainEqual(
+        expect.objectContaining({ action, actor, path: file }),
+      );
+    }
+  });
+
+  it('does not report a document format for folders with HTML extensions', async () => {
+    await seed('site.html/index.htm', '<h1>site</h1>');
+    const moved = await api('PATCH', '/api/path?includeFormat=1', {
+      fromPath: 'site.html',
+      toPath: 'archive.htm',
+    });
+    expect(moved.status).toBe(200);
+    expect(moved.body.data).toEqual({ fromPath: 'site.html', toPath: 'archive.htm' });
+    const removed = await api(
+      'DELETE',
+      '/api/path?path=archive.htm&recursive=true&includeFormat=1',
+    );
+    expect(removed.status).toBe(200);
+    expect(removed.body.data).toEqual({ path: 'archive.htm', deleted: true });
   });
 
   it('keeps folder operations format-agnostic for folders that contain html', async () => {
@@ -300,6 +443,101 @@ describe('HTML documents (read-only presentation format)', () => {
     });
   });
 
+  it('retrieves HTML beside Markdown with formats across all five endpoints', async () => {
+    for (const endpoint of [
+      '/api/search?q=zebrafish',
+      '/api/semantic-search?q=zebrafish%20aquaculture%20metrics',
+      '/api/hybrid-search?q=zebrafish',
+      '/api/context?q=zebrafish',
+      '/api/think?q=zebrafish%20quarterly%20report',
+    ]) {
+      type Hit = { path: string; format: string };
+      const { status, body } = await api<
+        Hit[] | { items: Hit[] } | { passages: Hit[]; citations: Hit[] }
+      >('GET', endpoint);
+      expect(status, endpoint).toBe(200);
+      const data = body.data!;
+      const hits = Array.isArray(data) ? data : 'items' in data ? data.items : data.passages;
+      expect(hits, endpoint).toContainEqual(
+        expect.objectContaining({ path: 'report.html', format: 'html' }),
+      );
+      expect(hits, endpoint).toContainEqual(
+        expect.objectContaining({ path: 'target.md', format: 'markdown' }),
+      );
+      if ('citations' in data) {
+        expect(data.citations).toContainEqual(
+          expect.objectContaining({ path: 'report.html', format: 'html' }),
+        );
+      }
+      expect(JSON.stringify(data)).not.toContain('never executed');
+    }
+    const tagged = await api<unknown[]>('GET', '/api/search?q=zebrafish&tag=shared');
+    expect(tagged.body.data).toEqual([
+      expect.objectContaining({ path: 'linker.md', format: 'markdown' }),
+    ]);
+  });
+
+  it('keeps extracted sections in context and cites HTML by path without block anchors', async () => {
+    await seed(
+      'reports/shelf.HTM',
+      '<title>Coastal atlas</title><h2>Sea <em>grass</em></h2>' +
+        '<p class="hiddenneedle">Eelgrass habitat #habitat ^pretend</p>' +
+        '<style>hiddenneedle</style><script>hiddenneedle</script><p>data:,hiddenneedle</p>',
+    );
+    const match = { path: 'reports/shelf.HTM', format: 'html', heading: 'Sea grass' };
+    const context = await api<{ items: unknown[] }>('GET', '/api/context?q=eelgrass');
+    expect(context.body.data?.items).toEqual([
+      expect.objectContaining({
+        ...match,
+        text: 'Eelgrass habitat #habitat ^pretend',
+        kind: 'match',
+      }),
+    ]);
+    const kit = await api<{ citations: unknown[] }>('GET', '/api/think?q=eelgrass');
+    expect(kit.body.data?.citations[0]).toMatchObject(match);
+    expect(kit.body.data?.citations[0]).not.toHaveProperty('block');
+    const focused = await api<{ items: unknown[] }>(
+      'GET',
+      '/api/context?q=absentword&path=reports/shelf.HTM',
+    );
+    expect(focused.body.data?.items).toContainEqual(
+      expect.objectContaining({ ...match, kind: 'neighbor' }),
+    );
+    const byName = await api<{ citations: unknown[] }>('GET', '/api/think?q=shelf');
+    expect(byName.body.data?.citations).toEqual([
+      expect.objectContaining({ path: match.path, format: 'html', excerpt: 'Coastal atlas' }),
+    ]);
+    const semanticOnly = await api<unknown[]>('GET', '/api/hybrid-search?q=habitat%20eelgrass');
+    expect(semanticOnly.body.data).toEqual([
+      expect.objectContaining({ ...match, sources: ['semantic'], tags: [] }),
+    ]);
+    for (const endpoint of ['search', 'semantic-search', 'hybrid-search']) {
+      const hidden = await api<unknown[]>('GET', '/api/' + endpoint + '?q=hiddenneedle');
+      expect(hidden.body.data).toEqual([]);
+    }
+  });
+
+  it('invalidates warm text and semantic results on an external HTML change', async () => {
+    const initial = await api<unknown[]>('GET', '/api/search?q=aquaculture');
+    expect(initial.body.data).toEqual([
+      expect.objectContaining({ path: 'report.html', format: 'html', tags: [] }),
+    ]);
+    await seed('report.html', '<h2>New survey</h2><p>Seahorse count</p>');
+    await vi.waitFor(
+      async () => {
+        const updated = await api<unknown[]>('GET', '/api/semantic-search?q=seahorse');
+        expect(updated.body.data).toEqual([
+          expect.objectContaining({ path: 'report.html', format: 'html', heading: 'New survey' }),
+        ]);
+      },
+      { timeout: 3000 },
+    );
+    for (const endpoint of ['search', 'semantic-search']) {
+      const stale = await api<unknown[]>('GET', '/api/' + endpoint + '?q=aquaculture');
+      expect(stale.body.data).toEqual([]);
+    }
+  });
+
   it('never feeds html into markdown-only pipelines', async () => {
     // Backlinks and `?id=` lookups read every listed path as markdown; an HTML
     // document in the tree must not break them (or appear in them).
@@ -316,8 +554,11 @@ describe('HTML documents (read-only presentation format)', () => {
 
     const reads: Array<[string, (data: unknown) => void]> = [
       [
-        '/api/search?q=zebrafish',
-        (data) => expect((data as Array<{ path: string }>).length).toBeGreaterThan(0),
+        '/api/context?q=absentword&path=target.md',
+        (data) =>
+          expect(
+            (data as { items: Array<{ path: string }> }).items.map((item) => item.path),
+          ).toEqual(['target.md', 'linker.md']),
       ],
       ['/api/search?tag=htmltag', (data) => expect(data).toEqual([])],
       [
@@ -325,19 +566,7 @@ describe('HTML documents (read-only presentation format)', () => {
         (data) =>
           expect((data as Array<{ path: string }>).map((m) => m.path)).toEqual(['linker.md']),
       ],
-      [
-        '/api/semantic-search?q=zebrafish%20aquaculture%20metrics',
-        (data) => expect((data as unknown[]).length).toBeGreaterThan(0),
-      ],
-      [
-        '/api/hybrid-search?q=zebrafish',
-        (data) => expect((data as unknown[]).length).toBeGreaterThan(0),
-      ],
-      [
-        '/api/context?q=zebrafish',
-        (data) => expect((data as { items: unknown[] }).items.length).toBeGreaterThan(0),
-      ],
-      ['/api/think?q=zebrafish%20quarterly%20report', () => undefined],
+      ['/api/search?q=zebrafish&tag=htmltag', (data) => expect(data).toEqual([])],
       [
         '/api/graph',
         (data) =>

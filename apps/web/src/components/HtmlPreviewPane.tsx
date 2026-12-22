@@ -44,8 +44,12 @@ function buildPreview(source: string, assets?: Awaited<ReturnType<typeof inlineA
   try {
     const doc = assets?.doc ?? new DOMParser().parseFromString(source, 'text/html');
     const meta = extractHtmlMeta(doc);
+    const hrefs = Array.from(
+      doc.querySelectorAll('a, area'),
+      (link) => link.getAttribute('href') ?? link.getAttribute('xlink:href') ?? '',
+    );
     const srcdoc = buildSandboxedSrcdoc(source, { parseFromString: () => doc });
-    return { srcdoc, doc, meta, tint: previewTint(meta.themeColor), limited: assets?.limited };
+    return { srcdoc, hrefs, meta, tint: previewTint(meta.themeColor), limited: assets?.limited };
   } catch (error: unknown) {
     return { srcdoc: null, error: error instanceof Error ? error.message : 'Unknown error' };
   }
@@ -199,7 +203,12 @@ export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewP
         />
       </div>
       {tree && onNavigate && (
-        <HtmlLinksStrip doc={built.doc} filePath={filePath} tree={tree} onNavigate={onNavigate} />
+        <HtmlLinksStrip
+          hrefs={built.hrefs}
+          filePath={filePath}
+          tree={tree}
+          onNavigate={onNavigate}
+        />
       )}
     </div>
   );

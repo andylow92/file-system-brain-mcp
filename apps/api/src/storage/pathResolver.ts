@@ -92,9 +92,8 @@ export function createPathResolver(contentRoot: string | undefined): PathResolve
   }
 
   /**
-   * Resolve a path to any readable vault document — markdown or read-only HTML
-   * (see `documentFormatForPath`). Same normalisation and root confinement as
-   * `resolveMarkdownPath`; only reads use it, every write stays markdown-only.
+   * Resolve a document for whole-file operations. Block reads and patch ops
+   * use resolveMarkdownPath to keep HTML out of Markdown processing.
    */
   function resolveDocumentPath(logicalPath: string): {
     absolutePath: string;
@@ -103,7 +102,7 @@ export function createPathResolver(contentRoot: string | undefined): PathResolve
     const normalized = normalizeLogicalPath(logicalPath);
     const format = documentFormatForPath(normalized);
     if (!format) {
-      throw new StoragePathError('Only .md, .html, or .htm files can be read');
+      throw new StoragePathError('Only .md, .html, or .htm documents are supported');
     }
 
     const absolutePath = path.resolve(rootPath, normalized);

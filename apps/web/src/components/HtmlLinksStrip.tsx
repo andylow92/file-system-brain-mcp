@@ -3,7 +3,7 @@ import { documentFormatForPath, type FileNode } from '@repo/shared';
 import { relativeVaultPath } from '../html/assets';
 
 interface Props {
-  doc: Document;
+  hrefs: string[];
   filePath: string;
   tree: FileNode[];
   onNavigate: (path: string) => void;
@@ -11,11 +11,10 @@ interface Props {
 
 /** Only known vault files become controls. Use the actual path as the label,
  * never an author's markup, misleading link text, target or event handlers. */
-export function HtmlLinksStrip({ doc, filePath, tree, onNavigate }: Props) {
+export function HtmlLinksStrip({ hrefs, filePath, tree, onNavigate }: Props) {
   const links = useMemo(() => {
     const targets = new Set<string>();
-    for (const link of Array.from(doc.querySelectorAll('a, area'))) {
-      const href = link.getAttribute('href') ?? link.getAttribute('xlink:href') ?? '';
+    for (const href of hrefs) {
       const path = relativeVaultPath(href, filePath);
       if (path && documentFormatForPath(path)) targets.add(path);
     }
@@ -29,7 +28,7 @@ export function HtmlLinksStrip({ doc, filePath, tree, onNavigate }: Props) {
     }
     visit(tree);
     return Array.from(targets).filter((path) => files.has(path));
-  }, [doc, filePath, tree]);
+  }, [hrefs, filePath, tree]);
 
   if (!links.length) return null;
   return (

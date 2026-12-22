@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { VaultEvent } from '@repo/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,9 @@ vi.mock('../api/files', async () => {
     ...actual,
     fetchTree: vi.fn(),
     fetchFile: vi.fn(),
+    searchNotes: vi.fn(),
+    semanticSearch: vi.fn(),
+    hybridSearch: vi.fn(),
     renamePath: vi.fn(),
     updateFile: vi.fn(),
   };
@@ -305,6 +308,43 @@ describe('App', () => {
         </MemoryRouter>,
       );
     }
+
+    it.each(['Text', 'Semantic', 'Hybrid'])(
+      'opens a badged HTML result from %s search',
+      async (mode) => {
+        mockVault();
+        const hit = {
+          path: 'report.html',
+          format: 'html' as const,
+          name: 'report.html',
+          snippet: 'Quarterly report',
+          tags: [],
+          score: 1,
+          line: 1,
+        };
+        vi.mocked(filesApi.searchNotes).mockResolvedValue([hit]);
+        vi.mocked(filesApi.semanticSearch).mockResolvedValue([{ ...hit, chunkIndex: 0 }]);
+        vi.mocked(filesApi.hybridSearch).mockResolvedValue([
+          { ...hit, sources: ['text', 'semantic'] },
+        ]);
+        renderApp();
+        fireEvent.click(await screen.findByRole('treeitem', { name: /report\.html/ }));
+        await screen.findByTitle('report.html — HTML preview');
+        fireEvent.click(screen.getByRole('tab', { name: 'Source' }));
+        expect(screen.queryByTitle('report.html — HTML preview')).not.toBeInTheDocument();
+        fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+        const dialog = within(screen.getByRole('dialog', { name: 'Search notes' }));
+        fireEvent.click(dialog.getByRole('tab', { name: mode }));
+        fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'quarterly' } });
+        const result = await dialog.findByRole('button', { name: /report\.html.*HTML/ });
+        expect(result.querySelector('.tree-badge')).toHaveTextContent('HTML');
+        fireEvent.click(result);
+        const frame = await screen.findByTitle('report.html — HTML preview');
+        expect(frame).toHaveAttribute('sandbox', '');
+        expect(frame.getAttribute('srcdoc')).toContain('Quarterly report');
+        expect(screen.queryByRole('dialog', { name: 'Search notes' })).not.toBeInTheDocument();
+      },
+    );
 
     it('opens read-only: sandboxed preview and raw source, editing unavailable, then back to markdown', async () => {
       mockVault();

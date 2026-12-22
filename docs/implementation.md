@@ -5,22 +5,19 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-21 (read-only HTML documents + contextual tab accents, #112)_
+_Last updated: 2026-12-21 (HTML writes and review, H2)_
 
-> **Latest change.** **Read-only HTML documents + contextual tab accents**
-> (#112). `.html` / `.htm` files now sit beside markdown as a **read-only
-> presentation format**. One extension→format map (`@repo/shared`
+> **HTML documents + contextual tab accents** (#112). `.html` / `.htm` files
+> sit beside markdown as a presentation format. One extension→format map (`@repo/shared`
 > `documents.ts` — `documentFormatForPath`, `mimeTypeForFormat`) drives the API,
 > MCP, and web. **API:** `GET /api/tree` lists HTML with `FileNode.format`
 > (`markdown` | `html`); `GET /api/file` reads it verbatim through the new
 > `resolveDocumentPath` (same normalisation, root confinement, and hidden-path
 > rules as markdown) and every read now carries `format` + `mimeType` (HTML never
-> gets an `id`). All writes (`PUT`/`PATCH`/`POST /api/file`, `PATCH`/`DELETE
-/api/path` on a file, proposal approval) still reject HTML with `400`; folder
-> moves/deletes stay format-agnostic. Both `flattenMarkdownPaths` copies (routes +
-> `VaultIndex`) now keep markdown only, so HTML never reaches backlinks, `?id=`,
-> search/semantic/hybrid, context, `think`, graph, maintenance, skills, or
-> feedback. The watcher emits events for HTML too, so out-of-band edits refresh
+> gets an `id`). Block reads and `PATCH /api/file` reject HTML with `400`.
+> HTML stays out of backlinks, `?id=`, graph, maintenance, skills, and
+> feedback. H3 adds extracted text to retrieval. The watcher emits events
+> for HTML too, so out-of-band edits refresh
 > the open preview. **MCP:** new `list_documents` (28th tool) returns
 > `{ documents: [{ path, format, mimeType }] }`; `list_notes` output is unchanged
 > (markdown only); `read_note` reads HTML verbatim. **Web:** HTML renders in an
@@ -32,8 +29,8 @@ _Last updated: 2026-12-21 (read-only HTML documents + contextual tab accents, #1
 > `animate*`) that would rewrite a link's `href` / `target` after pinning, and
 > retargets links so a click can't navigate the frame. `HtmlPreviewPane` adds a
 > read-only Source view and a raw-source fallback; Split/Edit stay visible but `aria-disabled` with a
-> Read-only chip; the tree shows an HTML icon + badge and disables
-> rename/delete/drag; the top bar reads Read-only. **Tabs:** WAI-ARIA tabs with
+> Read-only chip. The tree shows an HTML icon and badge. The top bar reads
+> Read-only. **Tabs:** WAI-ARIA tabs with
 > manual activation (roving tabindex, arrows/Home/End, Enter/Space,
 > `tabpanel`), and each `data-tab` maps to an application-owned `--color-tab-*`
 > accent (both themes, ≥ 3:1 on the tab bar, pairwise distinct — enforced by
@@ -444,6 +441,31 @@ target, type? } }`) using the same link extraction (`extractWikilinks` +
 
 ---
 
+## H3 — Searchable HTML reports
+
+`VaultIndex.getSearchDocuments()` includes HTML titles, headings and text extracted
+by `packages/shared/src/htmlText.ts`. HTML events invalidate the cache. TF-IDF and
+opt-in embeddings use the same sections. Text, semantic and hybrid hits,
+context items and `think` citations carry `format`. HTML citations have no block
+anchor. The quick-switcher labels HTML hits and opens them through the existing
+viewer. `getDocuments()` keeps Markdown-only consumers separate.
+
+Coverage includes `htmlText.test.ts`, `htmlDocuments.test.ts`,
+`retrievalEngine.test.ts`, the extended golden retrieval fixture and `App.test.tsx`.
+
+## H2 — HTML writes and review
+
+The API and MCP support creating, replacing, moving, renaming, and deleting
+`.html` and `.htm` documents. Writes retain actor attribution, audit entries,
+live events, and optional etag checks. Moves preserve format. HTML source over
+5 MiB of UTF-8 returns 413 on direct writes, proposal filing, and approval.
+Human approval checks `baseEtag` on updates and deletes. Prefer `propose_edit`
+for human-facing reports. Review shows sandboxed previews with the source
+comparison. The tree supports drag, rename, and delete. The viewer stays read-only.
+
+Coverage includes `htmlDocuments.test.ts`, `events.test.ts`, `freshClone.test.ts`,
+`GlobalLayout.test.tsx`, `ReviewPanel.test.tsx`, and `htmlSandbox.browser.test.ts`.
+
 ## 1. Vision
 
 A **local-first markdown workspace** that doubles as a **shared brain**:
@@ -463,8 +485,8 @@ real rendering) and _agent-brain_ (machine API, retrieval, provenance).
 ```
 apps/web (React + Vite)          apps/api (Node HTTP)             packages/shared
   GlobalLayout / FileTreeSidebar   /api/tree     list dir tree      FileNode, Api* contracts
-  FileViewerTabs (Prev|Src|Split|  /api/file     read md + html,   markdown.ts (links/tags,
-    Edit|Activity|Review|Graph)    write md only; PATCH granular   typed `rel:` aliases)
+  FileViewerTabs (Prev|Src|Split|  /api/file     read/write md+html  markdown.ts (links/tags,
+    Edit|Activity|Review|Graph)    PATCH granular (md only)          typed `rel:` aliases)
   HtmlPreviewPane + html/sandbox   (HTML: sandboxed srcdoc iframe)  documents.ts (md|html format)
   MarkdownPreviewPane (react-      /api/dir      create folder      patch.ts (append/prepend/
     markdown: GFM/math/highlight   /api/path     move / delete       replace_section/_block,
@@ -517,53 +539,53 @@ Key facts an agent must know:
 
 ## 3. Current capabilities (grounded in code)
 
-| Capability                                  | Status | Notes                                                                                                       |
-| ------------------------------------------- | :----: | ----------------------------------------------------------------------------------------------------------- |
-| GitHub-style file tree + folders-first sort |   ✅   | `FileTreeSidebar`, `GlobalLayout`                                                                           |
-| Create / rename / move / delete (md + dirs) |   ✅   | `/api/file`, `/api/dir`, `/api/path`                                                                        |
-| Read / update with optimistic concurrency   |   ✅   | `etag` / `lastModified` in `handlePutFile`                                                                  |
-| Edit ↔ Preview tabs                         |   ✅   | `FileViewerTabs`; hard toggle (not live WYSIWYG); WAI-ARIA tabs, manual activation                          |
-| Read-only HTML documents (`.html` / `.htm`) |   ✅   | `documents.ts`, `resolveDocumentPath`, `HtmlPreviewPane` + `html/sandbox.ts`; `list_documents` tool         |
-| Contextual tab accents (per-tab tokens)     |   ✅   | `--color-tab-*` in `styles.css` (both themes, ≥ 3:1), `data-tab`; guarded by `tabAccents.test.ts`           |
-| Browser-level HTML isolation tests          |   ✅   | `npm run test:browser` — Playwright 1.63.0 / real Chromium, `apps/web/browser/` (CI step)                   |
-| Path sandboxing inside `CONTENT_ROOT`       |   ✅   | `PathResolver`                                                                                              |
-| Sidebar filter by **filename**              |   ✅   | `filterQuery` — name/path only, not file contents                                                           |
-| "Fix Format" via OpenRouter                 |   ✅   | Client-side only (`openrouter/`)                                                                            |
-| `[[wikilinks]]` (clickable) + resolution    |   ✅   | `markdown.ts`, `remarkWikilinks`                                                                            |
-| Backlinks panel                             |   ✅   | `/api/backlinks`, `BacklinksPanel`                                                                          |
-| Frontmatter + `#tags` parsing               |   ✅   | `@repo/shared` `markdown.ts`; chips in preview                                                              |
-| Rich renderer (GFM, math, highlight)        |   ✅   | `react-markdown` + remark-gfm/math, rehype-katex                                                            |
-| Mermaid diagrams (fenced ` ```mermaid `)    |   ✅   | `MermaidDiagram` (lazy-imported); `pre` renderer routes mermaid fences to SVG, degrades to source           |
-| Full-text + tag search (Ctrl/Cmd-K)         |   ✅   | `/api/search`, `SearchDialog`                                                                               |
-| Semantic (relevance) search                 |   ✅   | `/api/semantic-search`, `semantic.ts` (TF-IDF); opt-in embeddings via `FSBRAIN_EMBEDDINGS`                  |
-| Pluggable retrieval engine (TF-IDF ↔ embed) |   ✅   | `index/retrievalEngine.ts`, `embeddings.ts`, `embeddings/`; env toggle + TF-IDF fallback                    |
-| Persisted embedding index (across restarts) |   ✅   | `embeddings/vectorStore.ts` → `.fsbrain/embeddings.json`; content-addressed, model-tagged, atomic           |
-| Hybrid retrieval (RRF fusion)               |   ✅   | `/api/hybrid-search`, `hybrid_search` tool, `hybrid.ts` (`reciprocalRankFusion`)                            |
-| `think` (cited answers + offline gaps)      |   ✅   | `/api/think`, `think` tool, `think.ts` (`assembleAnswerKit`)                                                |
-| Dream-cycle maintenance → proposals         |   ✅   | `/api/maintenance[/scan]`, `run_maintenance`, `maintenance.ts` (`scanVault`)                                |
-| Outreach feedback loop → proposals          |   ✅   | `/api/feedback[/scan]`, `run_feedback`, `feedback.ts` (`scanFeedback`)                                      |
-| Provenance / audit feed (Activity tab)      |   ✅   | `X-Actor`, `AuditLog`, `/api/audit`, `ActivityPanel`                                                        |
-| Agent-edit review/approval queue            |   ✅   | `/api/proposals`, `ProposalStore`, `ReviewPanel`                                                            |
-| Granular agent writes (append/prepend/      |   ✅   | `PATCH /api/file`, `patch.ts`, `patch_note` MCP tool                                                        |
-| section + idempotency + dry-run)            |        |                                                                                                             |
-| Block anchors (`^id`) + stable note ids     |   ✅   | `blocks.ts`, `noteId.ts`, `/api/block[-anchors]`                                                            |
-| Typed wikilinks (`[[T\|rel:supports]]`)     |   ✅   | `markdown.ts`, `Backlink.type`                                                                              |
-| Visual knowledge graph (Graph tab + API)    |   ✅   | `graph.ts`, `GET /api/graph`, `get_graph`, `GraphView`/`KnowledgeGraph`                                     |
-| **MCP server** (agent tools)                |   ✅   | `apps/mcp` (28 tools) — writes as `agent:mcp`                                                               |
-| Self-contained MCP launch (embedded API)    |   ✅   | `npm run start:agent` → bin `fsbrain-mcp`, see CONNECT.md                                                   |
-| Fresh-clone e2e MCP test (in `npm test`)    |   ✅   | `apps/mcp/src/__tests__/freshClone.test.ts`                                                                 |
-| Live layer (SSE + file watcher)             |   ✅   | `events/` EventBus + `fs.watch`, `GET /api/events`, `useVaultEvents`                                        |
-| Cached retrieval index (chunks+IDF, reused) |   ✅   | `index/vaultIndex.ts`, EventBus-invalidated; backs search + semantic                                        |
-| Context bundles (token-budgeted RAG)        |   ✅   | `GET /api/context`, `get_context` tool, `context.ts` (pure packing)                                         |
-| `npm run build` green (all workspaces)      |   ✅   | NodeNext `.js` imports + shared `rootDir`                                                                   |
-| Retrieval eval harness (recall floors)      |   ✅   | `retrievalEval.ts`, fixture + `routes/retrievalEval.test.ts` (in `npm test`)                                |
-| CI (test + lint + build + format on PRs)    |   ✅   | `.github/workflows/ci.yml` — mirrors the local quality gate                                                 |
-| Skill notes (procedural memory)             |   ✅   | `skills.ts`, `GET /api/skills`, `list_skills` tool; writes via proposals                                    |
-| Skill curator (report-only, Phase 1)        |   ✅   | `skillCurator.ts` (`curateSkills`), `GET /api/skills/curator`, `curate_skills` tool; shared `similarity.ts` |
-| Question log (demand-driven gaps)           |   ✅   | `questions.ts`, `questions.jsonl`, `GET /api/questions`, `recent_questions`                                 |
-| Review-queue learning (self-tuning)         |   ✅   | `proposalStats.ts`, `GET /api/proposals/stats`, `proposal_stats`; tunes the scan                            |
-| Freshness scoring (stale + load-bearing)    |   ✅   | `maintenance.ts` `stale` kind (mtime + inbound links) → report-only finding                                 |
-| Schema packs / typed page types             |   ✅   | `schema.ts` (`DEFAULT_SCHEMA_PACK`, `validateVault`); graph colour + `schema` finding + `GET /api/schema`   |
+| Capability                                    | Status | Notes                                                                                                       |
+| --------------------------------------------- | :----: | ----------------------------------------------------------------------------------------------------------- |
+| GitHub-style file tree + folders-first sort   |   ✅   | `FileTreeSidebar`, `GlobalLayout`                                                                           |
+| Create / rename / move / delete (docs + dirs) |   ✅   | `/api/file`, `/api/dir`, `/api/path`                                                                        |
+| Read / update with optimistic concurrency     |   ✅   | `etag` / `lastModified` in `handlePutFile`                                                                  |
+| Edit ↔ Preview tabs                           |   ✅   | `FileViewerTabs`; hard toggle (not live WYSIWYG); WAI-ARIA tabs, manual activation                          |
+| HTML documents and proposal previews (H2)     |   ✅   | `documents.ts`, `resolveDocumentPath`, `HtmlPreviewPane` + `html/sandbox.ts`; `list_documents` tool         |
+| Contextual tab accents (per-tab tokens)       |   ✅   | `--color-tab-*` in `styles.css` (both themes, ≥ 3:1), `data-tab`; guarded by `tabAccents.test.ts`           |
+| Browser-level HTML isolation tests            |   ✅   | `npm run test:browser` — Playwright 1.63.0 / real Chromium, `apps/web/browser/` (CI step)                   |
+| Path sandboxing inside `CONTENT_ROOT`         |   ✅   | `PathResolver`                                                                                              |
+| Sidebar filter by **filename**                |   ✅   | `filterQuery` — name/path only, not file contents                                                           |
+| "Fix Format" via OpenRouter                   |   ✅   | Client-side only (`openrouter/`)                                                                            |
+| `[[wikilinks]]` (clickable) + resolution      |   ✅   | `markdown.ts`, `remarkWikilinks`                                                                            |
+| Backlinks panel                               |   ✅   | `/api/backlinks`, `BacklinksPanel`                                                                          |
+| Frontmatter + `#tags` parsing                 |   ✅   | `@repo/shared` `markdown.ts`; chips in preview                                                              |
+| Rich renderer (GFM, math, highlight)          |   ✅   | `react-markdown` + remark-gfm/math, rehype-katex                                                            |
+| Mermaid diagrams (fenced ` ```mermaid `)      |   ✅   | `MermaidDiagram` (lazy-imported); `pre` renderer routes mermaid fences to SVG, degrades to source           |
+| Full-text + tag search (Ctrl/Cmd-K)           |   ✅   | `/api/search`, `SearchDialog`                                                                               |
+| Semantic (relevance) search                   |   ✅   | `/api/semantic-search`, `semantic.ts` (TF-IDF); opt-in embeddings via `FSBRAIN_EMBEDDINGS`                  |
+| Pluggable retrieval engine (TF-IDF ↔ embed)   |   ✅   | `index/retrievalEngine.ts`, `embeddings.ts`, `embeddings/`; env toggle + TF-IDF fallback                    |
+| Persisted embedding index (across restarts)   |   ✅   | `embeddings/vectorStore.ts` → `.fsbrain/embeddings.json`; content-addressed, model-tagged, atomic           |
+| Hybrid retrieval (RRF fusion)                 |   ✅   | `/api/hybrid-search`, `hybrid_search` tool, `hybrid.ts` (`reciprocalRankFusion`)                            |
+| `think` (cited answers + offline gaps)        |   ✅   | `/api/think`, `think` tool, `think.ts` (`assembleAnswerKit`)                                                |
+| Dream-cycle maintenance → proposals           |   ✅   | `/api/maintenance[/scan]`, `run_maintenance`, `maintenance.ts` (`scanVault`)                                |
+| Outreach feedback loop → proposals            |   ✅   | `/api/feedback[/scan]`, `run_feedback`, `feedback.ts` (`scanFeedback`)                                      |
+| Provenance / audit feed (Activity tab)        |   ✅   | `X-Actor`, `AuditLog`, `/api/audit`, `ActivityPanel`                                                        |
+| Agent-edit review/approval queue              |   ✅   | `/api/proposals`, `ProposalStore`, `ReviewPanel`                                                            |
+| Granular agent writes (append/prepend/        |   ✅   | `PATCH /api/file`, `patch.ts`, `patch_note` MCP tool                                                        |
+| section + idempotency + dry-run)              |        |                                                                                                             |
+| Block anchors (`^id`) + stable note ids       |   ✅   | `blocks.ts`, `noteId.ts`, `/api/block[-anchors]`                                                            |
+| Typed wikilinks (`[[T\|rel:supports]]`)       |   ✅   | `markdown.ts`, `Backlink.type`                                                                              |
+| Visual knowledge graph (Graph tab + API)      |   ✅   | `graph.ts`, `GET /api/graph`, `get_graph`, `GraphView`/`KnowledgeGraph`                                     |
+| **MCP server** (agent tools)                  |   ✅   | `apps/mcp` (28 tools) — writes as `agent:mcp`                                                               |
+| Self-contained MCP launch (embedded API)      |   ✅   | `npm run start:agent` → bin `fsbrain-mcp`, see CONNECT.md                                                   |
+| Fresh-clone e2e MCP test (in `npm test`)      |   ✅   | `apps/mcp/src/__tests__/freshClone.test.ts`                                                                 |
+| Live layer (SSE + file watcher)               |   ✅   | `events/` EventBus + `fs.watch`, `GET /api/events`, `useVaultEvents`                                        |
+| Cached retrieval index (chunks+IDF, reused)   |   ✅   | `index/vaultIndex.ts`, EventBus-invalidated; backs search + semantic                                        |
+| Context bundles (token-budgeted RAG)          |   ✅   | `GET /api/context`, `get_context` tool, `context.ts` (pure packing)                                         |
+| `npm run build` green (all workspaces)        |   ✅   | NodeNext `.js` imports + shared `rootDir`                                                                   |
+| Retrieval eval harness (recall floors)        |   ✅   | `retrievalEval.ts`, fixture + `routes/retrievalEval.test.ts` (in `npm test`)                                |
+| CI (test + lint + build + format on PRs)      |   ✅   | `.github/workflows/ci.yml` — mirrors the local quality gate                                                 |
+| Skill notes (procedural memory)               |   ✅   | `skills.ts`, `GET /api/skills`, `list_skills` tool; writes via proposals                                    |
+| Skill curator (report-only, Phase 1)          |   ✅   | `skillCurator.ts` (`curateSkills`), `GET /api/skills/curator`, `curate_skills` tool; shared `similarity.ts` |
+| Question log (demand-driven gaps)             |   ✅   | `questions.ts`, `questions.jsonl`, `GET /api/questions`, `recent_questions`                                 |
+| Review-queue learning (self-tuning)           |   ✅   | `proposalStats.ts`, `GET /api/proposals/stats`, `proposal_stats`; tunes the scan                            |
+| Freshness scoring (stale + load-bearing)      |   ✅   | `maintenance.ts` `stale` kind (mtime + inbound links) → report-only finding                                 |
+| Schema packs / typed page types               |   ✅   | `schema.ts` (`DEFAULT_SCHEMA_PACK`, `validateVault`); graph colour + `schema` finding + `GET /api/schema`   |
 
 Legend: ✅ done · 🚧 in progress · ⬜ not started
 
@@ -935,14 +957,14 @@ into infrastructure we already have rather than adding a new subsystem.
     `gbrain-base-v2` with 15 canonical types._
 20. **Retrieval eval harness.** ✅ **Done.** A golden fixture of
     `query → expected-note` pairs (`apps/api`
-    `__tests__/fixtures/retrievalCorpus.ts` — 12 notes, 9 judged queries
-    covering exact phrases, filename-only hits, paraphrases, and stemming) is
+    `__tests__/fixtures/retrievalCorpus.ts` — 12 notes, 2 HTML reports, 11 queries
+    covering exact phrases, filenames, paraphrases, stemming and HTML text) is
     run against the three **real** ranking stacks — `/api/search`,
     `/api/semantic-search`, `/api/hybrid-search` — through a live server +
     cached `VaultIndex` (`routes/retrievalEval.test.ts`), with per-engine
-    recall floors pinned just below measured scores (lexical ≥ 0.4, measured
-    0.44; semantic ≥ 0.85, measured 0.89; **hybrid must retrieve every
-    expected note**, and must be ≥ either engine alone). The metric side is
+    recall floors for the original Markdown cases and the combined fixture
+    (lexical ≥ 0.4, semantic ≥ 0.85, **hybrid must retrieve every expected
+    document** and must be ≥ either engine alone). The metric side is
     pure in `@repo/shared` (`retrievalEval.ts` — `scoreEvalCase`,
     `summarizeEval`, `formatEvalReport`: recall@k + MRR@k over a de-duplicated
     top-k). Runs in `npm test`, so a ranking change (tokenizer, chunking, or a
@@ -989,7 +1011,7 @@ scoring) lives in [`improvement-ideas.md`](improvement-ideas.md) — skill notes
 (#5) have shipped; implicit relevance feedback (#4) remains.
 
 Deferred (not a priority for the local/agent focus): authn/z + per-agent scopes,
-non-markdown attachments beyond read-only HTML, editor ergonomics (palette/outline/daily
+non-markdown attachments beyond HTML, editor ergonomics (palette/outline/daily
 notes/WYSIWYG), version history/Git sync, plugins/themes/mobile/sync. Proposal
 follow-ups also deferred: settled-proposal retention/pruning, a computed
 line-level diff in the Review UI, and closing the no-`baseEtag` update TOCTOU.
@@ -1008,9 +1030,9 @@ planned roadmap. The optional items above deepen it further.
 - **Read [`AGENTS.md`](../AGENTS.md) first.** Follow the Operating Rules and
   Claude Code Rules there.
 - Keep changes **surgical**; match the file's existing style.
-- Preserve the **path-sandboxing** and **markdown-only write** safety guarantees:
-  HTML is read-only, never enters markdown-only processing, and renders only
-  inside the sandboxed preview (`apps/web/src/html/sandbox.ts`).
+- Preserve **path sandboxing** and **document format boundaries**. Keep HTML
+  out of Markdown processing and render it only inside the sandboxed preview
+  (`apps/web/src/html/sandbox.ts`).
 - Add tests next to the code they cover (`*.test.ts(x)`); shared utils →
   `apps/api`.
 - Verify with project commands (§7). Do not invent commands.

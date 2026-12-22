@@ -20,6 +20,7 @@ export interface AnswerCitation {
   n: number;
   /** Logical path of the cited note. */
   path: string;
+  format: ContextItem['format'];
   /** Nearest heading of the cited passage, when it sits under one. */
   heading?: string;
   /** A `^block-id` anchor in the passage, giving a stable, citable address. */
@@ -103,10 +104,11 @@ export function assembleAnswerKit(
 
   // Number every passage as a citable source (path + heading + block anchor).
   const citations: AnswerCitation[] = passages.map((item, i) => {
-    const block = extractBlockAnchors(item.text)[0]?.id;
+    const block = item.format === 'html' ? undefined : extractBlockAnchors(item.text)[0]?.id;
     return {
       n: i + 1,
       path: item.path,
+      format: item.format,
       ...(item.heading ? { heading: item.heading } : {}),
       ...(block ? { block } : {}),
       score: item.score,
@@ -129,7 +131,7 @@ export function assembleAnswerKit(
   const passageStems = new Set<string>();
   for (const item of passages) {
     const text = item.heading ? `${item.heading}\n${item.text}` : item.text;
-    for (const stem of tokenize(text)) {
+    for (const stem of tokenize(text, item.format)) {
       passageStems.add(stem);
     }
   }
