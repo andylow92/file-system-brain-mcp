@@ -101,14 +101,14 @@ export function App() {
     ? currentDraftMarkdown !== currentSavedMarkdown
     : false;
 
-  // Markdown notes only: `[[wikilinks]]` never resolve to read-only HTML documents.
+  // The shared resolver requires an explicit HTML extension.
   const allPaths = useMemo(() => {
     const paths: string[] = [];
     const walk = (nodes: FileNode[]) => {
       for (const node of nodes) {
         if (node.isDirectory) {
           walk(node.children ?? []);
-        } else if ((node.format ?? documentFormatForPath(node.path)) === 'markdown') {
+        } else if (node.format ?? documentFormatForPath(node.path)) {
           paths.push(node.path);
         }
       }
@@ -463,10 +463,10 @@ export function App() {
           onTabChange={setActiveTab}
           documentFormat={openFormat}
           preview={
-            isHtmlOpen ? (
-              <HtmlPreviewPane filePath={selectedFilePath} source={currentSavedFile?.content} />
-            ) : (
-              <>
+            <>
+              {isHtmlOpen ? (
+                <HtmlPreviewPane filePath={selectedFilePath} source={currentSavedFile?.content} />
+              ) : (
                 <Suspense fallback={<p className="empty-state">Loading preview…</p>}>
                   <MarkdownPreviewPane
                     filePath={selectedFilePath}
@@ -477,15 +477,15 @@ export function App() {
                     }}
                   />
                 </Suspense>
-                <BacklinksPanel
-                  filePath={selectedFilePath}
-                  refreshKey={allPaths.length}
-                  onSelectFile={(path) => {
-                    void navigateToFile(path);
-                  }}
-                />
-              </>
-            )
+              )}
+              <BacklinksPanel
+                filePath={selectedFilePath}
+                refreshKey={`${activityKey}:${allPaths.length}`}
+                onSelectFile={(path) => {
+                  void navigateToFile(path);
+                }}
+              />
+            </>
           }
           source={
             isHtmlOpen ? (

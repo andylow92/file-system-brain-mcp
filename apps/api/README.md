@@ -6,10 +6,11 @@ The API exposes filesystem-backed endpoints for GitHub-like tree browsing and No
 writable, and indexed. HTML (`.html` / `.htm`) supports whole-file writes,
 moves, deletion, and review. HTML source over 5 MiB (5,242,880 UTF-8 bytes,
 excluding JSON overhead) returns `413 validation_error` on create, update,
-proposal submission, or approval. HTML never enters frontmatter / `id:`,
-tags, wikilinks, backlinks, the graph, maintenance, schema checks, skills or
-feedback. Retrieval indexes extracted HTML titles, headings and text. Search
-hits, context items, `think` passages and citations include `format` (`"markdown"`
+proposal submission, or approval. Markdown notes can link to HTML. Only Markdown
+supplies frontmatter, IDs, tags and outgoing wikilinks. Maintenance, schema
+validation, skills and feedback scan only Markdown content. Retrieval indexes
+extracted HTML titles, headings and text. Search hits, context items, `think`
+passages and citations include `format` (`"markdown"`
 or `"html"`). HTML citations refer to the document path and may include a
 heading. They never carry a block anchor.
 The API never sanitises or rewrites HTML — the web UI isolates it at render
@@ -264,8 +265,10 @@ curl -X DELETE "http://localhost:3001/api/path?path=notes/archive&recursive=true
 
 ### `GET /api/backlinks?path=...`
 
-Lists notes that link to `path` via `[[wikilinks]]`. Returns `Backlink[]`
-(`{ path, name, type? }`). When the link carried a typed relation
+Lists Markdown notes that link to `path` via `[[wikilinks]]`. For an HTML
+target, use its full path, e.g. `/api/backlinks?path=reports/q3.html`.
+The link must specify `.html` or `.htm`. Bare names resolve only to Markdown.
+Returns `Backlink[]` (`{ path, name, type? }`). When the link carried a typed relation
 (`[[Target|rel:supports]]`), the backlink includes `type: "supports"`.
 
 ### `GET /api/graph`
@@ -275,12 +278,15 @@ Returns the whole vault wikilink graph — `GraphData`
 resolution as `/api/backlinks`, served from the cached index (no per-call
 vault re-read). `.fsbrain/` is excluded. Read-only (emits no `VaultEvent`).
 
-- `nodes`: `{ id, label, tags, type?, unresolved? }`. A real note's `id` is its
+- `nodes` include linked HTML documents as leaves with `format: "html"`, a
+  filename label including its extension, empty `tags` and no outgoing edges.
+  Unlinked HTML documents are omitted.
+- Markdown nodes retain `{ id, label, tags, type?, unresolved? }`. A real note's `id` is its
   logical path; `label` is the basename without `.md`. `type` is the note's
   declared frontmatter `type:` (normalized to lowercase, e.g. `person`), present
   only for real notes that declare one — resolve it to a colour/label via the
   schema pack (`GET /api/schema`). An unresolved link target (a `[[wikilink]]`
-  that resolves to no note) is included as a distinct placeholder node with
+  that resolves to no document) is included as a distinct placeholder node with
   `unresolved: true` and empty `tags`.
 - `edges`: `{ source, target, type? }`. `source`/`target` are node ids;
   `type` carries the typed relation from `[[Target|rel:supports]]` when present.
@@ -695,8 +701,8 @@ above. It runs fully offline (no model, no API key) over the cached `VaultIndex`
 (no extra vault read). The detector is a pure, deterministic helper in
 `@repo/shared` (`maintenance.ts`, `scanVault`). It detects:
 
-- `broken_link` — a `[[wikilink]]` that resolves to no note. Suggestion: a
-  `create` proposal for a stub of the missing target.
+- `broken_link` — a `[[wikilink]]` that resolves to no document. Missing Markdown
+  targets get a stub proposal. Missing HTML targets are report-only.
 - `orphan` — a note with no inbound and no outbound **resolved** wikilinks
   (an isolated node). Report-only (no suggestion).
 - `duplicate` — a pair of notes whose note-level TF-IDF cosine is ≥ a threshold.

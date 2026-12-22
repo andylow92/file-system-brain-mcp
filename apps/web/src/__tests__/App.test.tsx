@@ -13,6 +13,7 @@ vi.mock('../api/files', async () => {
     ...actual,
     fetchTree: vi.fn(),
     fetchFile: vi.fn(),
+    fetchBacklinks: vi.fn(),
     searchNotes: vi.fn(),
     semanticSearch: vi.fn(),
     hybridSearch: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('../api/files', async () => {
 describe('App', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(filesApi.fetchBacklinks).mockResolvedValue([]);
     localStorage.clear();
   });
 
@@ -346,6 +348,47 @@ describe('App', () => {
       },
     );
 
+    it.each(['reports/q3.html', 'Q3 results'])(
+      'opens the sandboxed HTML preview from the wikilink "%s" and follows its backlink',
+      async (label) => {
+        const report = 'reports/q3.html';
+        const note = '[[reports/q3.html]] [[reports/q3.html|Q3 results]] [[q3]]';
+        vi.mocked(filesApi.fetchTree).mockResolvedValue([
+          { name: 'index.md', path: 'index.md', isDirectory: false, format: 'markdown' },
+          {
+            name: 'reports',
+            path: 'reports',
+            isDirectory: true,
+            children: [{ name: 'q3.html', path: report, isDirectory: false, format: 'html' }],
+          },
+        ]);
+        vi.mocked(filesApi.fetchFile).mockImplementation(async (path) =>
+          path === report ? remote(path, REPORT_V1, 'html') : remote(path, note, 'markdown'),
+        );
+        vi.mocked(filesApi.fetchBacklinks).mockImplementation(async (path) =>
+          path === report ? [{ name: 'index.md', path: 'index.md' }] : [],
+        );
+        renderApp();
+        fireEvent.click(await screen.findByRole('treeitem', { name: /index\.md/ }));
+        const bare = await screen.findByRole('link', { name: 'q3' });
+        expect(bare).toHaveClass('wikilink--unresolved');
+        fireEvent.click(bare);
+        expect(filesApi.fetchFile).not.toHaveBeenCalledWith(report);
+        fireEvent.click(screen.getByRole('link', { name: label }));
+        const frame = await screen.findByTitle('q3.html — HTML preview');
+        expect(frame).toHaveAttribute('sandbox', '');
+        expect(frame.getAttribute('srcdoc')).toContain('Quarterly report');
+        expect(filesApi.fetchFile).toHaveBeenCalledWith(report);
+        const panel = within(screen.getByRole('region', { name: 'Backlinks' }));
+        fireEvent.click(await panel.findByRole('button', { name: /index\.md/ }));
+        await waitFor(() => {
+          expect(screen.queryByTitle('q3.html — HTML preview')).not.toBeInTheDocument();
+          expect(screen.getByRole('link', { name: label })).toBeInTheDocument();
+          expect(filesApi.fetchFile).toHaveBeenLastCalledWith('index.md');
+        });
+      },
+    );
+
     it('opens read-only: sandboxed preview and raw source, editing unavailable, then back to markdown', async () => {
       mockVault();
       renderApp();
@@ -356,7 +399,9 @@ describe('App', () => {
       expect(frame.getAttribute('sandbox')).toBe('');
       expect(frame.getAttribute('srcdoc')).toContain('<h1>Quarterly report</h1>');
       expect(frame.getAttribute('srcdoc')).not.toContain('<script>');
-      expect(screen.queryByRole('region', { name: 'Backlinks' })).not.toBeInTheDocument();
+      const panel = screen.getByRole('region', { name: 'Backlinks' });
+      expect(await within(panel).findByText('No notes link here yet.')).toBeInTheDocument();
+      expect(filesApi.fetchBacklinks).toHaveBeenCalledWith('report.html');
       expect(screen.getByText('Read-only', { selector: '.topbar-status' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: /^Save/ })).toBeDisabled();
 
