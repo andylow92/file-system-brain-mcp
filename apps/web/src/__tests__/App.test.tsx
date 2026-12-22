@@ -386,6 +386,16 @@ describe('App', () => {
       );
     });
 
+    it('opens a linked note from the app strip below an HTML report', async () => {
+      mockVault(() => '<a href="./README.md#topic" target="_self">Read the note</a>');
+      renderApp();
+      fireEvent.click(await screen.findByRole('treeitem', { name: /report\.html/ }));
+      const strip = await screen.findByRole('navigation', { name: 'Linked documents' });
+      fireEvent.click(strip.querySelector('button')!);
+      expect(await screen.findByRole('heading', { name: 'Loaded from API' })).toBeInTheDocument();
+      expect(screen.queryByTitle('report.html — HTML preview')).not.toBeInTheDocument();
+    });
+
     it('never shows the markdown editor for an html document, even while it loads', async () => {
       mockVault();
       renderApp();

@@ -464,7 +464,12 @@ export function App() {
           documentFormat={openFormat}
           preview={
             isHtmlOpen ? (
-              <HtmlPreviewPane filePath={selectedFilePath} source={currentSavedFile?.content} />
+              <HtmlPreviewPane
+                filePath={selectedFilePath}
+                source={currentSavedFile?.content}
+                tree={tree}
+                onNavigate={navigateToFile}
+              />
             ) : (
               <>
                 <Suspense fallback={<p className="empty-state">Loading preview…</p>}>
