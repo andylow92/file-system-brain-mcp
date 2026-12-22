@@ -417,7 +417,7 @@ maintenance broken-link test; web wikilink click opens the HTML preview.
 
 ### H6 — Folder gallery
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #122
 
 **Depends on:** H0, H1
 
