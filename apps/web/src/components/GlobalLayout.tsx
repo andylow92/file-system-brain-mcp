@@ -15,8 +15,8 @@ import { SettingsDialog } from './SettingsDialog';
 
 const ROOT_DROP_KEY = '__root__';
 
-/** HTML documents are a read-only presentation format: no rename / move / delete. */
-const HTML_READ_ONLY = 'HTML documents are read-only';
+/** The source stays read-only in the viewer. Tree operations are available. */
+const HTML_READ_ONLY = 'HTML source is read-only in the viewer';
 
 function isHtmlFile(node: FileNode | undefined): boolean {
   return Boolean(
@@ -346,10 +346,6 @@ export function GlobalLayout({
     const source = findNode(sourcePath);
     if (!source) {
       return { ok: false, reason: 'Could not find dragged item.' };
-    }
-
-    if (isHtmlFile(source)) {
-      return { ok: false, reason: `${HTML_READ_ONLY} and cannot be moved.` };
     }
 
     const currentParent = getParentDirectoryPath(sourcePath) ?? '';
@@ -710,11 +706,6 @@ export function GlobalLayout({
           return;
         }
 
-        if (isHtmlFile(selectedNode)) {
-          setValidationMessage(`${HTML_READ_ONLY} and cannot be renamed.`);
-          return;
-        }
-
         const parentPath = getParentDirectoryPath(selectedNode.path);
         const nextPath = parentPath ? `${parentPath}/${cleanName}` : cleanName;
 
@@ -768,11 +759,6 @@ export function GlobalLayout({
 
     const selectedNode = flatTree.find((entry) => entry.node.path === selectedPath)?.node;
     if (!selectedNode) {
-      return;
-    }
-
-    if (isHtmlFile(selectedNode)) {
-      showToast('info', `${HTML_READ_ONLY} and cannot be deleted.`);
       return;
     }
 
@@ -861,7 +847,6 @@ export function GlobalLayout({
   }
 
   const hasSelection = !!selectedPath;
-  const selectionIsHtml = isHtmlFile(findNode(selectedPath));
   const openFileIsHtml = selectedFilePath
     ? documentFormatForPath(selectedFilePath) === 'html'
     : false;
@@ -1017,8 +1002,8 @@ export function GlobalLayout({
                 type="button"
                 className="action-btn"
                 onClick={() => setMode('rename')}
-                disabled={!hasSelection || selectionIsHtml}
-                title={selectionIsHtml ? `Rename — ${HTML_READ_ONLY}` : 'Rename'}
+                disabled={!hasSelection}
+                title="Rename"
                 aria-label="Rename"
               >
                 <IconRename />
@@ -1027,8 +1012,8 @@ export function GlobalLayout({
                 type="button"
                 className="action-btn action-btn-danger"
                 onClick={handleDelete}
-                disabled={!hasSelection || selectionIsHtml}
-                title={selectionIsHtml ? `Delete — ${HTML_READ_ONLY}` : 'Delete'}
+                disabled={!hasSelection}
+                title="Delete"
                 aria-label="Delete"
               >
                 <IconTrash />
@@ -1194,13 +1179,8 @@ export function GlobalLayout({
                               tabIndex={selectedPath === node.path ? 0 : -1}
                               className="tree-item-row"
                               style={{ paddingLeft: `${depth * 14 + 6}px` }}
-                              // Read-only HTML can't be moved, so it can't be dragged.
-                              draggable={!isHtml}
-                              onDragStart={
-                                isHtml
-                                  ? undefined
-                                  : (event) => handleItemDragStart(event, node.path)
-                              }
+                              draggable
+                              onDragStart={(event) => handleItemDragStart(event, node.path)}
                               onDragEnd={handleItemDragEnd}
                               onDragEnter={(event) => handleItemDragOver(event, node)}
                               onDragOver={(event) => handleItemDragOver(event, node)}
@@ -1219,13 +1199,9 @@ export function GlobalLayout({
                               data-format={isHtml ? 'html' : undefined}
                             >
                               <span
-                                className={
-                                  isHtml
-                                    ? 'tree-drag-handle tree-drag-handle--none'
-                                    : 'tree-drag-handle'
-                                }
+                                className="tree-drag-handle"
                                 aria-hidden="true"
-                                title={isHtml ? undefined : `Drag ${node.name}`}
+                                title={`Drag ${node.name}`}
                               >
                                 <svg viewBox="0 0 16 16" aria-hidden="true">
                                   <circle cx="6" cy="4" r="1" fill="currentColor" />
@@ -1253,7 +1229,7 @@ export function GlobalLayout({
                               {icon}
                               <span className="tree-label">{node.name}</span>
                               {isHtml ? (
-                                <span className="tree-badge" title={HTML_READ_ONLY}>
+                                <span className="tree-badge" title="HTML document">
                                   HTML
                                 </span>
                               ) : null}

@@ -10,6 +10,7 @@
  */
 import { readFileSync } from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 
@@ -266,6 +267,51 @@ async function clickInFrame(harness: Harness, selector: string): Promise<void> {
 }
 
 describe('sandboxed HTML preview — security (real Chromium)', () => {
+  it('isolates the current and proposed HTML previews from each other and the app', async () => {
+    const harness = await openPreview(build(attackDocument()));
+    try {
+      const proposed = build(attackDocument().replace('Attack fixture', 'Proposed report'));
+      await harness.page.evaluate((srcdoc) => {
+        const current = document.querySelector('#doc')!;
+        const next = current.cloneNode(false) as HTMLIFrameElement;
+        next.id = 'proposed';
+        next.srcdoc = srcdoc;
+        current.after(next);
+      }, proposed);
+      const page = harness.page;
+      expect(await page.frameLocator('#doc').locator('#title').textContent()).toBe(
+        'Attack fixture',
+      );
+      expect(await page.frameLocator('#proposed').locator('#title').textContent()).toBe(
+        'Proposed report',
+      );
+      await settle(page);
+      expect(await page.getAttribute('#proposed', 'sandbox')).toBe('');
+      const frames = page.mainFrame().childFrames();
+      expect(frames).toHaveLength(2);
+      for (const frame of frames) {
+        expect(await frameIsolation(frame)).toMatchObject({
+          origin: 'null',
+          parentDocument: 'SecurityError',
+          scriptMarkers: [],
+        });
+        expect(
+          await frame.evaluate(() => {
+            try {
+              const sibling = parent.frames[0] === window ? parent.frames[1] : parent.frames[0];
+              return sibling.document.title;
+            } catch (error) {
+              return (error as Error).name;
+            }
+          }),
+        ).toBe('SecurityError');
+      }
+      await expectAppUntouched(harness);
+    } finally {
+      await harness.context.close();
+    }
+  });
+
   it('runs no script, loads nothing, and cannot escape — even when every control is clicked', async () => {
     const harness = await openPreview(build(attackDocument()));
     try {
@@ -356,8 +402,8 @@ describe('sandboxed HTML preview — security (real Chromium)', () => {
   });
 });
 
-/** Bundle the actual component in memory. Both parsing and rendering run in Chromium. */
-async function bundlePreview(element: string) {
+/** Bundle a viewer entry in memory. Parsing and rendering run in Chromium. */
+async function bundleViewer(source: string) {
   const entry = path.resolve(__dirname, 'preview-entry.tsx');
   const result = await viteBuild({
     configFile: false,
@@ -368,20 +414,17 @@ async function bundlePreview(element: string) {
       {
         name: 'preview-entry',
         resolveId: (id) => (id === entry ? entry : null),
-        load: (id) =>
-          id === entry
-            ? `
-        import { createRoot } from 'react-dom/client';
-        import { HtmlPreviewPane } from '../src/components/HtmlPreviewPane';
-        import { FolderGallery } from '../src/components/FolderGallery';
-        createRoot(document.getElementById('root')).render(${element});
-      `
-            : null,
+        load: (id) => (id === entry ? source : null),
       },
     ],
     build: {
       write: false,
-      rollupOptions: { input: entry, output: { format: 'iife' } },
+      rollupOptions: {
+        input: entry,
+        // The app lazy-loads the Markdown renderer. No fixture renders Mermaid.
+        external: ['mermaid'],
+        output: { format: 'iife', inlineDynamicImports: true },
+      },
     },
   });
   const output = Array.isArray(result) ? result[0] : result;
@@ -389,11 +432,192 @@ async function bundlePreview(element: string) {
   return output.output[0].code;
 }
 
-describe('HTML viewer controls (real Chromium)', () => {
-  it('keeps the attack document isolated at every width and in native full screen', async () => {
-    const bundle = await bundlePreview(
-      '<HtmlPreviewPane filePath="reports/test.htm" source={window.report} />',
+describe('HTML wikilinks (real Chromium)', () => {
+  it('opens a report from Markdown and returns via its backlink without frame requests', async () => {
+    const bundle = await bundleViewer(`
+      import { createRoot } from 'react-dom/client';
+      import { MemoryRouter } from 'react-router-dom';
+      import { App } from '../src/App';
+      createRoot(document.getElementById('root')).render(<MemoryRouter><App /></MemoryRouter>);
+    `);
+    parentHtml = '<!DOCTYPE html><link rel="icon" href="data:,"><div id="root"></div>';
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const note = { path: 'index.md', name: 'index.md', format: 'markdown', isDirectory: false };
+      const report = {
+        path: 'reports/q3.html',
+        name: 'q3.html',
+        format: 'html',
+        isDirectory: false,
+      };
+      const frameRequests: string[] = [];
+      await context.route('**/*', (route) => {
+        const request = route.request();
+        if (request.frame() !== page.mainFrame()) {
+          frameRequests.push(request.url());
+          return route.abort();
+        }
+        const url = new URL(request.url());
+        const target = url.searchParams.get('path');
+        let data: unknown = [];
+        if (url.pathname === '/api/tree') {
+          data = [
+            note,
+            { path: 'reports', name: 'reports', isDirectory: true, children: [report] },
+          ];
+        } else if (url.pathname === '/api/file' && target === note.path) {
+          data = { ...note, content: '[[reports/q3.html|Quarterly results]]' };
+        } else if (url.pathname === '/api/file' && target === report.path) {
+          data = { ...report, content: '<h1>Q3 results</h1><img src="/blocked.png">' };
+        } else if (url.pathname === '/api/backlinks' && target === report.path) {
+          data = [note];
+        }
+        return route.fulfill({ json: { success: true, data } });
+      });
+      await page.addScriptTag({ content: bundle });
+      await page.getByRole('treeitem', { name: /index\.md/ }).click();
+      const link = page.getByRole('link', { name: 'Quarterly results' });
+      await link.click();
+      const frame = page.frameLocator('.html-preview-frame');
+      expect(await frame.locator('h1').textContent()).toBe('Q3 results');
+      expect(await page.getByTitle('q3.html — HTML preview').getAttribute('sandbox')).toBe('');
+      await page
+        .getByRole('region', { name: 'Backlinks' })
+        .getByRole('button', { name: /index\.md/ })
+        .click();
+      await link.waitFor();
+      expect(frameRequests).toEqual([]);
+      expect(page.url()).toBe(`${origin}/parent`);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+function bundlePane() {
+  return bundleViewer(`
+    import { createRoot } from 'react-dom/client';
+    import { HtmlPreviewPane } from '../src/components/HtmlPreviewPane';
+    createRoot(document.getElementById('root')).render(
+      <HtmlPreviewPane filePath="reports/test.htm" source={window.report} />
     );
+  `);
+}
+
+describe('HTML viewer controls (real Chromium)', () => {
+  it('renders a folder report with only app-initiated asset requests and inert frame links', async () => {
+    const bundle = await bundlePane();
+    // Use the real WOFF2 shipped with the web workspace's existing KaTeX dependency.
+    const katex = createRequire(import.meta.url).resolve('katex');
+    const font = readFileSync(path.join(path.dirname(katex), 'fonts/KaTeX_Main-Regular.woff2'));
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      'base64',
+    );
+    const folder = new Map<string, { contentType: string; body: string | Buffer }>([
+      [
+        'reports/css/report.css',
+        {
+          contentType: 'text/css',
+          body: `@font-face { font-family: Report; src: url(../fonts/main.woff2) format("woff2"); }
+          h1 { font-family: Report; color: rgb(12, 34, 56); background-image: url(../dot.png); }
+          /* </style><a id="injected" target="_self" href="/escape">escape</a> */`,
+        },
+      ],
+      ['reports/fonts/main.woff2', { contentType: 'font/woff2', body: font }],
+      ['reports/dot.png', { contentType: 'image/png', body: png }],
+    ]);
+
+    parentHtml = '<!doctype html><link rel="icon" href="data:,"><div id="root"></div>';
+    requests.length = 0;
+    parentLoads = 0;
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const appRequests: string[] = [];
+      const frameRequests: string[] = [];
+      // Observe actual network dispatch, excluding CSP-blocked request events.
+      await context.route('**/*', (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (request.frame() !== page.mainFrame()) {
+          frameRequests.push(request.url());
+          return route.abort();
+        }
+        appRequests.push(request.method() + ' ' + request.url());
+        const asset = folder.get(url.searchParams.get('path') ?? '');
+        if (url.origin !== origin || url.pathname !== '/api/asset' || !asset) return route.abort();
+        return route.fulfill({
+          ...asset,
+          headers: {
+            'Content-Security-Policy': 'sandbox',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        });
+      });
+      await page.evaluate(
+        (source) => {
+          (window as unknown as { report: string }).report = source;
+        },
+        `<link rel="stylesheet" href="css/report.css">
+        <h1>Report</h1><img id="dot" src="dot.png">
+        <img src="${origin}/blocked.png"><img src="//${new URL(origin).host}/also-blocked.png">
+        <a id="note" href="../notes.md" target="_self">Open note</a>`,
+      );
+      await page.addScriptTag({ content: bundle });
+      const preview = page.frameLocator('.html-preview-frame');
+      await preview.locator('#dot').waitFor();
+      const frame = page.frames().find((child) => child.parentFrame() === page.mainFrame());
+      if (!frame) throw new Error('Missing HTML preview');
+      expect(
+        await frame.evaluate(async () => {
+          const image = document.querySelector<HTMLImageElement>('#dot')!;
+          await image.decode();
+          const faces = await document.fonts.load('16px Report', 'Report');
+          const style = getComputedStyle(document.querySelector('h1')!);
+          return {
+            width: image.naturalWidth,
+            image: image.src.startsWith('data:image/png;base64,'),
+            background: style.backgroundImage.includes('data:image/png;base64,'),
+            color: style.color,
+            fonts: faces.map((face) => face.status),
+            injected: !!document.querySelector('#injected'),
+            origin: self.origin,
+          };
+        }),
+      ).toEqual({
+        width: 1,
+        image: true,
+        background: true,
+        color: 'rgb(12, 34, 56)',
+        fonts: ['loaded'],
+        injected: false,
+        origin: 'null',
+      });
+      expect(await page.locator('.html-preview-frame').getAttribute('sandbox')).toBe('');
+      await preview.locator('#note').click();
+      await settle(page);
+      expect(frame.url()).toBe('about:srcdoc');
+      expect(context.pages()).toHaveLength(1);
+      expect(frameRequests).toEqual([]);
+      expect(appRequests.sort()).toEqual(
+        Array.from(
+          folder.keys(),
+          (file) => `GET ${origin}/api/asset?path=${encodeURIComponent(file)}`,
+        ).sort(),
+      );
+      expect(requests).toEqual([]);
+      expect(parentLoads).toBe(1);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('keeps the attack document isolated at every width and in native full screen', async () => {
+    const bundle = await bundlePane();
     // Load the app's real layout rules without its unrelated external font import.
     const css = readFileSync(path.resolve(__dirname, '../src/styles.css'), 'utf8').replace(
       /^@import .*$/gm,
@@ -509,7 +733,10 @@ describe('HTML viewer controls (real Chromium)', () => {
 
 describe('HTML folder gallery (real Chromium)', () => {
   it('isolates every attack thumbnail and only lets the app read visible documents', async () => {
-    const bundle = await bundlePreview(`
+    const bundle = await bundleViewer(`
+      import { createRoot } from 'react-dom/client';
+      import { FolderGallery } from '../src/components/FolderGallery';
+      createRoot(document.getElementById('root')).render(
       <FolderGallery
         folder={{ name: 'Reports', path: 'Reports', isDirectory: true,
           children: ['a.html', 'b.htm', 'c.html', 'd.htm'].map(name => ({
@@ -518,6 +745,7 @@ describe('HTML folder gallery (real Chromium)', () => {
         onOpen={path => document.getElementById('opened').textContent = path}
         onClose={() => {}}
       />
+      );
     `);
     const css = readFileSync(path.resolve(__dirname, '../src/styles.css'), 'utf8').replace(
       /^@import .*$/gm,

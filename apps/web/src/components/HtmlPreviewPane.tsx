@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FileNode } from '@repo/shared';
+import { inlineAssets } from '../html/assets';
 import { extractHtmlMeta, previewTint } from '../html/meta';
+import { HtmlLinksStrip } from './HtmlLinksStrip';
 import { buildSandboxedSrcdoc, HTML_PREVIEW_SANDBOX } from '../html/sandbox';
 
 interface HtmlPaneProps {
   filePath: string | null;
   /** The document's verbatim source; `undefined` while it is still loading. */
   source: string | undefined;
+}
+
+interface PreviewProps extends HtmlPaneProps {
+  tree?: FileNode[];
+  onNavigate?: (path: string) => void;
 }
 
 const WIDTHS = [
@@ -32,6 +40,56 @@ function SourceBlock({ source }: { source: string }) {
   );
 }
 
+function buildPreview(source: string, assets?: Awaited<ReturnType<typeof inlineAssets>>) {
+  try {
+    const doc = assets?.doc ?? new DOMParser().parseFromString(source, 'text/html');
+    const meta = extractHtmlMeta(doc);
+    const hrefs = Array.from(
+      doc.querySelectorAll('a, area'),
+      (link) => link.getAttribute('href') ?? link.getAttribute('xlink:href') ?? '',
+    );
+    const srcdoc = buildSandboxedSrcdoc(source, { parseFromString: () => doc });
+    return { srcdoc, hrefs, meta, tint: previewTint(meta.themeColor), limited: assets?.limited };
+  } catch (error: unknown) {
+    return { srcdoc: null, error: error instanceof Error ? error.message : 'Unknown error' };
+  }
+}
+
+function usePreview(source: string | undefined, filePath: string | null) {
+  // Keep self-contained previews synchronous. Never mount a provisional frame
+  // with unresolved references while the app is fetching a report's assets.
+  const input = useMemo(() => {
+    if (!source?.trim() || !filePath) return { built: { srcdoc: null, error: null } };
+    if (!/<(?:img|image|source|link)\b|url\(|\sstyle\s*=/i.test(source)) {
+      return { built: buildPreview(source) };
+    }
+    return { source, filePath };
+  }, [source, filePath]);
+  const [ready, setReady] = useState<{
+    input: typeof input;
+    built: ReturnType<typeof buildPreview>;
+  }>();
+
+  useEffect(() => {
+    if (input.built) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void inlineAssets(input.source, input.filePath, (path) =>
+      fetch('/api/asset?path=' + encodeURIComponent(path), { signal, redirect: 'error' }),
+    ).then(
+      (assets) => {
+        if (!signal.aborted) setReady({ input, built: buildPreview(input.source, assets) });
+      },
+      () => {
+        if (!signal.aborted) setReady({ input, built: buildPreview(input.source) });
+      },
+    );
+    return () => controller.abort();
+  }, [input]);
+
+  return input.built ?? (ready?.input === input ? ready.built : null);
+}
+
 /**
  * Renders a read-only HTML document with its own design, isolated from the app
  * in a sandboxed, opaque-origin frame (see `html/sandbox.ts` for the security
@@ -39,7 +97,7 @@ function SourceBlock({ source }: { source: string }) {
  * preview can't be built — or there is nothing to show — the raw source stays
  * available instead.
  */
-export function HtmlPreviewPane({ filePath, source }: HtmlPaneProps) {
+export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewProps) {
   const pane = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(() => lastWidth);
   const [fullscreen, setFullscreen] = useState(false);
@@ -67,26 +125,13 @@ export function HtmlPreviewPane({ filePath, source }: HtmlPaneProps) {
     }
   }
 
-  const built = useMemo(() => {
-    if (!source?.trim()) {
-      return { srcdoc: null, error: null };
-    }
-    try {
-      // Parse once, detached. The builder sanitises this document in place.
-      const doc = new DOMParser().parseFromString(source, 'text/html');
-      const meta = extractHtmlMeta(doc);
-      const srcdoc = buildSandboxedSrcdoc(source, { parseFromString: () => doc });
-      return { srcdoc, meta, tint: previewTint(meta.themeColor), error: null };
-    } catch (error: unknown) {
-      return { srcdoc: null, error: error instanceof Error ? error.message : 'Unknown error' };
-    }
-  }, [source]);
+  const built = usePreview(source, filePath);
 
   if (!filePath) {
     return <p className="empty-state">Select a document to preview.</p>;
   }
 
-  if (source === undefined) {
+  if (source === undefined || !built) {
     return <p className="empty-state">Loading preview…</p>;
   }
 
@@ -142,6 +187,11 @@ export function HtmlPreviewPane({ filePath, source }: HtmlPaneProps) {
           </button>
         )}
       </div>
+      {built.limited && (
+        <p className="html-pane__notice" role="status">
+          Some assets were skipped because the preview reached its size or request limit.
+        </p>
+      )}
       <div className="html-pane__viewport">
         <iframe
           className="html-preview-frame"
@@ -152,6 +202,14 @@ export function HtmlPreviewPane({ filePath, source }: HtmlPaneProps) {
           referrerPolicy="no-referrer"
         />
       </div>
+      {tree && onNavigate && (
+        <HtmlLinksStrip
+          hrefs={built.hrefs}
+          filePath={filePath}
+          tree={tree}
+          onNavigate={onNavigate}
+        />
+      )}
     </div>
   );
 }

@@ -217,7 +217,7 @@ widths, and show its own name and colour.
 
 ### H2 — Agents (and humans) can write HTML
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #118
 
 **Depends on:** H0
 
@@ -272,7 +272,7 @@ hand.
 
 ### H3 — Make HTML searchable
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #119
 
 **Depends on:** H0
 
@@ -321,7 +321,7 @@ context / think handlers in `apps/api/src/routes/files.ts`,
 
 ### H4 — Documents made of several files: vault assets + links strip
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #120
 
 **Depends on:** H0, H1
 
@@ -384,7 +384,7 @@ refreshes it; document this in the README.
 
 ### H5 — Link notes to HTML: wikilinks, backlinks, graph
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #121
 
 **Depends on:** H0, H3
 

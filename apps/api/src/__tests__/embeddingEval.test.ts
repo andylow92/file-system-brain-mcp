@@ -19,10 +19,11 @@
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
+  documentFormatForPath,
   formatEvalReport,
   scoreEvalCase,
   summarizeEval,
@@ -113,6 +114,12 @@ describeLive('embedding retrieval eval — live provider (opt-in)', () => {
   beforeAll(async () => {
     contentRoot = await mkdtemp(path.join(os.tmpdir(), 'embedding-eval-live-'));
     process.env.CONTENT_ROOT = contentRoot;
+    // Seed HTML on disk before the watcher starts, independent of write support.
+    for (const note of EVAL_CORPUS) {
+      if (documentFormatForPath(note.path) === 'html') {
+        await writeFile(path.join(contentRoot, note.path), note.content);
+      }
+    }
 
     const { createServer } = await import('../server.js');
     server = createServer();
@@ -124,6 +131,7 @@ describeLive('embedding retrieval eval — live provider (opt-in)', () => {
     baseUrl = `http://127.0.0.1:${address.port}`;
 
     for (const note of EVAL_CORPUS) {
+      if (documentFormatForPath(note.path) === 'html') continue;
       const response = await fetch(`${baseUrl}/api/file`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

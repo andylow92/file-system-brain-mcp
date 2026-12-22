@@ -136,6 +136,15 @@ export const EVAL_CORPUS: CorpusNote[] = [
       'launch lunch. Action items assigned in the tracker.',
     ].join('\n'),
   },
+  {
+    path: 'coast.html',
+    content:
+      '<title>Estuary survey</title><h2>Salt <em>marshes</em></h2><p>Tidal sediment deposits</p>',
+  },
+  {
+    path: 'polar.htm',
+    content: '<h1>Glacier mass balance</h1><p>Seasonal snowfall &amp; ice loss</p>',
+  },
 ];
 
 /** Scoring cutoff the eval asserts at (top-k distinct notes per query). */
@@ -195,5 +204,17 @@ export const EVAL_CASES: EvalCase[] = [
     query: 'loyal dog walking',
     expected: ['pets/dogs.md'],
     description: 'Light stemming must bridge dogs/dog and walks/walking.',
+  },
+  {
+    id: 'html-inline-heading',
+    query: 'salt marshes',
+    expected: ['coast.html'],
+    description: 'An HTML heading spans inline elements.',
+  },
+  {
+    id: 'htm-entity',
+    query: 'snowfall & ice',
+    expected: ['polar.htm'],
+    description: 'Visible text includes a decoded entity in a legacy .htm report.',
   },
 ];

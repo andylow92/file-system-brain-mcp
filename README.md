@@ -83,7 +83,7 @@ release. Every PR runs tests, lint, build, and format checks in CI
 | Area                                                                       | Status                  | Notes                                                                                                      |
 | -------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Markdown workspace: tree, Preview / Split / Edit, wikilinks, Mermaid       | ✅ Shipped              | Web UI at `localhost:5173`; live-refreshes on any vault change (SSE + file watcher)                        |
-| Read-only HTML documents                                                   | ✅ Shipped              | Sandboxed preview and read-only source for self-contained `.html` / `.htm` reports                         |
+| HTML documents and review                                                  | ✅ Shipped              | Sandboxed preview and read-only source for `.html` / `.htm` reports with optional vault assets             |
 | Search & retrieval: full-text, semantic, hybrid, RAG context, `think`      | ✅ Shipped              | Fully offline by default (TF-IDF); recall is pinned by an eval suite in `npm test`                         |
 | Real embeddings                                                            | ✅ Shipped, **opt-in**  | `FSBRAIN_EMBEDDINGS=on` + a key; falls back to TF-IDF if the provider fails                                |
 | MCP server (28 agent tools)                                                | ✅ Shipped              | `npm run start:agent`; a fresh-clone end-to-end test runs in `npm test`                                    |
@@ -137,8 +137,8 @@ This repo bridges both worlds:
 - Search across notes — **full-text**, **semantic**, and **hybrid** (Ctrl/Cmd-K)
 - Link notes with `[[wikilinks]]`, browse **backlinks**, and explore an
   interactive **knowledge graph**
-- Open self-contained **HTML reports** next to your notes — rendered with their
-  own design in an isolated, read-only preview (see [HTML documents](#html-documents-read-only))
+- Open **HTML reports** next to your notes — rendered with their
+  own design in an isolated, read-only preview (see [HTML documents](#html-documents))
 - Hand the vault to an AI agent through a built-in **MCP server**
   (read / search / patch / propose), with every agent write attributed in an
   audit log so the human can see what changed
@@ -324,7 +324,7 @@ vault tools (`list_notes`, `list_documents`, `read_note`, `create_note`, `patch_
 
 ---
 
-## HTML documents (read-only)
+## HTML documents
 
 Agent-generated reports, visual briefs, and styled reference pages can live in
 the vault as plain `.html` / `.htm` files beside your notes. They appear in the
@@ -336,7 +336,18 @@ Select a folder in the tree to browse the HTML documents directly inside it.
 Use the arrow keys, **Home** or **End** to move between cards, then press
 **Enter** or click a card to open its preview. **Back to viewer** returns to
 your open file and any unsaved edits. Only visible cards load thumbnails,
-with up to 24 live at once.
+with up to 24 live at once. Additional visible cards still show the report's
+title and description.
+
+Use **Ctrl/Cmd-K** to find reports by title, heading or body text in Text,
+Semantic or Hybrid mode. Choose a result with the **HTML** badge to open it.
+Context bundles and `think` can cite reports by path.
+
+Link to a report from Markdown with `[[reports/q3.html]]` or
+`[[reports/q3.html|Results]]`. Include the `.html` or `.htm` extension.
+`[[q3]]` looks for a Markdown note. Open the report to see **Backlinks**,
+or select its square node in **Graph**. Renaming a file leaves link text
+unchanged.
 
 The preview caption shows the document’s `<title>` (or file name) and
 `<meta name="description">`. Choose **Fit** (the default), **Desktop 1280**,
@@ -348,12 +359,29 @@ A `<meta name="theme-color">` can tint the frame border and caption marker
 when it has at least 3:1 contrast against both the light and dark backgrounds.
 The tab bar keeps its own colours.
 
-**Supported subset — self-contained documents:**
+**Reports with local files**
+
+Keep images, stylesheets and fonts alongside the report. For example,
+`reports/q3.html` can link to `css/report.css`, which can load
+`url(../fonts/main.woff2)`. The app resolves each path relative to the file
+that references it. It fetches vault assets and embeds them before displaying
+the preview. **Reopen the report after changing an asset** to see the update.
+
+Each file can be up to 5 MiB. A preview allows 32 asset requests, 10 MiB of
+asset reads and 16 MiB of inlined content including repeated references. A
+notice appears when a limit prevents an asset from loading.
+
+Relative links to existing `.md`, `.html` and `.htm` files appear as buttons
+below the preview. Select a path there to open the document.
+
+**Supported content**
 
 - HTML structure, classes, and inline SVG;
 - CSS in `<style>` blocks and `style=""` attributes (media queries,
   `@font-face`, `color-scheme` — a dark-aware document follows the app theme);
-- images and fonts embedded as `data:` URIs;
+- images and fonts embedded as `data:` URIs, or relative vault images
+  (PNG, JPEG, GIF, WebP, AVIF, SVG), fonts (WOFF, WOFF2, TTF, OTF) and CSS
+  stylesheets loaded with `<link rel="stylesheet">`;
 - in-page `#fragment` links, which scroll within the document;
 - UTF-8 text.
 
@@ -361,17 +389,16 @@ The tab bar keeps its own colours.
 
 - **No scripts** — `<script>`, inline event handlers, and `javascript:` URLs
   never run.
-- **No network** — external _and_ relative assets (images, stylesheets, fonts,
-  frames, media, prefetches) are never fetched; inline them as `data:` URIs.
+- **No frame network access** — external resources, frames, media and prefetches
+  stay blocked. Only the app requests supported relative assets from the vault.
 - **No forms, popups, downloads, or navigation** — links other than
   `#fragment`s are inert, and nothing can navigate or reach the app.
-- **Read-only** — HTML can't be edited, created, renamed, moved, or deleted
-  through the UI, the API, or MCP (Split and Edit are shown but disabled). Edit
-  the file on disk and the open preview refreshes live. Folders containing HTML
-  still move and delete as a whole.
-- **Not indexed** — HTML is never parsed for frontmatter, `[[wikilinks]]`,
-  `#tags`, backlinks, the graph, search (text / semantic / hybrid), `think`,
-  context bundles, maintenance, or skills.
+- **Searchable text only** — search skips scripts, styles, templates, comments,
+  attributes and `data:` URIs. HTML supplies no outgoing wikilinks, frontmatter,
+  or tags. Maintenance checks links to reports and scans only Markdown notes.
+- **Whole-file writes** — create or replace up to 5 MiB of UTF-8 HTML through
+  the API or MCP. The tree supports rename, drag to move, and delete. Moves
+  preserve the document format. Split and Edit stay disabled for HTML.
 - **UTF-8 only** — other charsets are not converted.
 
 **How it's isolated.** The API returns the source verbatim
@@ -387,10 +414,10 @@ sanitiser adds defense in depth: it strips scripts, handlers, `<link>`, author
 one thing the browser layer alone would still allow, for links that target the
 frame itself). `npm run test:browser` proves all of this in
 real Chromium. Agents list HTML with the `list_documents` MCP tool and read it
-with `read_note`; `list_notes` stays markdown-only.
-
-Support for relative assets inside the vault is planned under
-[H4 on the agent roadmap](docs/agent-roadmap.md).
+with `read_note`. Agents can write directly with `create_note` and `update_note`.
+For a report a human will read, prefer `propose_edit`. The Review tab compares
+sandboxed previews and raw sources before approval. Direct writes and approved
+edits appear in Activity under the author's name.
 
 ---
 
@@ -399,7 +426,7 @@ Support for relative assets inside the vault is planned under
 For `apps/api`:
 
 - `CONTENT_ROOT`
-  - Base directory (the "vault") for markdown files/directories.
+  - Base directory (the "vault") for Markdown, HTML, and folders.
   - If unset, defaults to `~/.fsbrain/vault` (auto-created on first run).
   - Set `CONTENT_ROOT=./content` to keep an older clone's location.
 - `PORT`
@@ -438,8 +465,9 @@ FSBRAIN_EMBEDDINGS=on EMBEDDINGS_API_KEY=sk-... npm run dev:api
 
 - `GET /health`
 - `GET /api/tree?path=...`
-- `GET /api/file?path=...` (or `?id=...`) — markdown or read-only HTML, with `format` + `mimeType`
-- `POST /api/file` · `PUT /api/file` · `PATCH /api/file` (granular ops)
+- `GET /api/file?path=...` (or `?id=...`) — Markdown or HTML, with `format` + `mimeType`
+- `GET /api/asset?path=...` — raw vault image, font or stylesheet for HTML previews
+- `POST /api/file` · `PUT /api/file` · `PATCH /api/file` (Markdown-only granular ops)
 - `POST /api/dir`
 - `PATCH /api/path` (move/rename) · `DELETE /api/path?path=...&recursive=true|false`
 
@@ -486,12 +514,12 @@ npm run format
 ## Security model (important)
 
 - API path handling rejects traversal and absolute paths.
-- File operations are markdown-focused (`.md`); `.html` / `.htm` documents are
-  read-only (listed and read, never written).
+- Document writes accept `.md`, `.html`, and `.htm`. Block reads and patch
+  operations require Markdown.
 - Storage resolution ensures requests remain within `CONTENT_ROOT`.
 - HTML documents render in a sandboxed, opaque-origin frame with a no-network
   CSP — no scripts, forms, popups, navigation, or access to the app (see
-  [HTML documents](#html-documents-read-only)).
+  [HTML documents](#html-documents)).
 
 This helps protect the host filesystem while still enabling file-based workflows.
 

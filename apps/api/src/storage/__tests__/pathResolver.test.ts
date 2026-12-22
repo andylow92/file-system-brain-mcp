@@ -27,7 +27,7 @@ describe('createPathResolver', () => {
 
     expect(() => resolver.resolveMarkdownPath('docs/page.txt')).toThrow(StoragePathError);
     expect(() => resolver.resolveMarkdownPath('docs/page.md')).not.toThrow();
-    // HTML is read-only: markdown (write) operations keep rejecting it.
+    // Markdown-specific operations (patch, blocks) keep rejecting HTML.
     expect(() => resolver.resolveMarkdownPath('reports/q3.html')).toThrow(StoragePathError);
   });
 

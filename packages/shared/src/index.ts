@@ -73,6 +73,7 @@ export interface AuditEntry {
 /** A single full-text / tag search hit. */
 export interface SearchMatch {
   path: string;
+  format: DocumentFormat;
   /** Basename of the matched note. */
   name: string;
   /** Higher means more relevant (occurrence count, or 1 for tag-only hits). */
@@ -161,6 +162,7 @@ export * from './documents.js';
 export * from './embeddings.js';
 export * from './feedback.js';
 export * from './graph.js';
+export * from './htmlText.js';
 export * from './hybrid.js';
 export * from './maintenance.js';
 export * from './markdown.js';

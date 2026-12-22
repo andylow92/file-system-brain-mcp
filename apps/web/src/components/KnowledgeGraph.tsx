@@ -320,7 +320,18 @@ export function KnowledgeGraph({ graph, onSelectFile, selectedPath }: KnowledgeG
               >
                 <circle className="graph-node__halo" r={radius * 2.2} style={{ fill: color }} />
                 {selected ? <circle className="graph-node__ring" r={radius + 4} /> : null}
-                <circle className="graph-node__dot" r={radius} style={{ fill: color }} />
+                {node.format === 'html' ? (
+                  <rect
+                    className="graph-node__dot"
+                    x={-radius}
+                    y={-radius}
+                    width={radius * 2}
+                    height={radius * 2}
+                    style={{ fill: color }}
+                  />
+                ) : (
+                  <circle className="graph-node__dot" r={radius} style={{ fill: color }} />
+                )}
                 <text className="graph-node__label" y={radius + 13}>
                   {node.label}
                 </text>

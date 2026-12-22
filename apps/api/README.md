@@ -3,11 +3,16 @@
 The API exposes filesystem-backed endpoints for GitHub-like tree browsing and Notion-style content editing.
 
 **Document formats.** Markdown (`.md`) is the knowledge format: readable,
-writable, and indexed. HTML (`.html` / `.htm`) is a **read-only presentation
-format**: listed by `GET /api/tree` and read verbatim by `GET /api/file`, but
-every write endpoint keeps rejecting it (`400 invalid_path`, file untouched) and
-it never enters frontmatter / `id:`, wikilinks, backlinks, the graph, search,
-semantic / hybrid search, `context`, `think`, maintenance, skills, or feedback.
+writable, and indexed. HTML (`.html` / `.htm`) supports whole-file writes,
+moves, deletion, and review. HTML source over 5 MiB (5,242,880 UTF-8 bytes,
+excluding JSON overhead) returns `413 validation_error` on create, update,
+proposal submission, or approval. Markdown notes can link to HTML. Only Markdown
+supplies frontmatter, IDs, tags and outgoing wikilinks. Maintenance, schema
+validation, skills and feedback scan only Markdown content. Retrieval indexes
+extracted HTML titles, headings and text. Search hits, context items, `think`
+passages and citations include `format` (`"markdown"`
+or `"html"`). HTML citations refer to the document path and may include a
+heading. They never carry a block anchor.
 The API never sanitises or rewrites HTML — the web UI isolates it at render
 time (see the README's _HTML documents_ section). Folder moves and deletes stay
 format-agnostic, so a folder that contains HTML moves or deletes as a whole.
@@ -44,7 +49,7 @@ curl "http://localhost:3001/api/tree?path=notes"
 
 ### `GET /api/file?path=...` (or `?id=...`)
 
-Reads a document: a markdown note or a read-only HTML document.
+Reads a Markdown note or HTML document.
 
 - Address it by `path` (logical path under `CONTENT_ROOT`; `.md`, `.html`, or
   `.htm`) or a markdown note by `id` (frontmatter `id:`, when present — `?id=`
@@ -82,14 +87,28 @@ Response includes:
 }
 ```
 
-Markdown responses keep their existing fields and add `format: "markdown"` /
-`mimeType: "text/markdown"`, as do the responses of the write endpoints below.
+Markdown responses include `format: "markdown"` and `mimeType: "text/markdown"`.
+POST and PUT return the same document fields as GET for both formats.
+
+### `GET /api/asset?path=...`
+
+Returns raw bytes for a relative vault asset. The preview app uses this route
+to inline assets before creating the sandboxed frame. Reopening the report
+reads the assets again.
+
+- The extension determines the MIME type. PNG, GIF, WebP and AVIF use
+  `image/<extension>`, JPG/JPEG use `image/jpeg`, and SVG uses `image/svg+xml`.
+  WOFF, WOFF2, TTF and OTF use `font/<extension>`. CSS uses `text/css`.
+- Responses include `X-Content-Type-Options: nosniff`,
+  `Content-Security-Policy: sandbox` and `Cache-Control: no-store`.
+- Invalid paths, hidden segments, traversal, symlinks, multiply linked files,
+  directories and unsupported extensions are rejected. Missing files return `404`. Files over
+  5 MiB return `413`. Assets stay out of the document tree.
 
 ### `PUT /api/file`
 
-Updates an existing markdown file. (Markdown only: an `.html` / `.htm` path is
-rejected with `400 invalid_path` — HTML documents are read-only. The same holds
-for `PATCH /api/file` and `POST /api/file`.)
+Replaces an existing Markdown or HTML document. Granular `PATCH /api/file`
+operations still reject HTML with `400 invalid_path`.
 
 Request body schema:
 
@@ -179,7 +198,7 @@ curl -X PATCH "http://localhost:3001/api/file" \
 
 ### `POST /api/file`
 
-Creates a new markdown file.
+Creates a new Markdown or HTML document, including parent directories. An existing path returns `409 conflict`.
 
 Request body schema:
 
@@ -220,7 +239,9 @@ curl -X POST "http://localhost:3001/api/dir" \
 
 ### `PATCH /api/path`
 
-Moves/renames a path.
+Moves/renames a path. On both PATCH and DELETE, set the query parameter `includeFormat=1`
+to request the affected file's `format`. Directories omit it even if their
+names end in a document extension.
 
 Request body schema:
 
@@ -231,9 +252,9 @@ Request body schema:
 }
 ```
 
-Supports directories and markdown files. A read-only HTML document can't be
-moved or renamed (`400 invalid_path`), and a markdown note can't be renamed to
-`.html`; a folder containing HTML moves as a whole.
+Supports directories, Markdown, and HTML. Renames between `.htm` and `.html`
+are valid. Switching between Markdown and HTML returns `400 invalid_path`.
+For files, an optional `etag` in the body rejects stale moves with `409 stale_write`.
 
 Example:
 
@@ -245,9 +266,8 @@ curl -X PATCH "http://localhost:3001/api/path" \
 
 ### `DELETE /api/path?path=...&recursive=...`
 
-Deletes a markdown file or directory. Deleting a single HTML document is
-rejected (`400 invalid_path`); a folder that contains HTML can be deleted with
-`recursive`.
+Deletes a Markdown file, HTML document, or directory. For files, an optional
+`etag` query parameter rejects stale deletes with `409 stale_write`.
 
 - `path` (required): file or directory path.
 - `recursive` (optional): `true`/`1` to recursively delete non-empty directories.
@@ -260,8 +280,10 @@ curl -X DELETE "http://localhost:3001/api/path?path=notes/archive&recursive=true
 
 ### `GET /api/backlinks?path=...`
 
-Lists notes that link to `path` via `[[wikilinks]]`. Returns `Backlink[]`
-(`{ path, name, type? }`). When the link carried a typed relation
+Lists Markdown notes that link to `path` via `[[wikilinks]]`. For an HTML
+target, use its full path, e.g. `/api/backlinks?path=reports/q3.html`.
+The link must specify `.html` or `.htm`. Bare names resolve only to Markdown.
+Returns `Backlink[]` (`{ path, name, type? }`). When the link carried a typed relation
 (`[[Target|rel:supports]]`), the backlink includes `type: "supports"`.
 
 ### `GET /api/graph`
@@ -271,12 +293,15 @@ Returns the whole vault wikilink graph — `GraphData`
 resolution as `/api/backlinks`, served from the cached index (no per-call
 vault re-read). `.fsbrain/` is excluded. Read-only (emits no `VaultEvent`).
 
-- `nodes`: `{ id, label, tags, type?, unresolved? }`. A real note's `id` is its
+- `nodes` include linked HTML documents as leaves with `format: "html"`, a
+  filename label including its extension, empty `tags` and no outgoing edges.
+  Unlinked HTML documents are omitted.
+- Markdown nodes retain `{ id, label, tags, type?, unresolved? }`. A real note's `id` is its
   logical path; `label` is the basename without `.md`. `type` is the note's
   declared frontmatter `type:` (normalized to lowercase, e.g. `person`), present
   only for real notes that declare one — resolve it to a colour/label via the
   schema pack (`GET /api/schema`). An unresolved link target (a `[[wikilink]]`
-  that resolves to no note) is included as a distinct placeholder node with
+  that resolves to no document) is included as a distinct placeholder node with
   `unresolved: true` and empty `tags`.
 - `edges`: `{ source, target, type? }`. `source`/`target` are node ids;
   `type` carries the typed relation from `[[Target|rel:supports]]` when present.
@@ -366,9 +391,11 @@ for an agent to discover stable addresses before patching by block.
 
 ### `GET /api/search?q=...&tag=...&limit=...`
 
-Full-text and/or tag search across note bodies. At least one of `q` or `tag`
-is required. Returns `SearchMatch[]` (`{ path, name, score, snippet, line, tags }`)
-sorted by score.
+Full-text search covers filenames, Markdown bodies and extracted HTML text.
+HTML skips scripts, styles, templates, comments, attributes and `data:` URIs.
+Its `line` refers to extracted text and `tags` is empty. Tag filters only match
+Markdown. At least one of `q` or `tag` is required. Returns `SearchMatch[]`
+(`{ path, format, name, score, snippet, line, tags }`) sorted by score.
 
 ```bash
 curl "http://localhost:3001/api/search?q=roadmap"
@@ -420,11 +447,10 @@ curl "http://localhost:3001/api/skills/curator?duplicateThreshold=0.75&staleAfte
 
 ### `GET /api/semantic-search?q=...&limit=...`
 
-Relevance-ranked retrieval. Chunks every note (frontmatter stripped) and ranks
-the chunks against `q` by TF-IDF cosine similarity, so it surfaces passages
-that are topically about the query rather than exact substring matches. `q` is
-required. Returns `SemanticHit[]` (`{ path, heading?, snippet, score, chunkIndex }`)
-sorted by score. Runs locally with no API key.
+Ranks Markdown passages and extracted HTML sections against the required `q`
+by TF-IDF cosine similarity by default. Opt-in embeddings use the same chunks.
+Returns `SemanticHit[]` (`{ path, format, heading?, snippet, score, chunkIndex }`)
+sorted by score.
 
 ```bash
 curl "http://localhost:3001/api/semantic-search?q=how%20do%20backups%20work"
@@ -432,7 +458,7 @@ curl "http://localhost:3001/api/semantic-search?q=how%20do%20backups%20work"
 
 Internally, both `/api/search` and `/api/semantic-search` read through an
 in-memory cached index (chunks + IDF computed once, reused across queries and
-rebuilt when a note changes), so retrieval no longer re-reads the whole vault
+rebuilt when a document changes), so retrieval no longer re-reads the whole vault
 per request. Ranking is identical to reading the vault fresh each time.
 
 ### `GET /api/hybrid-search?q=...&limit=...`
@@ -441,7 +467,7 @@ per request. Ranking is identical to reading the vault fresh each time.
 (`/api/semantic-search`) engines and fuses their rankings by **Reciprocal Rank
 Fusion** (`hybrid.ts`), so a note found by either — or modestly by both — ranks
 well without normalizing the engines' non-comparable scores. `q` is required.
-Returns `HybridHit[]` (`{ path, name, score, snippet, heading?, line, tags,
+Returns `HybridHit[]` (`{ path, format, name, score, snippet, heading?, line, tags,
 sources }`, where `sources` is a subset of `["text","semantic"]`) sorted by the
 fused score; the exact lexical line is preferred as the display snippet. Reads
 through the same cached index, and runs locally with no API key.
@@ -453,13 +479,12 @@ curl "http://localhost:3001/api/hybrid-search?q=backup%20restore%20procedure"
 ### `GET /api/context?q=...&path=...&budget=...`
 
 Assembles a token-budgeted **context bundle** — the passages an agent should
-read before answering or editing — ready to feed an LLM. Stays local: it ranks
-with the same offline TF-IDF engine, no embedding provider or network.
+read before answering or editing. It uses the same ranking engine as semantic
+search and runs offline by default.
 
 - `q` (required): the query to retrieve passages for.
-- `path` (optional): a focus note. When given, the bundle also includes that
-  note's chunks and its backlinks (a short excerpt each) as **neighbor**
-  context.
+- `path` (optional) adds the focus document's chunks as **neighbor** context.
+  Markdown notes also get backlink excerpts.
 - `budget` (optional): approximate token budget (default `2000`). Tokens are
   approximated as `ceil(chars / 4)` — no tokenizer dependency.
 
@@ -478,6 +503,7 @@ Returns a `ContextBundle` (from `@repo/shared`):
   "items": [
     {
       "path": "ops/backups.md",
+      "format": "markdown",
       "heading": "Backup strategy",
       "text": "Snapshots run nightly…",
       "score": 0.42,
@@ -485,6 +511,7 @@ Returns a `ContextBundle` (from `@repo/shared`):
     },
     {
       "path": "ops/runbook.md",
+      "format": "markdown",
       "text": "See [[backups]] before a restore…",
       "score": 0,
       "kind": "neighbor"
@@ -500,8 +527,7 @@ curl "http://localhost:3001/api/context?q=restore&path=ops/backups.md"
 ```
 
 The bundle-shaping (token estimation, de-dupe, budget packing) lives as pure,
-tested helpers in `@repo/shared` (`context.ts`); the ranking engine is swappable
-for real vector embeddings later behind the same `documents → ranked` contract.
+tested helpers in `@repo/shared` (`context.ts`).
 
 ### `GET /api/think?q=...&path=...&budget=...&synthesize=...`
 
@@ -513,8 +539,8 @@ numbered citations + an **offline gap analysis** via the pure `assembleAnswerKit
 cached index — no extra vault read.
 
 - `q` (required): the question to answer.
-- `path` (optional): a focus note. When given, the bundle also includes that
-  note's chunks and its backlinks as **neighbor** context (also citable).
+- `path` (optional) adds citable **neighbor** context from the focus document
+  and, for Markdown, its backlinks.
 - `budget` (optional): approximate token budget for the gathered passages
   (default `2000`).
 - `synthesize` (optional): `1`/`true` to also return a synthesized prose
@@ -532,6 +558,7 @@ Returns an `AnswerKit` (from `@repo/shared`), optionally with `answer`:
   "passages": [
     {
       "path": "ops/backups.md",
+      "format": "markdown",
       "heading": "Strategy",
       "text": "Snapshots run nightly…",
       "score": 0.42,
@@ -542,6 +569,7 @@ Returns an `AnswerKit` (from `@repo/shared`), optionally with `answer`:
     {
       "n": 1,
       "path": "ops/backups.md",
+      "format": "markdown",
       "heading": "Strategy",
       "block": "claim-1",
       "score": 0.42,
@@ -641,11 +669,11 @@ curl -N "http://localhost:3001/api/events"
 
 ### Edit proposals (review queue)
 
-Lets agents suggest changes a human approves before they touch the vault.
+Agents can propose Markdown and HTML changes for human approval. The Review tab shows sandboxed HTML previews alongside the source comparison.
 
 - `POST /api/proposals` — create a proposal. Body: `{ action: "create"|"update"|"delete",
 path, content?, baseEtag?, note?, category? }`. `content` is required for create/update;
-  `baseEtag` (from a prior read) makes a stale `update` fail on approval; the optional
+  `baseEtag` (from a prior read) guards updates and deletes on approval. The optional
   `category` is a grouping key for review-queue stats (see below). The proposer is the
   `X-Actor` header. Returns the `EditProposal` (status `pending`).
 - `GET /api/proposals?status=pending|approved|rejected` — list proposals (newest first).
@@ -688,8 +716,8 @@ above. It runs fully offline (no model, no API key) over the cached `VaultIndex`
 (no extra vault read). The detector is a pure, deterministic helper in
 `@repo/shared` (`maintenance.ts`, `scanVault`). It detects:
 
-- `broken_link` — a `[[wikilink]]` that resolves to no note. Suggestion: a
-  `create` proposal for a stub of the missing target.
+- `broken_link` — a `[[wikilink]]` that resolves to no document. Missing Markdown
+  targets get a stub proposal. Missing HTML targets are report-only.
 - `orphan` — a note with no inbound and no outbound **resolved** wikilinks
   (an isolated node). Report-only (no suggestion).
 - `duplicate` — a pair of notes whose note-level TF-IDF cosine is ≥ a threshold.

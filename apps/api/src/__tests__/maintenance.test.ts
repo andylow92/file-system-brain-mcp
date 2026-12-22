@@ -22,6 +22,20 @@ describe('scanVault — broken_link', () => {
     expect(broken.suggestion!.content).toContain('# ghost');
   });
 
+  it('counts HTML destinations without scanning their content or proposing Markdown substitutes', () => {
+    const findings = scanVault(
+      [
+        doc('index.md', '[[reports/q3.html|Results]] [[missing.htm]]'),
+        doc('reports/Q3.HTML', '---\ntype: unknown\n---\n[[ghost]]'),
+        doc('unused.htm', '---\ntype: unknown\n---\n[[ghost]]'),
+      ],
+      { schemaPack: DEFAULT_SCHEMA_PACK },
+    );
+    expect(findings).toEqual([
+      { kind: 'broken_link', paths: ['index.md'], detail: expect.stringContaining('missing.htm') },
+    ]);
+  });
+
   it('groups multiple notes linking the same missing target into one finding', () => {
     const findings = scanVault([
       doc('a.md', 'Mentions [[missing]] once. Linked from [[b]].'),
