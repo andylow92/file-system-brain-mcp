@@ -1996,6 +1996,119 @@ select:focus-visible {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Folder gallery                                                             */
+/* -------------------------------------------------------------------------- */
+
+.folder-gallery__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.folder-gallery__header h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--type-title);
+}
+
+.folder-gallery__header button {
+  flex-shrink: 0;
+}
+
+.folder-gallery__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folder-gallery__card {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-raised);
+}
+
+.folder-gallery__card:hover {
+  background: var(--color-surface-hover);
+}
+
+.folder-gallery__card:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.folder-gallery__thumbnail {
+  display: grid;
+  place-items: center;
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--type-label);
+}
+
+.folder-gallery__thumbnail iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 400%;
+  height: 400%;
+  transform: scale(0.25);
+  transform-origin: top left;
+  border: 0;
+  background: Canvas;
+  pointer-events: none;
+}
+
+.folder-gallery__card button {
+  display: block;
+  width: 100%;
+  padding: var(--space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Stretch the button across the thumbnail without nesting a frame in a button. */
+.folder-gallery__card button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.folder-gallery__card strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-body);
+}
+
+.folder-gallery__card button span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: var(--space-1);
+  height: 2.8em;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  font-size: var(--type-label);
+}
+
+/* -------------------------------------------------------------------------- */
 /* HTML documents (read-only)                                                 */
 /* -------------------------------------------------------------------------- */
 

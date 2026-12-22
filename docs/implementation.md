@@ -614,6 +614,17 @@ colour, subject to 3:1 contrast in both themes using `src/contrast.ts`.
 Coverage includes `meta.test.ts`, `HtmlPreviewPane.test.tsx` and the bundled
 pane with the attack fixture in `browser/htmlSandbox.browser.test.ts`.
 
+### HTML folder gallery (H6)
+
+Selecting a folder shows its direct HTML children in `FolderGallery`. Arrow
+keys, Home and End move between cards. Click or Enter opens Preview through
+the usual unsaved-changes check. IntersectionObserver limits reads to visible
+cards, with four requests in flight and up to 24 live thumbnails. Leaving
+view cancels pending reads and releases frames. Cards use `extractHtmlMeta`,
+`buildSandboxedSrcdoc` and the same empty sandbox as the viewer.
+Coverage lives in `FolderGallery.test.tsx`, `App.test.tsx` and the mounted
+gallery attack case in `browser/htmlSandbox.browser.test.ts`.
+
 ### HTML vault assets and linked documents (H4)
 
 `GET /api/asset?path=…` serves allowlisted images, fonts and CSS up to 5 MiB.

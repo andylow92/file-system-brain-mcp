@@ -731,6 +731,135 @@ describe('HTML viewer controls (real Chromium)', () => {
   });
 });
 
+describe('HTML folder gallery (real Chromium)', () => {
+  it('isolates every attack thumbnail and only lets the app read visible documents', async () => {
+    const bundle = await bundleViewer(`
+      import { createRoot } from 'react-dom/client';
+      import { FolderGallery } from '../src/components/FolderGallery';
+      createRoot(document.getElementById('root')).render(
+      <FolderGallery
+        folder={{ name: 'Reports', path: 'Reports', isDirectory: true,
+          children: ['a.html', 'b.htm', 'c.html', 'd.htm'].map(name => ({
+            name, path: 'Reports/' + name, isDirectory: false, format: 'html'
+          })) }}
+        onOpen={path => document.getElementById('opened').textContent = path}
+        onClose={() => {}}
+      />
+      );
+    `);
+    const css = readFileSync(path.resolve(__dirname, '../src/styles.css'), 'utf8').replace(
+      /^@import .*$/gm,
+      '',
+    );
+    // Two columns, with the second row clipped out of the scrollport.
+    parentHtml = `<!DOCTYPE html><link rel="icon" href="data:,"><style>${css}</style>
+      <div id="probe">app state</div><div id="opened"></div>
+      <div id="root" style="width: 600px; height: 240px; overflow: auto"></div>`;
+    requests.length = 0;
+    parentLoads = 0;
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const reads: string[] = [];
+      const unexpected: string[] = [];
+      const dialogs: string[] = [];
+      page.on('dialog', (dialog) => {
+        dialogs.push(dialog.message());
+        void dialog.dismiss();
+      });
+      // Measure actual network traffic, excluding only the parent's file reads.
+      await context.route('**/*', (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const file = url.searchParams.get('path');
+        if (
+          url.origin === origin &&
+          url.pathname === '/api/file' &&
+          file &&
+          request.method() === 'GET' &&
+          request.resourceType() === 'fetch' &&
+          request.frame() === page.mainFrame()
+        ) {
+          reads.push(file);
+          return route.fulfill({
+            json: {
+              success: true,
+              data: { path: file, format: 'html', content: attackDocument() },
+            },
+          });
+        }
+        unexpected.push(request.url());
+        return route.abort();
+      });
+      await page.addScriptTag({ content: bundle });
+
+      const cards = page.getByRole('listitem');
+      const checkRow = async (first: number) => {
+        for (const index of [first, first + 1]) {
+          const iframe = cards.nth(index).locator('iframe');
+          await iframe.contentFrame().locator('#title').waitFor();
+          expect(await iframe.getAttribute('sandbox')).toBe('');
+          expect(await iframe.getAttribute('allow')).toBeNull();
+          expect(await iframe.getAttribute('allowfullscreen')).toBeNull();
+          expect(await iframe.getAttribute('tabindex')).toBe('-1');
+          expect(await iframe.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+          expect(
+            await iframe.evaluate((el) => el.getBoundingClientRect().width / el.clientWidth),
+          ).toBeCloseTo(0.25);
+          expect(
+            await iframe.contentFrame().locator('head > meta').first().getAttribute('content'),
+          ).toBe(HTML_PREVIEW_CSP);
+        }
+        await settle(page);
+        expect(await page.locator('.folder-gallery__thumbnail iframe').count()).toBe(2);
+        const frames = page.mainFrame().childFrames();
+        expect(frames).toHaveLength(2);
+        for (const frame of frames) {
+          expect(frame.url()).toBe('about:srcdoc');
+          expect(await frameIsolation(frame)).toMatchObject({
+            origin: 'null',
+            parentDocument: 'SecurityError',
+            localStorage: 'SecurityError',
+            cookie: 'SecurityError',
+            scriptMarkers: [],
+          });
+        }
+        expect(unexpected).toEqual([]);
+        expect(requests).toEqual([]);
+      };
+
+      await checkRow(0);
+      expect(reads.sort()).toEqual(['Reports/a.html', 'Reports/b.htm']);
+      // A pointer over the frame hits the card. Native Enter opens the focused card.
+      await cards.first().click({ position: { x: 50, y: 50 } });
+      expect(await page.textContent('#opened')).toBe('Reports/a.html');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      expect(await page.textContent('#opened')).toBe('Reports/b.htm');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      expect(await page.textContent('#opened')).toBe('Reports/d.htm');
+      await page.locator('#root').evaluate((root) => {
+        root.scrollTop = root.scrollHeight;
+      });
+      await checkRow(2);
+      expect(reads.sort()).toEqual([
+        'Reports/a.html',
+        'Reports/b.htm',
+        'Reports/c.html',
+        'Reports/d.htm',
+      ]);
+      expect(await page.textContent('#probe')).toBe('app state');
+      expect(parentLoads).toBe(1);
+      expect(context.pages()).toHaveLength(1);
+      expect(dialogs).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 const REPORT_A = `<!DOCTYPE html>
 <html>
 <head>
