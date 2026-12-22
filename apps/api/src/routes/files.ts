@@ -429,19 +429,18 @@ function flattenMarkdownPaths(nodes: TreeNode[]): string[] {
   return paths;
 }
 
-async function handleGetBacklinks({ res, url, repository }: RequestContext): Promise<void> {
+async function handleGetBacklinks({ res, url, vaultIndex }: RequestContext): Promise<void> {
   const targetPath = requireString(url.searchParams.get('path'), 'path');
-  const tree = await repository.listTree('');
-  const allPaths = flattenMarkdownPaths(tree);
+  const documents = await vaultIndex.getSearchDocuments();
+  const allPaths = documents.map((doc) => doc.path);
 
   const backlinks: Backlink[] = [];
 
-  for (const sourcePath of allPaths) {
-    if (sourcePath === targetPath) {
+  for (const { path: sourcePath, content, format } of documents) {
+    if (sourcePath === targetPath || format !== 'markdown') {
       continue;
     }
 
-    const content = await repository.readMarkdownFile(sourcePath);
     const matchingLink = extractWikilinks(content).find(
       (link) => resolveWikilink(link.target, allPaths) === targetPath,
     );
@@ -461,7 +460,7 @@ async function handleGetBacklinks({ res, url, repository }: RequestContext): Pro
 async function handleGetGraph({ res, vaultIndex }: RequestContext): Promise<void> {
   // Reuse the cached index's corpus instead of re-reading the vault per call;
   // `.fsbrain/` and other dotfiles are already excluded from it.
-  const documents = await vaultIndex.getDocuments();
+  const documents = await vaultIndex.getSearchDocuments();
   const graph = buildGraph(documents);
   sendJson(res, 200, { success: true, data: graph });
 }

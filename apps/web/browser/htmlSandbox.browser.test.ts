@@ -402,8 +402,8 @@ describe('sandboxed HTML preview — security (real Chromium)', () => {
   });
 });
 
-/** Bundle the actual pane in memory. Both parsing and rendering run in Chromium. */
-async function bundlePane() {
+/** Bundle a viewer entry in memory. Parsing and rendering run in Chromium. */
+async function bundleViewer(source: string) {
   const entry = path.resolve(__dirname, 'preview-entry.tsx');
   const result = await viteBuild({
     configFile: false,
@@ -414,26 +414,96 @@ async function bundlePane() {
       {
         name: 'preview-entry',
         resolveId: (id) => (id === entry ? entry : null),
-        load: (id) =>
-          id === entry
-            ? `
-        import { createRoot } from 'react-dom/client';
-        import { HtmlPreviewPane } from '../src/components/HtmlPreviewPane';
-        createRoot(document.getElementById('root')).render(
-          <HtmlPreviewPane filePath="reports/test.htm" source={window.report} />
-        );
-      `
-            : null,
+        load: (id) => (id === entry ? source : null),
       },
     ],
     build: {
       write: false,
-      rollupOptions: { input: entry, output: { format: 'iife' } },
+      rollupOptions: {
+        input: entry,
+        // The app lazy-loads the Markdown renderer. No fixture renders Mermaid.
+        external: ['mermaid'],
+        output: { format: 'iife', inlineDynamicImports: true },
+      },
     },
   });
   const output = Array.isArray(result) ? result[0] : result;
   if (!('output' in output)) throw new Error('Expected an in-memory preview bundle');
   return output.output[0].code;
+}
+
+describe('HTML wikilinks (real Chromium)', () => {
+  it('opens a report from Markdown and returns via its backlink without frame requests', async () => {
+    const bundle = await bundleViewer(`
+      import { createRoot } from 'react-dom/client';
+      import { MemoryRouter } from 'react-router-dom';
+      import { App } from '../src/App';
+      createRoot(document.getElementById('root')).render(<MemoryRouter><App /></MemoryRouter>);
+    `);
+    parentHtml = '<!DOCTYPE html><link rel="icon" href="data:,"><div id="root"></div>';
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const note = { path: 'index.md', name: 'index.md', format: 'markdown', isDirectory: false };
+      const report = {
+        path: 'reports/q3.html',
+        name: 'q3.html',
+        format: 'html',
+        isDirectory: false,
+      };
+      const frameRequests: string[] = [];
+      await context.route('**/*', (route) => {
+        const request = route.request();
+        if (request.frame() !== page.mainFrame()) {
+          frameRequests.push(request.url());
+          return route.abort();
+        }
+        const url = new URL(request.url());
+        const target = url.searchParams.get('path');
+        let data: unknown = [];
+        if (url.pathname === '/api/tree') {
+          data = [
+            note,
+            { path: 'reports', name: 'reports', isDirectory: true, children: [report] },
+          ];
+        } else if (url.pathname === '/api/file' && target === note.path) {
+          data = { ...note, content: '[[reports/q3.html|Quarterly results]]' };
+        } else if (url.pathname === '/api/file' && target === report.path) {
+          data = { ...report, content: '<h1>Q3 results</h1><img src="/blocked.png">' };
+        } else if (url.pathname === '/api/backlinks' && target === report.path) {
+          data = [note];
+        }
+        return route.fulfill({ json: { success: true, data } });
+      });
+      await page.addScriptTag({ content: bundle });
+      await page.getByRole('treeitem', { name: /index\.md/ }).click();
+      const link = page.getByRole('link', { name: 'Quarterly results' });
+      await link.click();
+      const frame = page.frameLocator('.html-preview-frame');
+      expect(await frame.locator('h1').textContent()).toBe('Q3 results');
+      expect(await page.getByTitle('q3.html — HTML preview').getAttribute('sandbox')).toBe('');
+      await page
+        .getByRole('region', { name: 'Backlinks' })
+        .getByRole('button', { name: /index\.md/ })
+        .click();
+      await link.waitFor();
+      expect(frameRequests).toEqual([]);
+      expect(page.url()).toBe(`${origin}/parent`);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+function bundlePane() {
+  return bundleViewer(`
+    import { createRoot } from 'react-dom/client';
+    import { HtmlPreviewPane } from '../src/components/HtmlPreviewPane';
+    createRoot(document.getElementById('root')).render(
+      <HtmlPreviewPane filePath="reports/test.htm" source={window.report} />
+    );
+  `);
 }
 
 describe('HTML viewer controls (real Chromium)', () => {

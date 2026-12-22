@@ -15,10 +15,12 @@ const graph: GraphData = {
   nodes: [
     { id: 'alpha.md', label: 'alpha', tags: ['topic'] },
     { id: 'beta.md', label: 'beta', tags: [] },
+    { id: 'reports/q3.htm', label: 'q3.htm', tags: [], format: 'html' },
     { id: 'ghost', label: 'ghost', tags: [], unresolved: true },
   ],
   edges: [
     { source: 'alpha.md', target: 'beta.md' },
+    { source: 'alpha.md', target: 'reports/q3.htm' },
     { source: 'alpha.md', target: 'ghost' },
   ],
 };
@@ -41,6 +43,12 @@ describe('GraphView', () => {
 
     fireEvent.click(betaNode);
     expect(onSelectFile).toHaveBeenCalledWith('beta.md');
+
+    const report = screen.getByRole('button', { name: 'q3.htm' });
+    expect(report.querySelector('rect.graph-node__dot')).toBeInTheDocument();
+    expect(betaNode.querySelector('circle.graph-node__dot')).toBeInTheDocument();
+    fireEvent.click(report);
+    expect(onSelectFile).toHaveBeenCalledWith('reports/q3.htm');
   });
 
   it('renders an unresolved link target as a non-clickable placeholder', async () => {

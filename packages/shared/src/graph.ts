@@ -21,6 +21,7 @@
  * Everything here is pure + dependency-free so it runs in both the Node API and
  * the browser and is unit-tested in isolation (its tests live in `apps/api`).
  */
+import { documentFormatForPath, type DocumentFormat } from './documents.js';
 import {
   FRONTMATTER_KEY_LINE,
   FRONTMATTER_LIST_ITEM,
@@ -45,6 +46,8 @@ export interface GraphNode {
    * notes and placeholders.
    */
   type?: string;
+  /** Linked HTML leaves carry their format. Existing Markdown nodes omit it. */
+  format?: DocumentFormat;
   /** True when this node is an unresolved link target, not a real note on disk. */
   unresolved?: boolean;
 }
@@ -165,9 +168,9 @@ function nodeType(content: string): string | undefined {
 }
 
 /**
- * Build the wikilink graph from a corpus of notes. Every note becomes a node;
- * every resolved `[[wikilink]]` becomes an edge to the linked note; every
- * unresolved link becomes an edge to a placeholder node (`unresolved: true`).
+ * Build the wikilink graph from a corpus of documents. Only Markdown is parsed.
+ * Every note becomes a node. Linked HTML paths become leaves with no tags
+ * or outgoing edges. Unresolved links point to placeholders (`unresolved: true`).
  * Self-links and duplicate edges (same source/target/type) are dropped. Nodes
  * and edges are returned in a stable, sorted order for deterministic output.
  *
@@ -183,11 +186,12 @@ export function buildGraph(
 ): GraphData {
   const { frontmatterRelations = true } = options;
   const allPaths = documents.map((doc) => doc.path);
+  const notes = documents.filter((doc) => documentFormatForPath(doc.path) === 'markdown');
   const nodes = new Map<string, GraphNode>();
 
   // A node for every real note first, so a later unresolved target can never
   // shadow a real note (and tags are always attached to the real note).
-  for (const doc of documents) {
+  for (const doc of notes) {
     const type = nodeType(doc.content);
     nodes.set(doc.path, {
       id: doc.path,
@@ -206,6 +210,14 @@ export function buildGraph(
     let targetId: string;
     if (resolved) {
       targetId = resolved;
+      if (!nodes.has(targetId) && documentFormatForPath(targetId) === 'html') {
+        nodes.set(targetId, {
+          id: targetId,
+          label: labelForPath(targetId),
+          tags: [],
+          format: 'html',
+        });
+      }
     } else {
       const cleaned = rawTarget.replace(/^\.\//, '').trim();
       if (!cleaned) {
@@ -238,7 +250,7 @@ export function buildGraph(
     edges.push({ source, target: targetId, ...(type ? { type } : {}) });
   };
 
-  for (const doc of documents) {
+  for (const doc of notes) {
     // Self-wiring: typed edges declared in frontmatter (field name = relation
     // type). Processed first so a `related: [[Foo]]` edge is typed rather than
     // being swept up as an untyped body link.

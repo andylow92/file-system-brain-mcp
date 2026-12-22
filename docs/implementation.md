@@ -5,7 +5,7 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-21 (HTML writes and review, H2)_
+_Last updated: 2026-12-21 (HTML wikilinks, H5)_
 
 > **HTML documents + contextual tab accents** (#112). `.html` / `.htm` files
 > sit beside markdown as a presentation format. One extension→format map (`@repo/shared`
@@ -15,10 +15,9 @@ _Last updated: 2026-12-21 (HTML writes and review, H2)_
 > `resolveDocumentPath` (same normalisation, root confinement, and hidden-path
 > rules as markdown) and every read now carries `format` + `mimeType` (HTML never
 > gets an `id`). Block reads and `PATCH /api/file` reject HTML with `400`.
-> HTML stays out of backlinks, `?id=`, graph, maintenance, skills, and
-> feedback. H3 adds extracted text to retrieval. The watcher emits events
-> for HTML too, so out-of-band edits refresh
-> the open preview. **MCP:** new `list_documents` (28th tool) returns
+> Markdown notes can link to HTML (H5). Only Markdown supplies outgoing links,
+> note IDs, skills and feedback. H3 adds extracted HTML text to retrieval.
+> The watcher emits HTML events, so out-of-band edits refresh the open preview. **MCP:** new `list_documents` (28th tool) returns
 > `{ documents: [{ path, format, mimeType }] }`; `list_notes` output is unchanged
 > (markdown only); `read_note` reads HTML verbatim. **Web:** HTML renders in an
 > `<iframe sandbox="" srcdoc>` (opaque origin; no scripts, forms, popups,
@@ -440,6 +439,19 @@ target, type? } }`) using the same link extraction (`extractWikilinks` +
 > `apps/api/.env` or your shell) to keep the old location.
 
 ---
+
+## H5 — Wikilinks to HTML reports
+
+Markdown links such as `[[reports/q3.html|Results]]` open the isolated preview
+with Backlinks. HTML requires an explicit `.html` or `.htm` extension. Only
+linked reports appear in the graph, as square leaves with `format: 'html'`.
+Graph and maintenance use HTML paths from the cached index without parsing
+their contents. Maintenance flags missing HTML targets without proposing stubs.
+As with Markdown, a rename refreshes resolution and leaves link text unchanged.
+
+Coverage includes `markdown.test.ts`, `graph.test.ts`, `maintenance.test.ts`,
+`htmlDocuments.test.ts`, `App.test.tsx`, `GraphView.test.tsx` and
+`htmlSandbox.browser.test.ts`.
 
 ## H3 — Searchable HTML reports
 

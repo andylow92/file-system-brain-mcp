@@ -336,6 +336,12 @@ Use **Ctrl/Cmd-K** to find reports by title, heading or body text in Text,
 Semantic or Hybrid mode. Choose a result with the **HTML** badge to open it.
 Context bundles and `think` can cite reports by path.
 
+Link to a report from Markdown with `[[reports/q3.html]]` or
+`[[reports/q3.html|Results]]`. Include the `.html` or `.htm` extension.
+`[[q3]]` looks for a Markdown note. Open the report to see **Backlinks**,
+or select its square node in **Graph**. Renaming a file leaves link text
+unchanged.
+
 The preview caption shows the document’s `<title>` (or file name) and
 `<meta name="description">`. Choose **Fit** (the default), **Desktop 1280**,
 **Tablet 768**, or **Phone 390** to check media queries. Wider previews scroll
@@ -381,8 +387,8 @@ below the preview. Select a path there to open the document.
 - **No forms, popups, downloads, or navigation** — links other than
   `#fragment`s are inert, and nothing can navigate or reach the app.
 - **Searchable text only** — search skips scripts, styles, templates, comments,
-  attributes and `data:` URIs. Frontmatter, `[[wikilinks]]`, `#tags`, backlinks,
-  the graph, maintenance, schema checks, skills and feedback stay Markdown-only.
+  attributes and `data:` URIs. HTML supplies no outgoing wikilinks, frontmatter,
+  or tags. Maintenance checks links to reports and scans only Markdown notes.
 - **Whole-file writes** — create or replace up to 5 MiB of UTF-8 HTML through
   the API or MCP. The tree supports rename, drag to move, and delete. Moves
   preserve the document format. Split and Edit stay disabled for HTML.

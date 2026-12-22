@@ -10,6 +10,8 @@
  * full YAML implementation.
  */
 
+import { documentFormatForPath } from './documents.js';
+
 export interface WikiLink {
   /** Raw inner text exactly as written, e.g. `folder/Note#Heading|Alias`. */
   raw: string;
@@ -264,32 +266,30 @@ export function parseNote(raw: string): ParsedNote {
  * Resolve a wikilink target against a set of known logical file paths
  * (e.g. `folder/Note.md`).
  *
- * Resolution order: exact path match → exact path + `.md` → basename match
- * (filename without extension equals the last segment of the target). Matching
- * is case-insensitive; basename ties resolve to the first path in sorted order
- * for determinism.
+ * Keep explicit document extensions and default bare targets to Markdown.
+ * Compare full paths first, then basenames including the extension, so an
+ * HTML link never falls back to a Markdown note (or vice versa). Matching
+ * is case-insensitive with ties resolved in sorted path order.
  */
-export function resolveWikilink(target: string, allPaths: string[]): string | null {
+export function resolveWikilink(target: string, allPaths: readonly string[]): string | null {
   const cleaned = target.replace(/^\.\//, '').trim();
   if (!cleaned) {
     return null;
   }
 
   const lower = cleaned.toLowerCase();
-  const withMd = lower.endsWith('.md') ? lower : `${lower}.md`;
-  const wantedBase = (cleaned.split('/').pop() ?? cleaned).replace(/\.md$/i, '').toLowerCase();
+  const wantedPath = documentFormatForPath(lower) ? lower : `${lower}.md`;
+  const wantedBase = wantedPath.slice(wantedPath.lastIndexOf('/') + 1);
 
   let basenameMatch: string | null = null;
 
   for (const candidate of [...allPaths].sort((a, b) => a.localeCompare(b))) {
     const candidateLower = candidate.toLowerCase();
-    if (candidateLower === lower || candidateLower === withMd) {
+    if (candidateLower === wantedPath) {
       return candidate;
     }
 
-    const candidateBase = (candidate.split('/').pop() ?? candidate)
-      .replace(/\.md$/i, '')
-      .toLowerCase();
+    const candidateBase = candidateLower.slice(candidateLower.lastIndexOf('/') + 1);
     if (basenameMatch === null && candidateBase === wantedBase) {
       basenameMatch = candidate;
     }

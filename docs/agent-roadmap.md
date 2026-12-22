@@ -384,7 +384,7 @@ refreshes it; document this in the README.
 
 ### H5 — Link notes to HTML: wikilinks, backlinks, graph
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #121
 
 **Depends on:** H0, H3
 
