@@ -5,7 +5,7 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-21 (HTML wikilinks, H5)_
+_Last updated: 2026-12-22 (HTML reports, H0–H7)_
 
 > **HTML documents + contextual tab accents** (#112). `.html` / `.htm` files
 > sit beside markdown as a presentation format. One extension→format map (`@repo/shared`
@@ -636,6 +636,14 @@ Reopen the report to refresh its assets. Coverage includes the API and web
 `assets.test.ts` suites, `HtmlPreviewPane.test.tsx`, `App.test.tsx` and the
 real-pane folder fixture in `browser/htmlSandbox.browser.test.ts`.
 
+### HTML report skill (H7)
+
+The [HTML report skill](skills/html-report.md) includes a self-contained SVG
+chart in a responsive HTML template, optional vault asset guidance and MCP
+examples for proposing and verifying reports. Install it as `skills/html-report.md`
+in a vault. Confirm that `list_skills` finds it and `curate_skills` reports no
+`incomplete` finding for that path.
+
 ## 4. Known gaps (the backlog, prioritized)
 
 ### For humans (vs Obsidian)
@@ -819,11 +827,9 @@ polish, mobile, and multi-device sync are **explicitly deprioritized** for now.
 
 ### Next up (open, in priority order)
 
-> **Active agent track — HTML documents.** Building on PR #113 (read-only HTML),
-> the next work is broken into agent-sized tasks `H0`–`H8`, with dependencies,
-> file ownership, and parallel waves, on the task board
-> [`agent-roadmap.md`](agent-roadmap.md). Agents pick up work there and flip each
-> task to ✅ when its PR is opened; the outcome is recorded here as it lands.
+> **HTML documents.** H0–H7 are complete. See the [task board](agent-roadmap.md)
+> for the PRs and the [HTML report skill](skills/html-report.md) for a working
+> template. H8 remains parked. Scripts are disabled.
 
 The planned roadmap is complete, and with schema packs (#19) shipped the entire
 gbrain-inspired "Brain ideas" sequence (#15–22) is done too. Both original

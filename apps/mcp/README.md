@@ -61,6 +61,9 @@ previews with scripts and network access disabled.
 include extracted HTML titles, headings and text. Check `format` on each hit,
 passage or citation. Cite HTML by path without a Markdown block anchor.
 
+See the [HTML report skill](../../docs/skills/html-report.md) for a script-free
+template, MCP calls for writing and verifying reports, and installation steps.
+
 Use `[[reports/q3.html|Results]]` in Markdown to link a report. Include the
 `.html` or `.htm` extension. `get_backlinks` accepts the report path and
 `get_graph` returns linked reports as leaves with `format: "html"`.

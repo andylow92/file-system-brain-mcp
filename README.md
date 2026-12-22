@@ -332,6 +332,9 @@ tree with an **HTML** badge and open in a **Preview** that keeps the document's
 own layout, typography, and colours, plus a read-only **Source** tab. Markdown
 stays the knowledge format; HTML is a presentation format, never converted.
 
+The [HTML report skill](docs/skills/html-report.md) includes a ready-to-copy
+report with an inline SVG chart and instructions for installing the skill in your vault.
+
 Select a folder in the tree to browse the HTML documents directly inside it.
 Use the arrow keys, **Home** or **End** to move between cards, then press
 **Enter** or click a card to open its preview. **Back to viewer** returns to
