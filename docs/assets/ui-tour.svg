@@ -1,107 +1,85 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 812" width="1200" height="812" role="img" aria-labelledby="t d">
 <title id="t">fsbrain web UI tour</title>
-<desc id="d">An animated walkthrough of the fsbrain web UI: reading a markdown note with wikilinks, opening an HTML report and switching from Fit to Phone 390, Ctrl/Cmd-K hybrid search, the knowledge graph, approving an agent proposal in the Review queue, and the live Activity feed.</desc>
+<desc id="d">An animated walkthrough of the fsbrain web UI: reading a markdown note with wikilinks, Ctrl/Cmd-K hybrid search, the knowledge graph, approving an agent proposal in the Review queue, and the live Activity feed.</desc>
 <defs><filter id="shadow" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity="0.35"/></filter><clipPath id="win"><rect x="16" y="12" width="1168" height="776" rx="12"/></clipPath><radialGradient id="graphbg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#1d2230"/><stop offset="1" stop-color="#191b20"/></radialGradient></defs>
 <!-- Hand-editable: plain shapes + CSS keyframes, no script (so it animates inside a GitHub <img>).
-     One 30 s loop, six 5 s scenes. Percentages run across the whole loop.
-     0s Markdown · 5s HTML · 10s Search · 15s Graph · 20s Review · 25s Activity.
+     One 25 s loop, 5 scenes x 5 s; keyframe percentages are of the whole loop (1 s = 4%).
+     Scenes: 1 Preview 0-20% · 2 Search 20-40% · 3 Graph 40-60% · 4 Review 60-80% · 5 Activity 80-100%.
      Colours mirror apps/web/src/styles.css tokens and the schema.ts page-type palette. -->
 <style>text{white-space:pre}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 svg:hover *{animation-play-state:paused}
 .tabGraph,.tabRev,.tabAct,.scSearch,.scGraph,.scReview,.scAct,.cap1,.cap2,.cap3,.cap4,.glossrow,.badge1,.newrow,.cur1,.cur3,.cur4,.ghl,.results,.keycap,.livering{opacity:0}
-@keyframes glossrow{0%{opacity:0} 74.583%{opacity:0} 75.417%{opacity:1} 99%{opacity:1} 100%{opacity:0}}
-.glossrow{animation:glossrow 30s linear infinite both;}
-@keyframes glossflash{0%,75%{opacity:0} 75.833%{opacity:1} 80%{opacity:1} 82.5%{opacity:0} 100%{opacity:0}}
-.glossflash{animation:glossflash 30s linear infinite both;}
-@keyframes welcomerow{0%{transform:translateY(0)} 74.583%{transform:translateY(0)} 75.417%{transform:translateY(28px)} 99%{transform:translateY(28px)} 100%{transform:translateY(0)}}
-.welcomerow{animation:welcomerow 30s ease-out infinite both;}
-@keyframes badge2{0%{opacity:1} 73.833%{opacity:1} 74.167%{opacity:0} 99.667%{opacity:0} 100%{opacity:1}}
-.badge2{animation:badge2 30s linear infinite both;}
-@keyframes badge1{0%{opacity:0} 73.833%{opacity:0} 74.167%{opacity:1} 99.667%{opacity:1} 100%{opacity:0}}
-.badge1{animation:badge1 30s linear infinite both;}
-@keyframes tabPrev{0%{opacity:1} 49%{opacity:1} 50%{opacity:0} 99%{opacity:0} 100%{opacity:1}}
-.tabPrev{animation:tabPrev 30s linear infinite both;}
-@keyframes tabGraph{0%{opacity:0} 49%{opacity:0} 50%{opacity:1} 65.667%{opacity:1} 66.667%{opacity:0} 100%{opacity:0}}
-.tabGraph{animation:tabGraph 30s linear infinite both;}
-@keyframes tabRev{0%{opacity:0} 65.667%{opacity:0} 66.667%{opacity:1} 82.333%{opacity:1} 83.333%{opacity:0} 100%{opacity:0}}
-.tabRev{animation:tabRev 30s linear infinite both;}
-@keyframes tabAct{0%{opacity:0} 82.333%{opacity:0} 83.333%{opacity:1} 99%{opacity:1} 100%{opacity:0}}
-.tabAct{animation:tabAct 30s linear infinite both;}
-@keyframes scPrev{0%{opacity:1} 49%{opacity:1} 50%{opacity:0} 99%{opacity:0} 100%{opacity:1}}
-.scPrev{animation:scPrev 30s linear infinite both;}
-@keyframes cur1{0%,3.333%{opacity:0;transform:translate(1010px,420px)} 4.167%{opacity:1;transform:translate(1010px,420px)} 8.333%,12%{opacity:1;transform:translate(842px,548px)} 15.667%,17%{opacity:1;transform:translate(172px,550px)} 18%,100%{opacity:0;transform:translate(172px,550px)}}
-.cur1{animation:cur1 30s ease-in-out infinite both;}
-@keyframes scSearch{0%{opacity:0} 32.333%{opacity:0} 33.333%{opacity:1} 49%{opacity:1} 50%{opacity:0} 100%{opacity:0}}
-.scSearch{animation:scSearch 30s linear infinite both;}
-@keyframes typecover{0%{transform:translateX(0)} 34.583%{transform:translateX(0)} 39.583%{transform:translateX(236px)} 100%{transform:translateX(236px)}}
-.typecover{animation:typecover 30s steps(30,end) infinite both;}
-@keyframes results{0%,40%{opacity:0} 41.25%{opacity:1} 49%{opacity:1} 50%{opacity:0} 100%{opacity:0}}
-.results{animation:results 30s linear infinite both;}
-@keyframes keycap{0%,32.5%{opacity:0;transform:translateY(6px)} 33.75%{opacity:1;transform:translateY(0)} 36.667%{opacity:1;transform:translateY(0)} 37.917%{opacity:0;transform:translateY(0)} 100%{opacity:0}}
-.keycap{animation:keycap 30s ease-out infinite both;}
-@keyframes scGraph{0%{opacity:0} 49%{opacity:0} 50%{opacity:1} 65.667%{opacity:1} 66.667%{opacity:0} 100%{opacity:0}}
-.scGraph{animation:scGraph 30s linear infinite both;}
-@keyframes gdim{0%,55%{opacity:1} 56.25%{opacity:0.22} 64.167%{opacity:0.22} 65.667%{opacity:1} 100%{opacity:1}}
-.gdim{animation:gdim 30s linear infinite both;}
-@keyframes ghl{0%,55%{opacity:0} 56.25%{opacity:1} 64.167%{opacity:1} 65.667%{opacity:0} 100%{opacity:0}}
-.ghl{animation:ghl 30s linear infinite both;}
-@keyframes cur3{0%,50%{opacity:0;transform:translate(1000px,640px)} 51.667%{opacity:0;transform:translate(1000px,640px)} 52.5%{opacity:1;transform:translate(1000px,640px)} 55.833%{opacity:1;transform:translate(724px,404px)} 64.167%{opacity:1;transform:translate(724px,404px)} 65.417%{opacity:0;transform:translate(724px,404px)} 100%{opacity:0;transform:translate(724px,404px)}}
-.cur3{animation:cur3 30s ease-in-out infinite both;}
-@keyframes scReview{0%{opacity:0} 65.667%{opacity:0} 66.667%{opacity:1} 82.333%{opacity:1} 83.333%{opacity:0} 100%{opacity:0}}
-.scReview{animation:scReview 30s linear infinite both;}
-@keyframes p1body{0%,73.333%{opacity:1} 74.167%{opacity:0} 99.167%{opacity:0} 100%{opacity:1}}
-.p1body{animation:p1body 30s linear infinite both;}
-@keyframes approvebtn{0%,72.333%{transform:scale(1)} 72.75%{transform:scale(0.93)} 73.25%{transform:scale(1)} 100%{transform:scale(1)}}
-.approvebtn{animation:approvebtn 30s linear infinite both;transform-box:fill-box;transform-origin:center}
-@keyframes p2slide{0%,74.167%{transform:translateY(0)} 75.833%{transform:translateY(-226px)} 99%{transform:translateY(-226px)} 100%{transform:translateY(0)}}
-.p2slide{animation:p2slide 30s ease-out infinite both;}
-@keyframes cur4{0%,66.667%{opacity:0;transform:translate(760px,660px)} 68.333%{opacity:0;transform:translate(760px,660px)} 69.167%{opacity:1;transform:translate(760px,660px)} 72.083%{opacity:1;transform:translate(1092px,460px)} 75.833%{opacity:1;transform:translate(1092px,460px)} 77.083%{opacity:0;transform:translate(1092px,460px)} 100%{opacity:0;transform:translate(1092px,460px)}}
-.cur4{animation:cur4 30s ease-in-out infinite both;}
-@keyframes scAct{0%{opacity:0} 82.333%{opacity:0} 83.333%{opacity:1} 99%{opacity:1} 100%{opacity:0}}
-.scAct{animation:scAct 30s linear infinite both;}
-@keyframes feedshift{0%,89.167%{transform:translateY(0)} 90.417%{transform:translateY(44px)} 100%{transform:translateY(44px)}}
-.feedshift{animation:feedshift 30s ease-out infinite both;}
-@keyframes newrow{0%,90%{opacity:0} 91.25%{opacity:1} 100%{opacity:1}}
-.newrow{animation:newrow 30s linear infinite both;}
-@keyframes newflash{0%,90%{opacity:0} 90.833%{opacity:1} 95%{opacity:1} 97.5%{opacity:0} 100%{opacity:0}}
-.newflash{animation:newflash 30s linear infinite both;}
-@keyframes livering{0%,90%{opacity:0;transform:scale(1)} 90.417%{opacity:0.9;transform:scale(1)} 93.333%{opacity:0;transform:scale(3.4)} 100%{opacity:0;transform:scale(3.4)}}
-.livering{animation:livering 30s linear infinite both;transform-box:fill-box;transform-origin:center}
-@keyframes cap0{0%{opacity:1} 15.667%{opacity:1} 16.667%{opacity:0} 99%{opacity:0} 100%{opacity:1}}
-.cap0{animation:cap0 30s linear infinite both;}
-@keyframes cap1{0%{opacity:0} 32.333%{opacity:0} 33.333%{opacity:1} 49%{opacity:1} 50%{opacity:0} 100%{opacity:0}}
-.cap1{animation:cap1 30s linear infinite both;}
-@keyframes cap2{0%{opacity:0} 49%{opacity:0} 50%{opacity:1} 65.667%{opacity:1} 66.667%{opacity:0} 100%{opacity:0}}
-.cap2{animation:cap2 30s linear infinite both;}
-@keyframes cap3{0%{opacity:0} 65.667%{opacity:0} 66.667%{opacity:1} 82.333%{opacity:1} 83.333%{opacity:0} 100%{opacity:0}}
-.cap3{animation:cap3 30s linear infinite both;}
-@keyframes cap4{0%{opacity:0} 82.333%{opacity:0} 83.333%{opacity:1} 99%{opacity:1} 100%{opacity:0}}
-.cap4{animation:cap4 30s linear infinite both;}
-@keyframes dot{0%,15.667%{transform:translateX(0)} 16.667%,32.333%{transform:translateX(18px)} 33.333%,49%{transform:translateX(36px)} 50%,65.667%{transform:translateX(54px)} 66.667%,82.333%{transform:translateX(72px)} 83.333%,99%{transform:translateX(90px)} 100%{transform:translateX(0)}}
-.dot{animation:dot 30s ease-in-out infinite both;}
-/* The HTML tab, selected file and second caption share one clock. */
-@keyframes showReport{0%,15.667%,33.333%,100%{opacity:0} 16.667%,32.333%{opacity:1}}
-.scHtml,.capHtml{opacity:0;animation:showReport 30s linear infinite both}
-@keyframes curHtml{
-  0%,21%{opacity:0;transform:translate(939px,351px)}
-  22%{opacity:1;transform:translate(939px,351px)}
-  24%,25.5%{opacity:1;transform:translate(1038px,226px)}
-  27%,100%{opacity:0;transform:translate(1078px,275px)}
-}
-.curHtml{opacity:0;animation:curHtml 30s ease-in-out infinite both}
-/* Reflow the copy and resize the chart rather than shrinking the text. */
-@keyframes fitOnly{0%,24.5%{opacity:1} 25.1%,100%{opacity:0}}
-@keyframes phoneOnly{0%,25.1%{opacity:0} 25.7%,100%{opacity:1}}
-.fitOnly{animation:fitOnly 30s linear infinite both}
-.phoneOnly{opacity:0;animation:phoneOnly 30s linear infinite both}
-@keyframes frameWidth{0%,24.5%{transform:scaleX(1)} 26.5%,100%{transform:scaleX(.4620853)}}
-.reportFrame{transform-origin:730px 0;animation:frameWidth 30s ease-in-out infinite both}
-@keyframes reportLeft{0%,24.5%{transform:translate(442px,0)} 26.5%,100%{transform:translate(551px,0)}}
-.reportBody{animation:reportLeft 30s ease-in-out infinite both}
-@keyframes chartSize{0%,24.5%{transform:translate(0,421px) scale(1.8)} 26.5%,100%{transform:translate(0,445px) scale(1.11875)}}
-.reportChart{animation:chartSize 30s ease-in-out infinite both}
-</style>
+@keyframes glossrow{0%{opacity:0} 69.5%{opacity:0} 70.5%{opacity:1} 98.8%{opacity:1} 100%{opacity:0}}
+.glossrow{animation:glossrow 25s linear infinite both;}
+@keyframes glossflash{0%,70%{opacity:0} 71%{opacity:1} 76%{opacity:1} 79%{opacity:0} 100%{opacity:0}}
+.glossflash{animation:glossflash 25s linear infinite both;}
+@keyframes welcomerow{0%{transform:translateY(0)} 69.5%{transform:translateY(0)} 70.5%{transform:translateY(28px)} 98.8%{transform:translateY(28px)} 100%{transform:translateY(0)}}
+.welcomerow{animation:welcomerow 25s ease-out infinite both;}
+@keyframes badge2{0%{opacity:1} 68.6%{opacity:1} 69%{opacity:0} 99.6%{opacity:0} 100%{opacity:1}}
+.badge2{animation:badge2 25s linear infinite both;}
+@keyframes badge1{0%{opacity:0} 68.6%{opacity:0} 69%{opacity:1} 99.6%{opacity:1} 100%{opacity:0}}
+.badge1{animation:badge1 25s linear infinite both;}
+@keyframes tabPrev{0%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 98.8%{opacity:0} 100%{opacity:1}}
+.tabPrev{animation:tabPrev 25s linear infinite both;}
+@keyframes tabGraph{0%{opacity:0} 38.8%{opacity:0} 40%{opacity:1} 58.8%{opacity:1} 60%{opacity:0} 100%{opacity:0}}
+.tabGraph{animation:tabGraph 25s linear infinite both;}
+@keyframes tabRev{0%{opacity:0} 58.8%{opacity:0} 60%{opacity:1} 78.8%{opacity:1} 80%{opacity:0} 100%{opacity:0}}
+.tabRev{animation:tabRev 25s linear infinite both;}
+@keyframes tabAct{0%{opacity:0} 78.8%{opacity:0} 80%{opacity:1} 98.8%{opacity:1} 100%{opacity:0}}
+.tabAct{animation:tabAct 25s linear infinite both;}
+@keyframes scPrev{0%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 98.8%{opacity:0} 100%{opacity:1}}
+.scPrev{animation:scPrev 25s linear infinite both;}
+@keyframes cur1{0%{opacity:0;transform:translate(1010px,420px)} 4%{opacity:0;transform:translate(1010px,420px)} 5%{opacity:1;transform:translate(1010px,420px)} 10%{opacity:1;transform:translate(842px,548px)} 17%{opacity:1;transform:translate(842px,548px)} 18.5%{opacity:0;transform:translate(842px,548px)} 100%{opacity:0;transform:translate(842px,548px)}}
+.cur1{animation:cur1 25s ease-in-out infinite both;}
+@keyframes scSearch{0%{opacity:0} 18.8%{opacity:0} 20%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 100%{opacity:0}}
+.scSearch{animation:scSearch 25s linear infinite both;}
+@keyframes typecover{0%{transform:translateX(0)} 21.5%{transform:translateX(0)} 27.5%{transform:translateX(236px)} 100%{transform:translateX(236px)}}
+.typecover{animation:typecover 25s steps(30,end) infinite both;}
+@keyframes results{0%,28%{opacity:0} 29.5%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 100%{opacity:0}}
+.results{animation:results 25s linear infinite both;}
+@keyframes keycap{0%,19%{opacity:0;transform:translateY(6px)} 20.5%{opacity:1;transform:translateY(0)} 24%{opacity:1;transform:translateY(0)} 25.5%{opacity:0;transform:translateY(0)} 100%{opacity:0}}
+.keycap{animation:keycap 25s ease-out infinite both;}
+@keyframes scGraph{0%{opacity:0} 38.8%{opacity:0} 40%{opacity:1} 58.8%{opacity:1} 60%{opacity:0} 100%{opacity:0}}
+.scGraph{animation:scGraph 25s linear infinite both;}
+@keyframes gdim{0%,46%{opacity:1} 47.5%{opacity:0.22} 57%{opacity:0.22} 58.8%{opacity:1} 100%{opacity:1}}
+.gdim{animation:gdim 25s linear infinite both;}
+@keyframes ghl{0%,46%{opacity:0} 47.5%{opacity:1} 57%{opacity:1} 58.8%{opacity:0} 100%{opacity:0}}
+.ghl{animation:ghl 25s linear infinite both;}
+@keyframes cur3{0%,40%{opacity:0;transform:translate(1000px,640px)} 42%{opacity:0;transform:translate(1000px,640px)} 43%{opacity:1;transform:translate(1000px,640px)} 47%{opacity:1;transform:translate(724px,404px)} 57%{opacity:1;transform:translate(724px,404px)} 58.5%{opacity:0;transform:translate(724px,404px)} 100%{opacity:0;transform:translate(724px,404px)}}
+.cur3{animation:cur3 25s ease-in-out infinite both;}
+@keyframes scReview{0%{opacity:0} 58.8%{opacity:0} 60%{opacity:1} 78.8%{opacity:1} 80%{opacity:0} 100%{opacity:0}}
+.scReview{animation:scReview 25s linear infinite both;}
+@keyframes p1body{0%,68%{opacity:1} 69%{opacity:0} 99%{opacity:0} 100%{opacity:1}}
+.p1body{animation:p1body 25s linear infinite both;}
+@keyframes approvebtn{0%,66.8%{transform:scale(1)} 67.3%{transform:scale(0.93)} 67.9%{transform:scale(1)} 100%{transform:scale(1)}}
+.approvebtn{animation:approvebtn 25s linear infinite both;transform-box:fill-box;transform-origin:center}
+@keyframes p2slide{0%,69%{transform:translateY(0)} 71%{transform:translateY(-226px)} 98.8%{transform:translateY(-226px)} 100%{transform:translateY(0)}}
+.p2slide{animation:p2slide 25s ease-out infinite both;}
+@keyframes cur4{0%,60%{opacity:0;transform:translate(760px,660px)} 62%{opacity:0;transform:translate(760px,660px)} 63%{opacity:1;transform:translate(760px,660px)} 66.5%{opacity:1;transform:translate(1092px,460px)} 71%{opacity:1;transform:translate(1092px,460px)} 72.5%{opacity:0;transform:translate(1092px,460px)} 100%{opacity:0;transform:translate(1092px,460px)}}
+.cur4{animation:cur4 25s ease-in-out infinite both;}
+@keyframes scAct{0%{opacity:0} 78.8%{opacity:0} 80%{opacity:1} 98.8%{opacity:1} 100%{opacity:0}}
+.scAct{animation:scAct 25s linear infinite both;}
+@keyframes feedshift{0%,87%{transform:translateY(0)} 88.5%{transform:translateY(44px)} 100%{transform:translateY(44px)}}
+.feedshift{animation:feedshift 25s ease-out infinite both;}
+@keyframes newrow{0%,88%{opacity:0} 89.5%{opacity:1} 100%{opacity:1}}
+.newrow{animation:newrow 25s linear infinite both;}
+@keyframes newflash{0%,88%{opacity:0} 89%{opacity:1} 94%{opacity:1} 97%{opacity:0} 100%{opacity:0}}
+.newflash{animation:newflash 25s linear infinite both;}
+@keyframes livering{0%,88%{opacity:0;transform:scale(1)} 88.5%{opacity:0.9;transform:scale(1)} 92%{opacity:0;transform:scale(3.4)} 100%{opacity:0;transform:scale(3.4)}}
+.livering{animation:livering 25s linear infinite both;transform-box:fill-box;transform-origin:center}
+@keyframes cap0{0%{opacity:1} 18.8%{opacity:1} 20%{opacity:0} 98.8%{opacity:0} 100%{opacity:1}}
+.cap0{animation:cap0 25s linear infinite both;}
+@keyframes cap1{0%{opacity:0} 18.8%{opacity:0} 20%{opacity:1} 38.8%{opacity:1} 40%{opacity:0} 100%{opacity:0}}
+.cap1{animation:cap1 25s linear infinite both;}
+@keyframes cap2{0%{opacity:0} 38.8%{opacity:0} 40%{opacity:1} 58.8%{opacity:1} 60%{opacity:0} 100%{opacity:0}}
+.cap2{animation:cap2 25s linear infinite both;}
+@keyframes cap3{0%{opacity:0} 58.8%{opacity:0} 60%{opacity:1} 78.8%{opacity:1} 80%{opacity:0} 100%{opacity:0}}
+.cap3{animation:cap3 25s linear infinite both;}
+@keyframes cap4{0%{opacity:0} 78.8%{opacity:0} 80%{opacity:1} 98.8%{opacity:1} 100%{opacity:0}}
+.cap4{animation:cap4 25s linear infinite both;}
+@keyframes dot{0%{transform:translateX(0px)} 18.8%{transform:translateX(0px)} 20%{transform:translateX(18px)} 38.8%{transform:translateX(18px)} 40%{transform:translateX(36px)} 58.8%{transform:translateX(36px)} 60%{transform:translateX(54px)} 78.8%{transform:translateX(54px)} 80%{transform:translateX(72px)} 98.8%{transform:translateX(72px)} 100%{transform:translateX(0)}}
+.dot{animation:dot 25s ease-in-out infinite both;}</style>
 <rect x="16" y="12" width="1168" height="776" rx="12" fill="#17181b" filter="url(#shadow)"/>
 <g clip-path="url(#win)">
 <!-- Frame: browser chrome, top bar, sidebar, tabs (shared by all scenes) -->
@@ -170,23 +148,9 @@ svg:hover *{animation-play-state:paused}
 <path d="M60 517 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="80" y="510" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 515.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
 <text x="106" y="524" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#f2f2f5" text-anchor="start" >projects</text>
-<g font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
-  <rect x="28" y="534" width="236" height="26" rx="6" fill="#0a84ff" class="scHtml"/>
-  <rect x="68" y="538" width="18" height="18" rx="5" fill="#fff" fill-opacity=".12"/>
-  <path d="M74 544l-3 3 3 3m6-6 3 3-3 3m-2-7-2 8" fill="none" stroke="#eee" stroke-width="1.3" stroke-linecap="round"/>
-  <text x="94" y="552" fill="#eee">deliveries.html</text>
-  <rect x="209" y="539" width="43" height="16" rx="4" stroke="#ddd" stroke-opacity=".65" fill="none"/>
-  <text x="230.5" y="551" text-anchor="middle" fill="#eee" font-size="10.5" font-weight="600">HTML</text>
-</g>
-<g transform="translate(0 28)">
 <rect x="28" y="534" width="236" height="26" rx="6" fill="#0a84ff"/>
 <rect x="68" y="538" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 542 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
 <text x="94" y="552" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#fff" text-anchor="start" >Launch Plan.md</text>
-<g class="scHtml">
-  <rect x="27" y="533" width="238" height="28" fill="#1f2125"/>
-<rect x="68" y="538" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 542 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
-<text x="94" y="552" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Launch Plan.md</text>
-</g>
 <path d="M60 573 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="80" y="566" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 571.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
 <text x="106" y="580" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#f2f2f5" text-anchor="start" >skills</text>
@@ -194,7 +158,6 @@ svg:hover *{animation-play-state:paused}
 <text x="94" y="608" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Connect an agent.md</text>
 <g class="glossrow"><rect x="28" y="618" width="236" height="26" rx="6" fill="rgba(10,132,255,0.16)" class="glossflash"/><rect x="54" y="622" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M59.5 626 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/><text x="80" y="636" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Glossary.md</text></g>
 <g class="welcomerow"><rect x="54" y="622" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M59.5 626 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/><text x="80" y="636" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >welcome.md</text></g>
-</g>
 <text x="320" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="start" >Preview</text>
 <text x="400" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="start" >Split</text>
 <text x="462" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#a1a1a8" text-anchor="start" >Edit</text>
@@ -211,7 +174,7 @@ svg:hover *{animation-play-state:paused}
 <g class="tabRev"><rect x="594" y="112" width="100" height="34" fill="#17181b"/><text x="606" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#f2f2f5" text-anchor="start" >Review</text><circle cx="670" cy="129" r="8" fill="#0a84ff"/><text x="670" y="133" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle" >2</text><rect x="590" y="150" width="108" height="2" fill="#0a84ff"/></g>
 <g class="badge1"><circle cx="670" cy="129" r="8" fill="#0a84ff"/><text x="670" y="133" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle" >1</text></g>
 <g class="tabAct"><rect x="508" y="112" width="80" height="34" fill="#17181b"/><text x="520" y="134" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="500" fill="#f2f2f5" text-anchor="start" >Activity</text><rect x="504" y="150" width="88" height="2" fill="#0a84ff"/></g>
-<!-- Scene 1: Markdown preview (also the backdrop of scene 3) -->
+<!-- Scene 1: Preview (also the backdrop of scene 2) -->
 <g class="scPrev">
 <rect x="1082" y="180" width="68" height="28" rx="7" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
 <rect x="1093" y="189" width="8" height="10" rx="1.5" fill="none" stroke="#a1a1a8" stroke-width="1.2"/>
@@ -258,41 +221,7 @@ svg:hover *{animation-play-state:paused}
 <text x="946" y="648" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="400" fill="#f2f2f5" text-anchor="start" >welcome.md</text>
 <text x="946" y="664" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#8e8e96" text-anchor="start" >welcome.md</text>
 </g>
-<!-- Scene 2: docs/skills/html-report.md, Fit → Phone 390 -->
-<g class="scHtml" id="htmlPreview" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" fill="#f2f2f5" font-size="14">
-  <rect x="148" y="58" width="340" height="32" fill="#17181b"/>
-  <text x="148" y="79"><tspan fill="#a1a1a8">projects / </tspan>deliveries.html</text>
-  <rect x="938" y="60" width="49" height="28" fill="#17181b"/>
-  <text x="939" y="78" fill="#a1a1a8" font-family="Georgia,serif" font-style="italic" font-size="11.5">Read-only</text>
-  <rect x="392" y="112" width="415" height="34" fill="#17181b"/>
-  <text x="400" y="134" fill="#a1a1a8">Source<tspan x="472" fill="#787980">Split</tspan><tspan x="534" fill="#787980">Edit</tspan><tspan x="592">Activity</tspan><tspan x="678">Review</tspan><tspan x="768">Graph</tspan></text>
-  <circle cx="742" cy="129" r="8" fill="#0a84ff"/><text x="742" y="133" font-size="10.5" font-weight="700" text-anchor="middle">2</text>
-  <rect x="1068" y="118" width="84" height="22" rx="11" fill="none" stroke="#414248"/>
-  <text x="1110" y="133" text-anchor="middle" font-size="12" fill="#c7c7cf">Read-only</text>
-  <rect x="278" y="179" width="904" height="520" fill="#17181b"/>
-  <rect x="308" y="190" width="3" height="58" fill="#007f80"/>
-  <text x="320" y="204" font-weight="700">June deliveries</text>
-  <text x="320" y="224" font-size="13" fill="#bbbcc4">On-time deliveries rose from 60% in May to 80% in June.</text>
-  <text x="320" y="243" font-size="13" fill="#bbbcc4">HTML · read-only · scripts and network disabled</text>
-  <g text-anchor="middle" font-size="13" font-weight="600" fill="#d5d5dc">
-    <rect class="fitOnly" x="736" y="204" width="40" height="30" rx="6" fill="#3a3d44"/>
-    <rect class="phoneOnly" x="982" y="204" width="86" height="30" rx="6" fill="#3a3d44"/>
-    <text x="756" y="224">Fit</text><text x="834" y="224">Desktop 1280</text>
-    <text x="932" y="224">Tablet 768</text><text x="1025" y="224">Phone 390</text><text x="1114" y="224">Full screen</text>
-  </g>
-  <rect class="reportFrame" x="308" y="262" width="844" height="408" rx="8" fill="#172331" stroke="#007f80" stroke-width="2" vector-effect="non-scaling-stroke"/>
-  <g class="reportBody" fill="#eef6ff" font-family="system-ui,sans-serif" font-size="16">
-    <text y="349" font-size="32" font-weight="700">June deliveries</text>
-    <text class="fitOnly" y="399">80% of June deliveries arrived on time, up from 60% in May.</text>
-    <text class="phoneOnly" y="391">80% of June deliveries arrived on time,<tspan x="0" dy="24">up from 60% in May.</tspan></text>
-    <g class="reportChart">
-      <text x="0" y="20">May</text><rect x="50" y="5" width="150" height="18"/><text x="206" y="20">60%</text>
-      <text x="0" y="50">June</text><rect x="50" y="35" width="200" height="18"/><text x="256" y="50">80%</text>
-    </g>
-  </g>
-  <g class="curHtml"><path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.5 11.7 L13.4 11.7 Z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></g>
-</g>
-<!-- Scene 3: Cmd/Ctrl-K search overlay -->
+<!-- Scene 2: Cmd/Ctrl-K search overlay -->
 <g class="scSearch">
 <rect x="16" y="48" width="1168" height="652" fill="rgba(0,0,0,0.5)"/>
 <rect x="330" y="130" width="650" height="356" rx="12" fill="#26282d" stroke="#0a84ff" stroke-opacity="0.65"/>
@@ -324,7 +253,7 @@ svg:hover *{animation-play-state:paused}
 </g>
 <g class="keycap"><rect x="876" y="140" width="40" height="28" rx="6" fill="#3a3d44" stroke="rgba(255,255,255,0.15)"/><text x="896" y="159" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="600" fill="#f2f2f5" text-anchor="middle" >⌘</text><rect x="922" y="140" width="40" height="28" rx="6" fill="#3a3d44" stroke="rgba(255,255,255,0.15)"/><text x="942" y="159" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" font-weight="600" fill="#f2f2f5" text-anchor="middle" >K</text></g>
 </g>
-<!-- Scene 4: knowledge graph -->
+<!-- Scene 3: knowledge graph -->
 <g class="scGraph">
 <rect x="308" y="172" width="844" height="514" rx="12" fill="url(#graphbg)" stroke="rgba(255,255,255,0.08)"/>
 <rect x="1024" y="186" width="114" height="30" rx="15" fill="#26282d" stroke="rgba(255,255,255,0.15)"/>
@@ -386,7 +315,7 @@ svg:hover *{animation-play-state:paused}
 <text x="774.8" y="664.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#a1a1a8" text-anchor="start" >unresolved</text>
 <g class="ghl"><rect x="600" y="296" width="196" height="42" rx="8" fill="#26282d" stroke="rgba(255,255,255,0.15)"/><text x="612" y="313" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#f2f2f5" text-anchor="start" >Launch Plan</text><text x="612" y="329" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#a1a1a8" text-anchor="start" >type: project · 5 links</text></g>
 </g>
-<!-- Scene 5: review queue -->
+<!-- Scene 4: review queue -->
 <g class="scReview">
 <rect x="308" y="172" width="844" height="92" rx="12" fill="#26282d" stroke="rgba(255,255,255,0.08)"/>
 <text x="326" y="202" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Dream-cycle maintenance</text>
@@ -425,7 +354,7 @@ svg:hover *{animation-play-state:paused}
 <text x="752.0" y="658" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace" font-size="12.5" font-weight="400" fill="#f2f2f5" text-anchor="start" >## Recent</text>
 </g>
 </g>
-<!-- Scene 6: activity feed -->
+<!-- Scene 5: activity feed -->
 <g class="scAct">
 <g class="feedshift">
 <rect x="318" y="190" width="128" height="22" rx="11.0" fill="rgba(10,132,255,0.16)"/><text x="382.0" y="205" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="500" fill="#5eb0ff" text-anchor="middle" >agent:maintenance</text><text x="456" y="207" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" fill="#a1a1a8">created <tspan fill="#5eb0ff">Glossary.md</tspan></text><text x="1142" y="207" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#8e8e96" text-anchor="end" >12/18/2026, 11:43:02 AM</text><line x1="308" y1="224" x2="1152" y2="224" stroke="rgba(255,255,255,0.08)"/>
@@ -446,17 +375,15 @@ svg:hover *{animation-play-state:paused}
 <!-- Caption footer + progress dots -->
 <line x1="16" y1="700" x2="1184" y2="700" stroke="rgba(255,255,255,0.15)"/>
 <path d="M16 700 H1184 V776 Q1184 788 1172 788 H28 Q16 788 16 776 Z" fill="#111215"/>
-<g class="cap0"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >1 / 6</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Read &amp; write plain markdown</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >GitHub-style tree · GFM tables, math, Mermaid · clickable [[wikilinks]] · #tags · ^block anchors · backlinks</text></g>
-<g class="capHtml"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >2 / 6</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Preview an HTML report at phone width</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Open deliveries.html, then switch from Fit to Phone 390. The text wraps and the chart resizes.</text></g>
-<g class="cap1"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >3 / 6</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >⌘K search — Text · Semantic · Hybrid</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Hybrid fuses keyword + semantic rankings (RRF). Offline TF-IDF by default; real embeddings are opt-in.</text></g>
-<g class="cap2"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >4 / 6</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Knowledge graph</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Every [[wikilink]] is an edge; frontmatter like owner: / attendees: becomes a typed edge; nodes coloured by type:.</text></g>
-<g class="cap3"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >5 / 6</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Review queue — agents propose, you decide</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Agent edits arrive as proposals with a before/after view. Approve applies it, reject discards it — only a human resolves.</text></g>
-<g class="cap4"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >6 / 6</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Activity — every write is attributed</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >A live audit feed of human vs agent:* writes, streamed over SSE as they happen.</text></g>
-<circle cx="1068" cy="733" r="4" fill="#3a3d44"/>
+<g class="cap0"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >1 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Read &amp; write plain markdown</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >GitHub-style tree · GFM tables, math, Mermaid · clickable [[wikilinks]] · #tags · ^block anchors · backlinks</text></g>
+<g class="cap1"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >2 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >⌘K search — Text · Semantic · Hybrid</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Hybrid fuses keyword + semantic rankings (RRF). Offline TF-IDF by default; real embeddings are opt-in.</text></g>
+<g class="cap2"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >3 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Knowledge graph</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Every [[wikilink]] is an edge; frontmatter like owner: / attendees: becomes a typed edge; nodes coloured by type:.</text></g>
+<g class="cap3"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >4 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Review queue — agents propose, you decide</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >Agent edits arrive as proposals with a before/after view. Approve applies it, reject discards it — only a human resolves.</text></g>
+<g class="cap4"><rect x="36" y="722" width="44" height="22" rx="11" fill="rgba(10,132,255,0.16)"/><text x="58" y="737.5" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="11.5" font-weight="700" fill="#5eb0ff" text-anchor="middle" >5 / 5</text><text x="92" y="738" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#f2f2f5" text-anchor="start" >Activity — every write is attributed</text><text x="92" y="764" font-family="'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#a1a1a8" text-anchor="start" >A live audit feed of human vs agent:* writes, streamed over SSE as they happen.</text></g>
 <circle cx="1086" cy="733" r="4" fill="#3a3d44"/>
 <circle cx="1104" cy="733" r="4" fill="#3a3d44"/>
 <circle cx="1122" cy="733" r="4" fill="#3a3d44"/>
 <circle cx="1140" cy="733" r="4" fill="#3a3d44"/>
 <circle cx="1158" cy="733" r="4" fill="#3a3d44"/>
-<g class="dot"><circle cx="1068" cy="733" r="4.5" fill="#0a84ff"/></g>
+<g class="dot"><circle cx="1086" cy="733" r="4.5" fill="#0a84ff"/></g>
 </svg>

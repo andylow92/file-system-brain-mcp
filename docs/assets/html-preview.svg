@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 716" width="1200" height="716" role="img" aria-labelledby="title description">
+  <title id="title">HTML reports in fsbrain</title>
+  <desc id="description">The June deliveries report in the vault switches from Fit to Phone 390 and back. The text wraps and the chart scales with the preview. On-time delivery rose from 60% in May to 80% in June.</desc>
+  <defs>
+    <clipPath id="window"><rect x="16" y="12" width="1168" height="688" rx="12"/></clipPath>
+  </defs>
+  <style>
+    svg { font: 14px 'Inter Tight', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; fill: #f2f2f5 }
+    /* The base artwork is the Fit view, including when animation is disabled. */
+    .reportFrame { transform-origin: 730px 0; animation-name: frame }
+    .reportBody { transform: translateX(442px); animation-name: content }
+    .reportChart { transform: translateY(421px) scale(1.8); animation-name: chart }
+    .fitOnly { animation-name: wide }
+    .phoneOnly { opacity: 0; animation-name: narrow }
+    .pointer { opacity: 0; animation-name: cursor }
+    .reportFrame, .reportBody, .reportChart, .fitOnly, .phoneOnly, .pointer {
+      animation-duration: 9s;
+      animation-iteration-count: infinite;
+      animation-timing-function: ease-in-out;
+    }
+    /* 844px → 390px. Only the chart scales; body text stays at 16px. */
+    @keyframes frame {
+      0%, 28%, 78%, 100% { transform: scaleX(1) }
+      36%, 70% { transform: scaleX(.4620853) }
+    }
+    @keyframes content {
+      0%, 28%, 78%, 100% { transform: translateX(442px) }
+      36%, 70% { transform: translateX(551px) }
+    }
+    @keyframes chart {
+      0%, 28%, 78%, 100% { transform: translateY(421px) scale(1.8) }
+      36%, 70% { transform: translateY(445px) scale(1.11875) }
+    }
+    @keyframes wide {
+      0%, 28%, 78%, 100% { opacity: 1 }
+      30%, 76% { opacity: 0 }
+    }
+    @keyframes narrow {
+      0%, 30%, 76%, 100% { opacity: 0 }
+      32%, 74% { opacity: 1 }
+    }
+    @keyframes cursor {
+      0%, 16% { opacity: 0; transform: translate(930px, 342px) }
+      19% { opacity: 1; transform: translate(930px, 342px) }
+      27%, 30% { opacity: 1; transform: translate(1043px, 226px) }
+      35% { opacity: 0; transform: translate(1060px, 294px) }
+      58% { opacity: 0; transform: translate(896px, 304px) }
+      61% { opacity: 1; transform: translate(896px, 304px) }
+      69%, 72% { opacity: 1; transform: translate(764px, 225px) }
+      78%, 100% { opacity: 0; transform: translate(798px, 288px) }
+    }
+    svg:hover * { animation-play-state: paused }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
+  </style>
+  <g clip-path="url(#window)">
+    <rect x="16" y="12" width="1168" height="688" fill="#17181b"/>
+    <!-- The same vault and browser chrome as ui-tour.svg. -->
+    <rect x="16" y="12" width="1168" height="36" fill="#202226"/>
+    <line x1="16" y1="48" x2="1184" y2="48" stroke="rgba(255,255,255,0.08)"/>
+    <circle cx="38" cy="30" r="6" fill="#ff5f57"/>
+    <circle cx="58" cy="30" r="6" fill="#febc2e"/>
+    <circle cx="78" cy="30" r="6" fill="#28c840"/>
+    <rect x="450.0" y="19" width="300" height="22" rx="7" fill="#26282d"/>
+    <text x="600.0" y="34.5" font-size="12" font-weight="500" fill="#a1a1a8" text-anchor="middle" >localhost:5173</text>
+    <rect x="16" y="48" width="1168" height="52" fill="#17181b"/>
+    <line x1="16" y1="100" x2="1184" y2="100" stroke="rgba(255,255,255,0.08)"/>
+    <rect x="36" y="62" width="18" height="24" rx="3" fill="#fff"/><path d="M48 62 v6 h6" fill="#dce7f5"/><path d="M40 72 h10 M40 76 h10 M40 80 h6" stroke="#3a4254" stroke-width="1.6"/>
+    <text x="62" y="80" font-size="19" font-weight="700"><tspan fill="#8fa0bd">fs</tspan><tspan fill="#64a8ff">br</tspan><tspan fill="#f0b43c">ain</tspan></text>
+    <text x="148" y="79" font-size="14"><tspan fill="#a1a1a8">projects / </tspan><tspan fill="#f2f2f5" font-weight="500">deliveries.html</tspan></text>
+    <g><circle cx="884" cy="74" r="3.5" fill="#30d158"/></g>
+    <text x="893" y="78.5" font-family="Fraunces, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif" font-size="12.5" fill="#a1a1a8" font-style="italic">Live</text>
+    <circle cx="932" cy="74" r="3" fill="#8e8e96"/>
+    <text x="940" y="78.5" font-family="Fraunces, 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Times New Roman', serif" font-size="11.5" fill="#a1a1a8" font-style="italic">Read-only</text>
+    <rect x="988" y="60" width="92" height="28" rx="7" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+    <circle cx="1004" cy="74" r="4.2" fill="none" stroke="#f2f2f5" stroke-width="1.6" stroke-dasharray="2.2 1.1"/>
+    <text x="1014" y="79" font-size="13.5" font-weight="500" fill="#f2f2f5" >Settings</text>
+    <rect x="1092" y="57" width="78" height="34" rx="8" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+    <text x="1105" y="79" font-size="13.5" font-weight="500" fill="#a1a1a8" >Save</text>
+    <rect x="1140" y="65" width="22" height="17" rx="4" fill="#3a3d44"/>
+    <text x="1151" y="77.5" font-size="9.5" font-weight="500" fill="#a1a1a8" text-anchor="middle" >⌘S</text>
+    <rect x="16" y="100" width="260" height="600" fill="#1f2125"/>
+    <line x1="276" y1="100" x2="276" y2="700" stroke="rgba(255,255,255,0.08)"/>
+    <text x="36" y="128" font-size="14" font-weight="600" fill="#a1a1a8" >Files</text>
+    <path d="M256 118 l-5 5 l5 5" fill="none" stroke="#a1a1a8" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="32" y="144" width="52" height="26" rx="6" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+    <rect x="94" y="144" width="52" height="26" rx="6" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+    <rect x="156" y="144" width="52" height="26" rx="6" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+    <rect x="218" y="144" width="52" height="26" rx="6" fill="#17181b" stroke="rgba(255,255,255,0.15)"/>
+    <path d="M54.0 157 h8 M58.0 153 v8" stroke="#a1a1a8" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M114.0 153 h4 l1.5 1.5 h6.5 v7 h-12 z" fill="none" stroke="#a1a1a8" stroke-width="1.3"/>
+    <path d="M178.0 161 l1 -3.5 l6 -6 l2.5 2.5 l-6 6 z" fill="none" stroke="#a1a1a8" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M239.0 154 h10 M240.5 154 v8 h7 v-8 M242.5 152 h3" fill="none" stroke="#a1a1a8" stroke-width="1.3"/>
+    <rect x="28" y="182" width="236" height="30" rx="7" fill="#17181b" stroke="rgba(255,255,255,0.08)"/>
+    <text x="42" y="202" font-size="13" fill="#8e8e96" >⌕</text>
+    <text x="60" y="202" font-size="13" fill="#8e8e96" >Filter files</text>
+    <path d="M60 237 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="80" y="230" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 235.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+    <text x="106" y="244" font-size="13" font-weight="600" fill="#f2f2f5" >ideas</text>
+    <rect x="68" y="258" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 262 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+    <text x="94" y="272" font-size="13" fill="#a1a1a8" >Quarterly Goals.md</text>
+    <rect x="68" y="286" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 290 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+    <text x="94" y="300" font-size="13" fill="#a1a1a8" >Retrieval Notes.md</text>
+    <rect x="68" y="314" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 318 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+    <text x="94" y="328" font-size="13" fill="#a1a1a8" >Search FAQ.md</text>
+    <rect x="68" y="342" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 346 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+    <text x="94" y="356" font-size="13" fill="#a1a1a8" >Weekly Review.md</text>
+    <path d="M60 377 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="80" y="370" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 375.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+    <text x="106" y="384" font-size="13" font-weight="600" fill="#f2f2f5" >meetings</text>
+    <rect x="68" y="398" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 402 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+    <text x="94" y="412" font-size="13" fill="#a1a1a8" >Kickoff 2026-12-01.md</text>
+    <path d="M60 433 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="80" y="426" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 431.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+    <text x="106" y="440" font-size="13" font-weight="600" fill="#f2f2f5" >people</text>
+    <rect x="68" y="454" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 458 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+    <text x="94" y="468" font-size="13" fill="#a1a1a8" >Ada Lovelace.md</text>
+    <rect x="68" y="482" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 486 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+    <text x="94" y="496" font-size="13" fill="#a1a1a8" >Grace Hopper.md</text>
+    <path d="M60 517 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="80" y="510" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 515.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+    <text x="106" y="524" font-size="13" font-weight="600" fill="#f2f2f5" >projects</text>
+    <g font-size="13">
+      <rect x="28" y="534" width="236" height="26" rx="6" fill="#0a84ff"/>
+      <rect x="68" y="538" width="18" height="18" rx="5" fill="#fff" fill-opacity=".12"/>
+      <path d="M74 544l-3 3 3 3m6-6 3 3-3 3m-2-7-2 8" fill="none" stroke="#eee" stroke-width="1.3" stroke-linecap="round"/>
+      <text x="94" y="552" fill="#eee">deliveries.html</text>
+      <rect x="209" y="539" width="43" height="16" rx="4" stroke="#ddd" stroke-opacity=".65" fill="none"/>
+      <text x="230.5" y="551" text-anchor="middle" fill="#eee" font-size="10.5" font-weight="600">HTML</text>
+    </g>
+    <g transform="translate(0 28)">
+    <rect x="68" y="538" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 542 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+    <text x="94" y="552" font-size="13" fill="#a1a1a8" >Launch Plan.md</text>
+    <path d="M60 573 l4 4 l4 -4" fill="none" stroke="#8e8e96" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="80" y="566" width="18" height="18" rx="5" fill="rgba(100,168,255,0.14)"/><path d="M84 571.5 h4 l1.5 1.6 h4.5 v6.4 h-10 z" fill="#64a8ff"/>
+    <text x="106" y="580" font-size="13" font-weight="600" fill="#f2f2f5" >skills</text>
+    <rect x="68" y="594" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M73.5 598 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/>
+    <text x="94" y="608" font-size="13" fill="#a1a1a8" >Connect an agent.md</text>
+    <g><rect x="54" y="622" width="18" height="18" rx="5" fill="rgba(146,152,164,0.1)" stroke="rgba(255,255,255,0.12)"/><path d="M59.5 626 h5 l2.5 2.5 v7.5 h-7.5 z" fill="none" stroke="#9298a4" stroke-width="1.2" stroke-linejoin="round"/><text x="80" y="636" font-size="13" fill="#a1a1a8" >welcome.md</text></g>
+    </g>
+    <text x="320" y="134" font-weight="500">Preview</text>
+    <path d="M308 152h844M308 178h844" stroke="#303136"/>
+    <path d="M304 151h86" stroke="#0a84ff" stroke-width="2"/>
+    <text x="400" y="134" fill="#a1a1a8">Source<tspan x="472" fill="#787980">Split</tspan><tspan x="534" fill="#787980">Edit</tspan><tspan x="592">Activity</tspan><tspan x="678">Review</tspan><tspan x="768">Graph</tspan></text>
+    <circle cx="742" cy="129" r="8" fill="#0a84ff"/><text x="742" y="133" font-size="10.5" font-weight="700" text-anchor="middle">2</text>
+    <rect x="1068" y="118" width="84" height="22" rx="11" fill="none" stroke="#414248"/>
+    <text x="1110" y="133" text-anchor="middle" font-size="12" fill="#c7c7cf">Read-only</text>
+    <!-- Report metadata, preview presets and the inline chart from docs/skills/html-report.md. -->
+    <rect x="308" y="190" width="3" height="58" fill="#007f80"/>
+    <text x="320" y="204" font-weight="700">June deliveries</text>
+    <text x="320" y="224" font-size="13" fill="#bbbcc4">On-time deliveries rose from 60% in May to 80% in June.</text>
+    <text x="320" y="243" font-size="13" fill="#bbbcc4">HTML · read-only · scripts and network disabled</text>
+    <g text-anchor="middle" font-size="13" font-weight="600" fill="#d5d5dc">
+      <rect class="fitOnly" x="736" y="204" width="40" height="30" rx="6" fill="#3a3d44"/>
+      <rect class="phoneOnly" x="982" y="204" width="86" height="30" rx="6" fill="#3a3d44"/>
+      <text x="756" y="224">Fit</text><text x="834" y="224">Desktop 1280</text>
+      <text x="932" y="224">Tablet 768</text><text x="1025" y="224">Phone 390</text><text x="1114" y="224">Full screen</text>
+    </g>
+    <rect class="reportFrame" x="308" y="262" width="844" height="408" rx="8" fill="#172331" stroke="#007f80" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <g class="reportBody" fill="#eef6ff" font-family="system-ui,sans-serif" font-size="16">
+      <text y="349" font-size="32" font-weight="700">June deliveries</text>
+      <text class="fitOnly" y="399">80% of June deliveries arrived on time, up from 60% in May.</text>
+      <text class="phoneOnly" y="391">80% of June deliveries arrived on time,<tspan x="0" dy="24">up from 60% in May.</tspan></text>
+      <g class="reportChart">
+        <text x="0" y="20">May</text><rect x="50" y="5" width="150" height="18"/><text x="206" y="20">60%</text>
+        <text x="0" y="50">June</text><rect x="50" y="35" width="200" height="18"/><text x="256" y="50">80%</text>
+      </g>
+    </g>
+    <g class="pointer"><path d="M0 0 L0 17 L4.6 12.8 L7.6 19.6 L10.4 18.4 L7.5 11.7 L13.4 11.7 Z" fill="#fff" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></g>
+  </g>
+</svg>
