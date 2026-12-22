@@ -48,6 +48,8 @@ export function App() {
   const [tree, setTree] = useState<FileNode[]>([]);
   const [treeLoading, setTreeLoading] = useState(true);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  // Browsing folders leaves the current file and its unsaved draft intact.
+  const [galleryPath, setGalleryPath] = useState<string>();
   const [savedFiles, setSavedFiles] = useState<Record<string, RemoteFile>>({});
   const [draftContents, setDraftContents] = useState<Record<string, string>>({});
   const [modalState, setModalState] = useState<AppModalState | null>(null);
@@ -101,14 +103,14 @@ export function App() {
     ? currentDraftMarkdown !== currentSavedMarkdown
     : false;
 
-  // Markdown notes only: `[[wikilinks]]` never resolve to read-only HTML documents.
+  // The shared resolver requires an explicit HTML extension.
   const allPaths = useMemo(() => {
     const paths: string[] = [];
     const walk = (nodes: FileNode[]) => {
       for (const node of nodes) {
         if (node.isDirectory) {
           walk(node.children ?? []);
-        } else if ((node.format ?? documentFormatForPath(node.path)) === 'markdown') {
+        } else if (node.format ?? documentFormatForPath(node.path)) {
           paths.push(node.path);
         }
       }
@@ -242,6 +244,10 @@ export function App() {
     }
 
     const previousPath = selectedFilePath;
+    if (galleryPath) {
+      setGalleryPath(undefined);
+      setActiveTab('preview');
+    }
     setSelectedFilePath(nextPath);
 
     try {
@@ -369,8 +375,10 @@ export function App() {
         tree={tree}
         treeLoading={treeLoading}
         selectedFilePath={selectedFilePath ?? undefined}
+        galleryPath={galleryPath}
+        onSelectFolder={setGalleryPath}
         isDirty={hasUnsavedChanges}
-        onSelectFile={handleSelectFile}
+        onSelectFile={galleryPath ? navigateToFile : handleSelectFile}
         onSave={saveCurrentFile}
         onCreateFile={async (path) => {
           setSelectedFilePath(path);
@@ -401,6 +409,11 @@ export function App() {
           try {
             await renamePath(fromPath, toPath);
             await refreshTree();
+            setGalleryPath((path) =>
+              path && (path === fromPath || path.startsWith(`${fromPath}/`))
+                ? toPath + path.slice(fromPath.length)
+                : path,
+            );
             bumpActivity();
             setSelectedFilePath(remappedPath ?? null);
 
@@ -438,6 +451,9 @@ export function App() {
           try {
             await deletePath(path, recursive);
             await refreshTree();
+            setGalleryPath((folder) =>
+              folder === path || folder?.startsWith(`${path}/`) ? undefined : folder,
+            );
             bumpActivity();
 
             if (previousSelected === path) {
@@ -463,15 +479,15 @@ export function App() {
           onTabChange={setActiveTab}
           documentFormat={openFormat}
           preview={
-            isHtmlOpen ? (
-              <HtmlPreviewPane
-                filePath={selectedFilePath}
-                source={currentSavedFile?.content}
-                tree={tree}
-                onNavigate={navigateToFile}
-              />
-            ) : (
-              <>
+            <>
+              {isHtmlOpen ? (
+                <HtmlPreviewPane
+                  filePath={selectedFilePath}
+                  source={currentSavedFile?.content}
+                  tree={tree}
+                  onNavigate={navigateToFile}
+                />
+              ) : (
                 <Suspense fallback={<p className="empty-state">Loading preview…</p>}>
                   <MarkdownPreviewPane
                     filePath={selectedFilePath}
@@ -482,15 +498,15 @@ export function App() {
                     }}
                   />
                 </Suspense>
-                <BacklinksPanel
-                  filePath={selectedFilePath}
-                  refreshKey={allPaths.length}
-                  onSelectFile={(path) => {
-                    void navigateToFile(path);
-                  }}
-                />
-              </>
-            )
+              )}
+              <BacklinksPanel
+                filePath={selectedFilePath}
+                refreshKey={`${activityKey}:${allPaths.length}`}
+                onSelectFile={(path) => {
+                  void navigateToFile(path);
+                }}
+              />
+            </>
           }
           source={
             isHtmlOpen ? (

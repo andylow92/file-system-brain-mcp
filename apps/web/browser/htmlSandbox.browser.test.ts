@@ -402,8 +402,8 @@ describe('sandboxed HTML preview — security (real Chromium)', () => {
   });
 });
 
-/** Bundle the actual pane in memory. Both parsing and rendering run in Chromium. */
-async function bundlePane() {
+/** Bundle a viewer entry in memory. Parsing and rendering run in Chromium. */
+async function bundleViewer(source: string) {
   const entry = path.resolve(__dirname, 'preview-entry.tsx');
   const result = await viteBuild({
     configFile: false,
@@ -414,26 +414,96 @@ async function bundlePane() {
       {
         name: 'preview-entry',
         resolveId: (id) => (id === entry ? entry : null),
-        load: (id) =>
-          id === entry
-            ? `
-        import { createRoot } from 'react-dom/client';
-        import { HtmlPreviewPane } from '../src/components/HtmlPreviewPane';
-        createRoot(document.getElementById('root')).render(
-          <HtmlPreviewPane filePath="reports/test.htm" source={window.report} />
-        );
-      `
-            : null,
+        load: (id) => (id === entry ? source : null),
       },
     ],
     build: {
       write: false,
-      rollupOptions: { input: entry, output: { format: 'iife' } },
+      rollupOptions: {
+        input: entry,
+        // The app lazy-loads the Markdown renderer. No fixture renders Mermaid.
+        external: ['mermaid'],
+        output: { format: 'iife', inlineDynamicImports: true },
+      },
     },
   });
   const output = Array.isArray(result) ? result[0] : result;
   if (!('output' in output)) throw new Error('Expected an in-memory preview bundle');
   return output.output[0].code;
+}
+
+describe('HTML wikilinks (real Chromium)', () => {
+  it('opens a report from Markdown and returns via its backlink without frame requests', async () => {
+    const bundle = await bundleViewer(`
+      import { createRoot } from 'react-dom/client';
+      import { MemoryRouter } from 'react-router-dom';
+      import { App } from '../src/App';
+      createRoot(document.getElementById('root')).render(<MemoryRouter><App /></MemoryRouter>);
+    `);
+    parentHtml = '<!DOCTYPE html><link rel="icon" href="data:,"><div id="root"></div>';
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const note = { path: 'index.md', name: 'index.md', format: 'markdown', isDirectory: false };
+      const report = {
+        path: 'reports/q3.html',
+        name: 'q3.html',
+        format: 'html',
+        isDirectory: false,
+      };
+      const frameRequests: string[] = [];
+      await context.route('**/*', (route) => {
+        const request = route.request();
+        if (request.frame() !== page.mainFrame()) {
+          frameRequests.push(request.url());
+          return route.abort();
+        }
+        const url = new URL(request.url());
+        const target = url.searchParams.get('path');
+        let data: unknown = [];
+        if (url.pathname === '/api/tree') {
+          data = [
+            note,
+            { path: 'reports', name: 'reports', isDirectory: true, children: [report] },
+          ];
+        } else if (url.pathname === '/api/file' && target === note.path) {
+          data = { ...note, content: '[[reports/q3.html|Quarterly results]]' };
+        } else if (url.pathname === '/api/file' && target === report.path) {
+          data = { ...report, content: '<h1>Q3 results</h1><img src="/blocked.png">' };
+        } else if (url.pathname === '/api/backlinks' && target === report.path) {
+          data = [note];
+        }
+        return route.fulfill({ json: { success: true, data } });
+      });
+      await page.addScriptTag({ content: bundle });
+      await page.getByRole('treeitem', { name: /index\.md/ }).click();
+      const link = page.getByRole('link', { name: 'Quarterly results' });
+      await link.click();
+      const frame = page.frameLocator('.html-preview-frame');
+      expect(await frame.locator('h1').textContent()).toBe('Q3 results');
+      expect(await page.getByTitle('q3.html — HTML preview').getAttribute('sandbox')).toBe('');
+      await page
+        .getByRole('region', { name: 'Backlinks' })
+        .getByRole('button', { name: /index\.md/ })
+        .click();
+      await link.waitFor();
+      expect(frameRequests).toEqual([]);
+      expect(page.url()).toBe(`${origin}/parent`);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+function bundlePane() {
+  return bundleViewer(`
+    import { createRoot } from 'react-dom/client';
+    import { HtmlPreviewPane } from '../src/components/HtmlPreviewPane';
+    createRoot(document.getElementById('root')).render(
+      <HtmlPreviewPane filePath="reports/test.htm" source={window.report} />
+    );
+  `);
 }
 
 describe('HTML viewer controls (real Chromium)', () => {
@@ -655,6 +725,135 @@ describe('HTML viewer controls (real Chromium)', () => {
       expect(parentLoads).toBe(1);
       expect(network).toEqual([]);
       expect(requests).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('HTML folder gallery (real Chromium)', () => {
+  it('isolates every attack thumbnail and only lets the app read visible documents', async () => {
+    const bundle = await bundleViewer(`
+      import { createRoot } from 'react-dom/client';
+      import { FolderGallery } from '../src/components/FolderGallery';
+      createRoot(document.getElementById('root')).render(
+      <FolderGallery
+        folder={{ name: 'Reports', path: 'Reports', isDirectory: true,
+          children: ['a.html', 'b.htm', 'c.html', 'd.htm'].map(name => ({
+            name, path: 'Reports/' + name, isDirectory: false, format: 'html'
+          })) }}
+        onOpen={path => document.getElementById('opened').textContent = path}
+        onClose={() => {}}
+      />
+      );
+    `);
+    const css = readFileSync(path.resolve(__dirname, '../src/styles.css'), 'utf8').replace(
+      /^@import .*$/gm,
+      '',
+    );
+    // Two columns, with the second row clipped out of the scrollport.
+    parentHtml = `<!DOCTYPE html><link rel="icon" href="data:,"><style>${css}</style>
+      <div id="probe">app state</div><div id="opened"></div>
+      <div id="root" style="width: 600px; height: 240px; overflow: auto"></div>`;
+    requests.length = 0;
+    parentLoads = 0;
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const reads: string[] = [];
+      const unexpected: string[] = [];
+      const dialogs: string[] = [];
+      page.on('dialog', (dialog) => {
+        dialogs.push(dialog.message());
+        void dialog.dismiss();
+      });
+      // Measure actual network traffic, excluding only the parent's file reads.
+      await context.route('**/*', (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const file = url.searchParams.get('path');
+        if (
+          url.origin === origin &&
+          url.pathname === '/api/file' &&
+          file &&
+          request.method() === 'GET' &&
+          request.resourceType() === 'fetch' &&
+          request.frame() === page.mainFrame()
+        ) {
+          reads.push(file);
+          return route.fulfill({
+            json: {
+              success: true,
+              data: { path: file, format: 'html', content: attackDocument() },
+            },
+          });
+        }
+        unexpected.push(request.url());
+        return route.abort();
+      });
+      await page.addScriptTag({ content: bundle });
+
+      const cards = page.getByRole('listitem');
+      const checkRow = async (first: number) => {
+        for (const index of [first, first + 1]) {
+          const iframe = cards.nth(index).locator('iframe');
+          await iframe.contentFrame().locator('#title').waitFor();
+          expect(await iframe.getAttribute('sandbox')).toBe('');
+          expect(await iframe.getAttribute('allow')).toBeNull();
+          expect(await iframe.getAttribute('allowfullscreen')).toBeNull();
+          expect(await iframe.getAttribute('tabindex')).toBe('-1');
+          expect(await iframe.evaluate((el) => getComputedStyle(el).pointerEvents)).toBe('none');
+          expect(
+            await iframe.evaluate((el) => el.getBoundingClientRect().width / el.clientWidth),
+          ).toBeCloseTo(0.25);
+          expect(
+            await iframe.contentFrame().locator('head > meta').first().getAttribute('content'),
+          ).toBe(HTML_PREVIEW_CSP);
+        }
+        await settle(page);
+        expect(await page.locator('.folder-gallery__thumbnail iframe').count()).toBe(2);
+        const frames = page.mainFrame().childFrames();
+        expect(frames).toHaveLength(2);
+        for (const frame of frames) {
+          expect(frame.url()).toBe('about:srcdoc');
+          expect(await frameIsolation(frame)).toMatchObject({
+            origin: 'null',
+            parentDocument: 'SecurityError',
+            localStorage: 'SecurityError',
+            cookie: 'SecurityError',
+            scriptMarkers: [],
+          });
+        }
+        expect(unexpected).toEqual([]);
+        expect(requests).toEqual([]);
+      };
+
+      await checkRow(0);
+      expect(reads.sort()).toEqual(['Reports/a.html', 'Reports/b.htm']);
+      // A pointer over the frame hits the card. Native Enter opens the focused card.
+      await cards.first().click({ position: { x: 50, y: 50 } });
+      expect(await page.textContent('#opened')).toBe('Reports/a.html');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      expect(await page.textContent('#opened')).toBe('Reports/b.htm');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Enter');
+      expect(await page.textContent('#opened')).toBe('Reports/d.htm');
+      await page.locator('#root').evaluate((root) => {
+        root.scrollTop = root.scrollHeight;
+      });
+      await checkRow(2);
+      expect(reads.sort()).toEqual([
+        'Reports/a.html',
+        'Reports/b.htm',
+        'Reports/c.html',
+        'Reports/d.htm',
+      ]);
+      expect(await page.textContent('#probe')).toBe('app state');
+      expect(parentLoads).toBe(1);
+      expect(context.pages()).toHaveLength(1);
+      expect(dialogs).toEqual([]);
     } finally {
       await context.close();
     }

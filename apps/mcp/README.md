@@ -27,7 +27,7 @@ feed and the audit log at `<CONTENT_ROOT>/.fsbrain/audit.jsonl`.
 | `hybrid_search`     | Fuses keyword + semantic ranking via Reciprocal Rank Fusion.                             |
 | `get_context`       | Token-budgeted RAG context bundle (matches + focus-note neighbors).                      |
 | `think`             | Cited answer kit (citations + passages) + offline gap analysis.                          |
-| `get_backlinks`     | Notes linking to a note via `[[wikilinks]]` (includes `rel:` type).                      |
+| `get_backlinks`     | Markdown notes linking to a note or HTML document (includes `rel:` type).                |
 | `get_graph`         | Whole vault graph (`nodes`/`edges`); edges self-wire from `related:`-style frontmatter.  |
 | `schema_pack`       | Canonical note `type:`s (person, meeting…) with colours + allowed frontmatter relations. |
 | `recent_activity`   | Read the provenance/audit trail.                                                         |
@@ -63,6 +63,10 @@ passage or citation. Cite HTML by path without a Markdown block anchor.
 
 See the [HTML report skill](../../docs/skills/html-report.md) for a script-free
 template, MCP calls for writing and verifying reports, and installation steps.
+
+Use `[[reports/q3.html|Results]]` in Markdown to link a report. Include the
+`.html` or `.htm` extension. `get_backlinks` accepts the report path and
+`get_graph` returns linked reports as leaves with `format: "html"`.
 
 **Skill notes (procedural memory).** A note whose frontmatter declares
 `type: skill` (plus optional `name:` / `description:`) is a reusable playbook —

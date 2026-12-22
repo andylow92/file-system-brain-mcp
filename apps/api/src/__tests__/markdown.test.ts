@@ -141,6 +141,18 @@ describe('resolveWikilink', () => {
     expect(resolveWikilink('Gamma.md', paths)).toBe('Gamma.md');
   });
 
+  it('resolves explicit HTML extensions without crossing formats or changing bare links', () => {
+    const reports = ['archive/q3.html', 'reports/Q3.HTML', 'reports/Q3.md', 'Q4.htm'];
+    expect(resolveWikilink('./reports/q3.html', reports)).toBe('reports/Q3.HTML');
+    expect(resolveWikilink('q3.html', reports)).toBe('archive/q3.html');
+    expect(resolveWikilink('Q4.HTM', reports)).toBe('Q4.htm');
+    expect(resolveWikilink('q3', reports)).toBe('reports/Q3.md');
+    expect(resolveWikilink('q4', reports)).toBeNull();
+    expect(resolveWikilink('q4.html', reports)).toBeNull();
+    expect(resolveWikilink('q3.html', ['q3.html.md'])).toBeNull();
+    expect(resolveWikilink('q3.html.md', ['q3.html'])).toBeNull();
+  });
+
   it('is case-insensitive and returns null when unresolved', () => {
     expect(resolveWikilink('alpha', paths)).toBe('notes/Alpha.md');
     expect(resolveWikilink('Missing', paths)).toBeNull();

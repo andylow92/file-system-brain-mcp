@@ -335,9 +335,22 @@ stays the knowledge format; HTML is a presentation format, never converted.
 The [HTML report skill](docs/skills/html-report.md) includes a ready-to-copy
 report with an inline SVG chart and instructions for installing the skill in your vault.
 
+Select a folder in the tree to browse the HTML documents directly inside it.
+Use the arrow keys, **Home** or **End** to move between cards, then press
+**Enter** or click a card to open its preview. **Back to viewer** returns to
+your open file and any unsaved edits. Only visible cards load thumbnails,
+with up to 24 live at once. Additional visible cards still show the report's
+title and description.
+
 Use **Ctrl/Cmd-K** to find reports by title, heading or body text in Text,
 Semantic or Hybrid mode. Choose a result with the **HTML** badge to open it.
 Context bundles and `think` can cite reports by path.
+
+Link to a report from Markdown with `[[reports/q3.html]]` or
+`[[reports/q3.html|Results]]`. Include the `.html` or `.htm` extension.
+`[[q3]]` looks for a Markdown note. Open the report to see **Backlinks**,
+or select its square node in **Graph**. Renaming a file leaves link text
+unchanged.
 
 The preview caption shows the document’s `<title>` (or file name) and
 `<meta name="description">`. Choose **Fit** (the default), **Desktop 1280**,
@@ -384,8 +397,8 @@ below the preview. Select a path there to open the document.
 - **No forms, popups, downloads, or navigation** — links other than
   `#fragment`s are inert, and nothing can navigate or reach the app.
 - **Searchable text only** — search skips scripts, styles, templates, comments,
-  attributes and `data:` URIs. Frontmatter, `[[wikilinks]]`, `#tags`, backlinks,
-  the graph, maintenance, schema checks, skills and feedback stay Markdown-only.
+  attributes and `data:` URIs. HTML supplies no outgoing wikilinks, frontmatter,
+  or tags. Maintenance checks links to reports and scans only Markdown notes.
 - **Whole-file writes** — create or replace up to 5 MiB of UTF-8 HTML through
   the API or MCP. The tree supports rename, drag to move, and delete. Moves
   preserve the document format. Split and Edit stay disabled for HTML.

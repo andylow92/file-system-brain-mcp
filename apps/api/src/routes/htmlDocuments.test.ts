@@ -4,6 +4,7 @@ import path from 'node:path';
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Backlink, GraphData, MaintenanceFinding } from '@repo/shared';
 
 interface ApiResponse<T> {
   success: boolean;
@@ -538,9 +539,96 @@ describe('HTML documents', () => {
     }
   });
 
+  it('resolves HTML backlinks and graph leaves again after a rename without rewriting notes', async () => {
+    const fromPath = 'reports/q3.html';
+    const toPath = 'reports/final.htm';
+    const source = '[[reports/q3.html|Results]] [[q3]]';
+    await seed(fromPath, REPORT_HTML);
+    await seed('q3.md', '# Q3');
+    await seed('summary.md', source);
+    await seed('review.md', '[[reports/final.htm|rel:cites]]');
+
+    const backlinks = async (target: string) => {
+      const result = await api<Backlink[]>(
+        'GET',
+        '/api/backlinks?path=' + encodeURIComponent(target),
+      );
+      expect(result.status).toBe(200);
+      return result.body.data;
+    };
+    expect(await backlinks(fromPath)).toEqual([{ name: 'summary.md', path: 'summary.md' }]);
+    expect(await backlinks('q3.md')).toEqual([{ name: 'summary.md', path: 'summary.md' }]);
+    expect(await backlinks(toPath)).toEqual([]);
+
+    const before = (await api<GraphData>('GET', '/api/graph')).body.data!;
+    expect(before.nodes).toContainEqual({
+      id: fromPath,
+      label: 'q3.html',
+      format: 'html',
+      tags: [],
+    });
+    expect(before.nodes).toContainEqual({
+      id: toPath,
+      label: 'final.htm',
+      unresolved: true,
+      tags: [],
+    });
+    expect(before.edges).toContainEqual({ source: 'summary.md', target: fromPath });
+    expect(before.edges).toContainEqual({ source: 'summary.md', target: 'q3.md' });
+    expect(before.edges.some((edge) => edge.source === fromPath)).toBe(false);
+
+    expect((await api('PATCH', '/api/path', { fromPath, toPath })).status).toBe(200);
+    expect((await fingerprint('summary.md')).bytes).toBe(source);
+    expect(await backlinks(fromPath)).toEqual([]);
+    expect(await backlinks(toPath)).toEqual([
+      { name: 'review.md', path: 'review.md', type: 'cites' },
+    ]);
+    const after = (await api<GraphData>('GET', '/api/graph')).body.data!;
+    expect(after.nodes).toContainEqual({
+      id: fromPath,
+      label: 'q3.html',
+      unresolved: true,
+      tags: [],
+    });
+    expect(after.nodes).toContainEqual({
+      id: toPath,
+      label: 'final.htm',
+      format: 'html',
+      tags: [],
+    });
+    expect(after.edges).toContainEqual({ source: 'review.md', target: toPath, type: 'cites' });
+    expect(after.edges.some((edge) => edge.source === toPath)).toBe(false);
+  });
+
+  it('checks HTML destinations in maintenance preview and scan without scanning HTML', async () => {
+    await seed('summary.md', '[[report.html]]');
+    await seed('unused.htm', REPORT_HTML);
+    const preview = await api<{ findings: MaintenanceFinding[] }>('GET', '/api/maintenance');
+    expect(preview.body.data?.findings).toEqual([]);
+
+    const runScan = () =>
+      api<{ findings: MaintenanceFinding[]; proposalsFiled: unknown[] }>(
+        'POST',
+        '/api/maintenance/scan',
+      );
+    expect((await runScan()).body.data).toMatchObject({ findings: [], proposalsFiled: [] });
+
+    const move = await api('PATCH', '/api/path', { fromPath: 'report.html', toPath: 'new.htm' });
+    expect(move.status).toBe(200);
+    const scan = await runScan();
+    expect(scan.body.data?.findings).toEqual([
+      {
+        kind: 'broken_link',
+        paths: ['summary.md'],
+        detail: expect.stringContaining('report.html'),
+      },
+      { kind: 'orphan', paths: ['summary.md'], detail: expect.any(String) },
+    ]);
+    expect(scan.body.data?.proposalsFiled).toEqual([]);
+  });
+
   it('never feeds html into markdown-only pipelines', async () => {
-    // Backlinks and `?id=` lookups read every listed path as markdown; an HTML
-    // document in the tree must not break them (or appear in them).
+    // HTML cannot be a backlink source or supply a Markdown note ID.
     const backlinks = await api<Array<{ path: string }>>('GET', '/api/backlinks?path=target.md');
     expect(backlinks.status).toBe(200);
     expect(backlinks.body.data?.map((link) => link.path)).toEqual(['linker.md']);

@@ -5,7 +5,8 @@
  * proposal a human approves in the Review tab. It never writes anything itself.
  *
  * Detected, fully offline (no model, no network, no API key):
- * - `broken_link` — a `[[wikilink]]` that resolves to no note. Suggestion: a
+ * - `broken_link` — a `[[wikilink]]` that resolves to no document. Missing HTML
+ *   is report-only. For Markdown, suggest a
  *   `create` proposal for a stub of the missing target (approve → it exists,
  *   reject → nothing happens).
  * - `orphan` — a note with no inbound and no outbound **resolved** wikilinks (an
@@ -40,6 +41,7 @@
  * behind the same server-side `OPENROUTER_API_KEY` gate that `think`'s synthesis
  * uses, not built here.
  */
+import { documentFormatForPath } from './documents.js';
 import { extractWikilinks, resolveWikilink } from './markdown.js';
 import { validateVault, type SchemaPack } from './schema.js';
 import { findDuplicatePairs } from './similarity.js';
@@ -131,7 +133,7 @@ function labelOf(notePath: string): string {
 
 /** The logical path a stub for a broken link target would live at. */
 function stubPathFor(cleanedTarget: string): string {
-  return /\.md$/i.test(cleanedTarget) ? cleanedTarget : `${cleanedTarget}.md`;
+  return documentFormatForPath(cleanedTarget) ? cleanedTarget : `${cleanedTarget}.md`;
 }
 
 /** Minimal placeholder content for a stub note created from a broken link. */
@@ -162,10 +164,13 @@ function sortFindings(findings: MaintenanceFinding[]): MaintenanceFinding[] {
  * same documents always yield the same findings.
  */
 export function scanVault(
-  documents: readonly MaintenanceDocument[],
+  corpus: readonly MaintenanceDocument[] & { readonly linkPaths?: readonly string[] },
   options: ScanVaultOptions = {},
 ): MaintenanceFinding[] {
   const duplicateThreshold = options.duplicateThreshold ?? DEFAULT_DUPLICATE_THRESHOLD;
+  // HTML contributes only a destination path, never content or a scan subject.
+  const linkPaths = corpus.linkPaths ?? corpus.map((doc) => doc.path);
+  const documents = corpus.filter((doc) => documentFormatForPath(doc.path) === 'markdown');
   const allPaths = documents.map((doc) => doc.path);
   const pathSet = new Set(allPaths);
   const contentByPath = new Map(documents.map((doc) => [doc.path, doc.content]));
@@ -182,13 +187,13 @@ export function scanVault(
 
   for (const doc of documents) {
     for (const link of extractWikilinks(doc.content)) {
-      const resolved = resolveWikilink(link.target, allPaths);
+      const resolved = resolveWikilink(link.target, linkPaths);
       if (resolved) {
         if (resolved === doc.path) {
           continue; // self-link — no information
         }
         resolvedOut.get(doc.path)!.add(resolved);
-        inbound.get(resolved)!.add(doc.path);
+        inbound.get(resolved)?.add(doc.path);
         continue;
       }
       const cleaned = link.target.replace(/^\.\//, '').trim();
@@ -208,10 +213,18 @@ export function scanVault(
 
   const findings: MaintenanceFinding[] = [];
 
-  // --- broken_link: one finding per missing target; suggest a stub `create`.
+  // --- broken_link: one finding per missing target. Only Markdown gets a stub.
   for (const [stub, sources] of brokenByStub) {
     const sourcePaths = [...sources].sort((a, b) => a.localeCompare(b));
     const label = labelOf(stub);
+    if (documentFormatForPath(stub) === 'html') {
+      findings.push({
+        kind: 'broken_link',
+        paths: sourcePaths,
+        detail: `${sourcePaths.length} note(s) link to missing HTML document "${stub}".`,
+      });
+      continue;
+    }
     findings.push({
       kind: 'broken_link',
       paths: sourcePaths,

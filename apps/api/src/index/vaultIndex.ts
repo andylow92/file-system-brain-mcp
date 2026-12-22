@@ -42,9 +42,9 @@ import {
  * (excluded from `listTree`). Only retrieval sees the extracted HTML text.
  */
 export interface VaultIndex {
-  /** Markdown-only view for graph, maintenance, skills and feedback. */
-  getDocuments(): Promise<readonly SemanticDocument[]>;
-  /** Markdown plus extracted HTML, for retrieval only. */
+  /** Only Markdown content, with the full destination list for maintenance. */
+  getDocuments(): Promise<MarkdownCorpus>;
+  /** Markdown plus extracted HTML. Link consumers use only the paths of HTML documents. */
   getSearchDocuments(): Promise<readonly SearchDocument[]>;
   /** Semantic hits (display snippets) — backs `GET /api/semantic-search`. */
   semanticSearch(query: string, options?: RankQueryOptions): Promise<SemanticHit[]>;
@@ -53,6 +53,8 @@ export interface VaultIndex {
   /** Unsubscribe from the event bus (called on server close). */
   close(): void;
 }
+
+type MarkdownCorpus = readonly SemanticDocument[] & { readonly linkPaths: readonly string[] };
 
 export interface SearchDocument extends SemanticDocument {
   format: DocumentFormat;
@@ -92,7 +94,7 @@ export function createVaultIndex(options: {
   // Cached note contents, the ordered corpus, and the derived, queryable index.
   const contentCache = new Map<string, SearchDocument>();
   let documents: SearchDocument[] = [];
-  let markdown: SearchDocument[] = [];
+  let markdown: MarkdownCorpus = Object.assign([], { linkPaths: [] });
   let builtIndex: BuiltRetrievalIndex | null = null;
 
   // A monotonically increasing change counter. Every relevant event bumps it;
@@ -188,7 +190,14 @@ export function createVaultIndex(options: {
       }
 
       documents = nextDocuments;
-      markdown = documents.filter((doc) => doc.format === 'markdown');
+      // Keep target paths on the same cache snapshot, without handing HTML
+      // content to Markdown consumers or rereading the tree during a scan.
+      markdown = Object.assign(
+        documents.filter((doc) => doc.format === 'markdown'),
+        {
+          linkPaths: documents.map((doc) => doc.path),
+        },
+      );
       builtIndex = nextIndex;
       indexedSeq = target;
       return;
@@ -217,7 +226,7 @@ export function createVaultIndex(options: {
   }
 
   return {
-    async getDocuments(): Promise<readonly SemanticDocument[]> {
+    async getDocuments(): Promise<MarkdownCorpus> {
       await ensureFresh();
       return markdown;
     },

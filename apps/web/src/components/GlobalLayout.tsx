@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { documentFormatForPath, type FileNode } from '@repo/shared';
 import type { LiveStatus } from '../hooks/useVaultEvents';
+import { FolderGallery } from './FolderGallery';
 import { ModalDialog } from './ModalDialog';
 import { SettingsDialog } from './SettingsDialog';
 
@@ -27,6 +28,8 @@ interface GlobalLayoutProps extends PropsWithChildren {
   tree: FileNode[];
   treeLoading?: boolean;
   selectedFilePath?: string;
+  galleryPath?: string;
+  onSelectFolder?: (path?: string) => void;
   isDirty?: boolean;
   /** Live-connection state for the unobtrusive activity indicator. */
   liveStatus?: LiveStatus;
@@ -247,6 +250,8 @@ export function GlobalLayout({
   children,
   treeLoading = false,
   selectedFilePath,
+  galleryPath,
+  onSelectFolder,
   isDirty = false,
   liveStatus,
   onSelectFile,
@@ -311,12 +316,9 @@ export function GlobalLayout({
     });
   }, [visibleFlatTree, collapsedFolders]);
 
-  const breadcrumbs = useMemo(() => {
-    if (!selectedFilePath) {
-      return [];
-    }
-    return selectedFilePath.split('/').filter(Boolean);
-  }, [selectedFilePath]);
+  const gallery = galleryPath ? findNode(galleryPath) : undefined;
+  const displayedPath = gallery?.path ?? selectedFilePath;
+  const breadcrumbs = displayedPath?.split('/').filter(Boolean) ?? [];
 
   const pendingDeleteNode = pendingDeletePath
     ? flatTree.find((entry) => entry.node.path === pendingDeletePath)?.node
@@ -576,10 +578,15 @@ export function GlobalLayout({
   }
 
   useEffect(() => {
-    if (selectedFilePath) {
-      setSelectedPath(selectedFilePath);
+    // The main panel scrolls with the page. A different folder starts at its first row.
+    if (galleryPath && window.scrollY > 0) window.scrollTo(0, 0);
+  }, [galleryPath]);
+
+  useEffect(() => {
+    if (displayedPath) {
+      setSelectedPath(displayedPath);
     }
-  }, [selectedFilePath]);
+  }, [displayedPath]);
 
   useEffect(() => {
     if (!tree.length) {
@@ -660,6 +667,8 @@ export function GlobalLayout({
     const target = flatTree.find((entry) => entry.node.path === path)?.node;
     if (target?.isDirectory) {
       toggleFolder(path);
+      onSelectFolder?.(path);
+      setIsMobileSidebarOpen(false);
     } else if (target) {
       await onSelectFile(path);
       setIsMobileSidebarOpen(false);
@@ -861,7 +870,7 @@ export function GlobalLayout({
             <img src="/logo.svg" alt="fsbrain" className="brand-logo" />
           </div>
         </div>
-        <nav className="breadcrumbs" aria-label="Current file">
+        <nav className="breadcrumbs" aria-label={gallery ? 'Current folder' : 'Current file'}>
           {breadcrumbs.length === 0 ? (
             <span className="breadcrumb-empty">No file selected</span>
           ) : (
@@ -1181,6 +1190,7 @@ export function GlobalLayout({
                               onKeyDown={(event) => {
                                 if (event.key === 'Enter' || event.key === ' ') {
                                   event.preventDefault();
+                                  event.stopPropagation();
                                   void selectNode(node.path);
                                 }
                               }}
@@ -1242,7 +1252,18 @@ export function GlobalLayout({
             onClick={closeMobileSidebar}
           />
         ) : null}
-        <main className="right-panel">{children}</main>
+        <main className="right-panel">
+          {gallery?.isDirectory ? (
+            <FolderGallery
+              key={gallery.path}
+              folder={gallery}
+              onOpen={onSelectFile}
+              onClose={() => onSelectFolder?.()}
+            />
+          ) : (
+            children
+          )}
+        </main>
       </div>
 
       <div className="toast-stack" aria-live="polite" aria-label="Notifications">

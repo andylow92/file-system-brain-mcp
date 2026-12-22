@@ -15,6 +15,19 @@ describe('buildGraph', () => {
     expect(graph.edges).toEqual([{ source: 'a.md', target: 'b.md' }]);
   });
 
+  it('uses HTML paths only as linked leaves, even for frontmatter relations', () => {
+    const graph = buildGraph([
+      { path: 'index.md', content: '---\nreport: [[q3.htm]]\n---\n[[q3.htm|Results]]' },
+      { path: 'reports/q3.htm', content: '---\ntype: person\n---\n#tag [[ghost]]' },
+      { path: 'unused.html', content: '[[index]]' },
+    ]);
+    expect(graph.nodes).toEqual([
+      { id: 'index.md', label: 'index', tags: [] },
+      { id: 'reports/q3.htm', label: 'q3.htm', tags: [], format: 'html' },
+    ]);
+    expect(graph.edges).toEqual([{ source: 'index.md', target: 'reports/q3.htm', type: 'report' }]);
+  });
+
   it('keeps unresolved link targets as distinct placeholder nodes', () => {
     const graph = buildGraph([{ path: 'a.md', content: 'Links to [[Nowhere]].' }]);
 

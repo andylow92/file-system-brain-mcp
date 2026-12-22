@@ -5,7 +5,7 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-21 (HTML writes and review, H2)_
+_Last updated: 2026-12-22 (HTML reports, H0–H7)_
 
 > **HTML documents + contextual tab accents** (#112). `.html` / `.htm` files
 > sit beside markdown as a presentation format. One extension→format map (`@repo/shared`
@@ -15,10 +15,9 @@ _Last updated: 2026-12-21 (HTML writes and review, H2)_
 > `resolveDocumentPath` (same normalisation, root confinement, and hidden-path
 > rules as markdown) and every read now carries `format` + `mimeType` (HTML never
 > gets an `id`). Block reads and `PATCH /api/file` reject HTML with `400`.
-> HTML stays out of backlinks, `?id=`, graph, maintenance, skills, and
-> feedback. H3 adds extracted text to retrieval. The watcher emits events
-> for HTML too, so out-of-band edits refresh
-> the open preview. **MCP:** new `list_documents` (28th tool) returns
+> Markdown notes can link to HTML (H5). Only Markdown supplies outgoing links,
+> note IDs, skills and feedback. H3 adds extracted HTML text to retrieval.
+> The watcher emits HTML events, so out-of-band edits refresh the open preview. **MCP:** new `list_documents` (28th tool) returns
 > `{ documents: [{ path, format, mimeType }] }`; `list_notes` output is unchanged
 > (markdown only); `read_note` reads HTML verbatim. **Web:** HTML renders in an
 > `<iframe sandbox="" srcdoc>` (opaque origin; no scripts, forms, popups,
@@ -441,6 +440,19 @@ target, type? } }`) using the same link extraction (`extractWikilinks` +
 
 ---
 
+## H5 — Wikilinks to HTML reports
+
+Markdown links such as `[[reports/q3.html|Results]]` open the isolated preview
+with Backlinks. HTML requires an explicit `.html` or `.htm` extension. Only
+linked reports appear in the graph, as square leaves with `format: 'html'`.
+Graph and maintenance use HTML paths from the cached index without parsing
+their contents. Maintenance flags missing HTML targets without proposing stubs.
+As with Markdown, a rename refreshes resolution and leaves link text unchanged.
+
+Coverage includes `markdown.test.ts`, `graph.test.ts`, `maintenance.test.ts`,
+`htmlDocuments.test.ts`, `App.test.tsx`, `GraphView.test.tsx` and
+`htmlSandbox.browser.test.ts`.
+
 ## H3 — Searchable HTML reports
 
 `VaultIndex.getSearchDocuments()` includes HTML titles, headings and text extracted
@@ -601,6 +613,17 @@ back to the file name. Only the frame border and caption marker can use the
 colour, subject to 3:1 contrast in both themes using `src/contrast.ts`.
 Coverage includes `meta.test.ts`, `HtmlPreviewPane.test.tsx` and the bundled
 pane with the attack fixture in `browser/htmlSandbox.browser.test.ts`.
+
+### HTML folder gallery (H6)
+
+Selecting a folder shows its direct HTML children in `FolderGallery`. Arrow
+keys, Home and End move between cards. Click or Enter opens Preview through
+the usual unsaved-changes check. IntersectionObserver limits reads to visible
+cards, with four requests in flight and up to 24 live thumbnails. Leaving
+view cancels pending reads and releases frames. Cards use `extractHtmlMeta`,
+`buildSandboxedSrcdoc` and the same empty sandbox as the viewer.
+Coverage lives in `FolderGallery.test.tsx`, `App.test.tsx` and the mounted
+gallery attack case in `browser/htmlSandbox.browser.test.ts`.
 
 ### HTML vault assets and linked documents (H4)
 
@@ -804,11 +827,9 @@ polish, mobile, and multi-device sync are **explicitly deprioritized** for now.
 
 ### Next up (open, in priority order)
 
-> **Active agent track — HTML documents.** Building on PR #113 (read-only HTML),
-> the next work is broken into agent-sized tasks `H0`–`H8`, with dependencies,
-> file ownership, and parallel waves, on the task board
-> [`agent-roadmap.md`](agent-roadmap.md). Agents pick up work there and flip each
-> task to ✅ when its PR is opened; the outcome is recorded here as it lands.
+> **HTML documents.** H0–H7 are complete. See the [task board](agent-roadmap.md)
+> for the PRs and the [HTML report skill](skills/html-report.md) for a working
+> template. H8 remains parked. Scripts are disabled.
 
 The planned roadmap is complete, and with schema packs (#19) shipped the entire
 gbrain-inspired "Brain ideas" sequence (#15–22) is done too. Both original
