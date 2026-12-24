@@ -282,12 +282,17 @@ export function App() {
 
     setSavedFiles((files) => ({ ...files, [selectedFilePath]: updated }));
     setDraftContents((currentDrafts) => {
+      // Text typed while the save was in flight is newer than what was submitted.
+      if (currentDrafts[selectedFilePath] !== currentDraftMarkdown) {
+        return currentDrafts;
+      }
       const next = { ...currentDrafts };
       delete next[selectedFilePath];
       return next;
     });
 
-    await refreshTreeAndCurrentFile(selectedFilePath);
+    // `updated` is already the file as saved. Re-reading it would drop newer text.
+    await refreshTree();
     bumpActivity();
   }
 

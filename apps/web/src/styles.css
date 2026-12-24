@@ -2463,6 +2463,90 @@ select:focus-visible {
   color: var(--color-success);
 }
 
+.auth-settings {
+  width: min(100%, 560px);
+  max-height: min(88vh, 720px);
+  overflow-y: auto;
+}
+
+.settings-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-toggle input {
+  width: auto;
+}
+
+.settings-field select,
+.settings-field textarea {
+  width: 100%;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.65rem;
+  font-family: var(--font-mono);
+  font-size: var(--type-label);
+}
+
+.settings-error {
+  color: var(--color-danger);
+}
+
+.auth-rule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.auth-rule-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.auth-rule-id {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  background: var(--color-surface);
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.auth-rule-meta {
+  flex-shrink: 0;
+  font-size: var(--type-caption);
+  color: var(--color-text-dim);
+}
+
+.auth-rule-add {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.auth-rule-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.auth-rule-add select,
+.auth-rule-add button {
+  flex-shrink: 0;
+}
+
 .settings-form {
   display: flex;
   flex-direction: column;
@@ -3342,6 +3426,14 @@ select:focus-visible {
 /* Responsive                                                                 */
 /* -------------------------------------------------------------------------- */
 
+/* Small-screen drawer controls, hidden by default. Must stay after .icon-btn
+   (or the trigger shows on desktop) and before the 900px query that reveals
+   them: all three have the same specificity, so source order decides. */
+.mobile-sidebar-trigger,
+.sidebar-backdrop {
+  display: none;
+}
+
 @media (pointer: coarse) {
   .icon-btn,
   .toolbar-btn,
@@ -3437,9 +3529,11 @@ select:focus-visible {
 /* Only at genuinely tiny widths, where keeping the label would push the primary
    Save action off-screen, does the label collapse. The button keeps its border
    and full text contrast so it still reads as a control, and its accessible
-   name comes from aria-label rather than the hidden span. */
+   name comes from aria-label rather than the hidden span. Save drops its
+   keyboard hint for the same reason. */
 @media (max-width: 480px) {
-  .topbar-settings__label {
+  .topbar-settings__label,
+  .save-kbd {
     display: none;
   }
 
@@ -3450,6 +3544,50 @@ select:focus-visible {
 }
 
 @media (max-width: 720px) {
+  /* Two rows: menu, logo, and buttons above; breadcrumb and status below. */
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: var(--space-2);
+  }
+
+  .topbar-actions {
+    display: contents;
+  }
+
+  .topbar-actions > * {
+    justify-self: end;
+  }
+
+  .breadcrumbs,
+  .live-indicator,
+  .topbar-status {
+    grid-row: 2;
+  }
+
+  /* Under the two icon buttons, with the save status under Save. */
+  .live-indicator {
+    grid-column: 2 / span 2;
+  }
+
+  .topbar-status {
+    grid-column: 4;
+  }
+
+  /* One line, however long the path is. */
+  .breadcrumbs {
+    flex-wrap: nowrap;
+  }
+
+  .breadcrumb-group {
+    min-width: 0;
+  }
+
+  .breadcrumb {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .fix-format-compare {
     grid-template-columns: 1fr;
   }
@@ -3458,11 +3596,6 @@ select:focus-visible {
     border-left: 0;
     border-top: 1px solid var(--color-border);
   }
-}
-
-.mobile-sidebar-trigger,
-.sidebar-backdrop {
-  display: none;
 }
 
 /* -------------------------------------------------------------------------- */

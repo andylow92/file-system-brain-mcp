@@ -6,8 +6,8 @@
  *
  * Strategy: inline the in-repo workspace deps (`@repo/api`, `@repo/shared`)
  * and the pure-JS `zod` dep so the runtime dependency surface stays tight.
- * The MCP SDK has its own native-ish layout and resolves cleanly from
- * `node_modules`, so we keep it external.
+ * Resolve the MCP SDK and undici from node_modules. Inlining undici's
+ * CommonJS internals into this ESM entry point breaks startup.
  */
 import { build } from 'esbuild';
 import { chmodSync } from 'node:fs';
@@ -24,7 +24,7 @@ await build({
   platform: 'node',
   format: 'esm',
   target: 'node20',
-  external: ['@modelcontextprotocol/sdk'],
+  external: ['@modelcontextprotocol/sdk', 'undici'],
   banner: { js: '#!/usr/bin/env node' },
   logLevel: 'info',
 });
