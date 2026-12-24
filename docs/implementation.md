@@ -33,6 +33,16 @@ _Last updated: 2026-12-24 (optional SPIFFE auth)_
 > `routes/auth.test.ts`, `authStore.test.ts`,
 > `spiffeAuth.test.ts` (`apps/api`), `ActivityPanel.test.tsx` (`apps/web`).
 
+> **Small-screen sidebar + top bar.** At widths up to 900px the menu button that
+> opens the file drawer is visible again. An unconditional `display: none` sat
+> after the 900px media query in `apps/web/src/styles.css` and won by source
+> order; it now sits at the start of the _Responsive_ section. It must stay after
+> `.icon-btn` (or the button shows on desktop) and before that query. At widths
+> up to 720px the top bar uses two rows (menu, logo, Vault access, Settings, Save / breadcrumb,
+> live and save status), so they no longer overlap, and long breadcrumbs are cut
+> with an ellipsis. Nothing changes above 900px. CSS only. Checked by hand in
+> Chromium; no automated test covers it.
+
 > **Standalone favicon** (#126). Browser tabs now use a square
 > `apps/web/public/favicon.svg`: only the two-tone brain from the logo, redrawn
 > to stay recognizable at 16 × 16 on light and dark tab bars. The full
@@ -593,6 +603,7 @@ Key facts an agent must know:
 | GitHub-style file tree + folders-first sort   |   ✅   | `FileTreeSidebar`, `GlobalLayout`                                                                           |
 | Create / rename / move / delete (docs + dirs) |   ✅   | `/api/file`, `/api/dir`, `/api/path`                                                                        |
 | Read / update with optimistic concurrency     |   ✅   | `etag` / `lastModified` in `handlePutFile`                                                                  |
+| Text typed during a save stays unsaved        |   ✅   | `saveCurrentFile` in `App.tsx`; kept draft saves with the new `etag` (`App.test.tsx`)                       |
 | Edit ↔ Preview tabs                           |   ✅   | `FileViewerTabs`; hard toggle (not live WYSIWYG); WAI-ARIA tabs, manual activation                          |
 | HTML documents and proposal previews (H2)     |   ✅   | `documents.ts`, `resolveDocumentPath`, `HtmlPreviewPane` + `html/sandbox.ts`; `list_documents` tool         |
 | Contextual tab accents (per-tab tokens)       |   ✅   | `--color-tab-*` in `styles.css` (both themes, ≥ 3:1), `data-tab`; guarded by `tabAccents.test.ts`           |
