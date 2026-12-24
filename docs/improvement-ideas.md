@@ -115,11 +115,12 @@ Cheap, deterministic, and makes the dream cycle feel genuinely alive.
 
 ## 6. Skill curator — usage-aware skill lifecycle
 
-📄 **Proposed** (design doc:
+🟡 **Phase 1 done** (`curateSkills`, `GET /api/skills/curator`, the
+`curate_skills` tool); Phases 2–3 are proposed (design doc:
 [`skill-curator-proposal.md`](skill-curator-proposal.md)). Inspired by the
 **Curator** in [Nous Research's Hermes Agent](https://github.com/nousresearch/hermes-agent):
-the vault already _grows_ skills (#1) but never _prunes_ them, so stale and
-near-duplicate skill notes accumulate and dilute `list_skills`.
+the vault _grows_ skills (#1), and without tending, stale and near-duplicate
+skill notes accumulate and dilute `list_skills`.
 
 - **Phase 1 (report-only, no new telemetry):** a pure `@repo/shared`
   `curateSkills` helper + `GET /api/skills/curator` + a `curate_skills` MCP

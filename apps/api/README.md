@@ -907,3 +907,8 @@ Standard error codes:
 - `conflict`: path already exists or destination conflicts.
 - `stale_write`: optimistic concurrency check failed.
 - `bad_request`: malformed request body or unsupported shape.
+- `forbidden`: unknown hostname or another website (see _Access_), or an agent
+  trying to resolve a proposal.
+
+Vault auth adds its own codes, such as `unauthorized` and `read_only`. They are listed
+in [distributed auth](../../docs/distributed-auth.md#api-reference).

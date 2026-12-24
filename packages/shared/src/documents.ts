@@ -2,11 +2,11 @@
  * Supported document formats — the single source of truth for which files the
  * vault lists and reads, shared by the API, the MCP server, and the web app.
  *
- * Markdown (`.md`) is the knowledge format: it is editable and feeds every
- * markdown-only pipeline (frontmatter, wikilinks, backlinks, graph, search,
- * maintenance). HTML (`.html` / `.htm`) is a **read-only presentation format**:
- * it is listed and read verbatim, rendered in an isolated preview, and never
- * enters those pipelines. Anything else is not a vault document.
+ * Markdown (`.md`) is the knowledge format: it has granular edits and supplies
+ * frontmatter, tags and outgoing wikilinks. HTML (`.html` / `.htm`) is a
+ * presentation format: written as whole files, rendered in an isolated preview,
+ * searchable by its extracted text, and linkable from notes. Anything else is
+ * not a vault document.
  */
 export type DocumentFormat = 'markdown' | 'html';
 

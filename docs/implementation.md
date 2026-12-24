@@ -5,7 +5,19 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-24 (web UI refresh)_
+_Last updated: 2026-12-24 (README visuals and docs)_
+
+What changed, newest first:
+
+> **README visuals and docs match the refreshed UI** (docs only; no behaviour
+> change). `docs/assets/ui-tour.svg` and `html-preview.svg` are redrawn from the
+> running app after #129, with its fonts, icons and colours, and the five
+> screenshots are retaken at 2×, all from one sample vault. The README logo gets a
+> version for dark backgrounds (`docs/assets/logo-dark.svg`), where "fs" almost
+> disappeared. `README.md`, `AGENTS.md` and these docs were checked against the
+> code. The main correction: `AGENTS.md` still said that every write path rejects
+> HTML and that HTML never reaches search, backlinks or the graph, which H2, H3 and
+> H5 changed. How to refresh the visuals next time is under _Conventions_ (§6).
 
 > **Web UI refresh** (#129). A new look across the web app, in both themes; no API or
 > MCP change. **Icons:** one hand-drawn set (`apps/web/src/components/icons.tsx`,
@@ -144,8 +156,8 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > (owner-only permissions). Nothing reads or deletes it any more, so remove it by
 > hand. Any generated `prospects/*.md` notes are user data and stay in place.
 
-> **Latest change.** **README UI tour + project status** (docs only, no code
-> change). The README now opens with an animated SVG walkthrough of the web UI
+> **README UI tour + project status** (docs only, no code
+> change). The README opens with an animated SVG walkthrough of the web UI
 > (`docs/assets/ui-tour.svg`: Preview → ⌘K hybrid search → Graph → approving a
 > proposal in Review → live Activity). It is plain shapes plus CSS keyframes with
 > no script, so it animates inside GitHub's `<img>`. A separate inline animation
@@ -155,11 +167,9 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > `npm run dev:web` on a sample vault) and a **Project status** table that
 > summarizes this file (shipped / opt-in / Phase 1 / not built, plus what's next).
 > The stale README roadmap entry that still listed real embeddings as unbuilt is
-> gone, and the clone URL now points at `andylow92/file-system-brain-mcp`. These
-> are hand-maintained assets: when the UI visibly changes (tabs, layout,
-> colours), refresh the screenshots and the SVG so the README doesn't drift.
+> gone, and the clone URL now points at `andylow92/file-system-brain-mcp`.
 
-> **Latest change.** **Embedding retrieval eval.** The embedding engine now has a
+> **Embedding retrieval eval.** The embedding engine now has a
 > regression harness, closing the last open piece of #13. It runs in two layers.
 > **(1) Deterministic, offline (always runs in `npm test`).** A real embedding
 > model can't run in CI (network, key, cost, non-determinism), and a token-overlap
@@ -180,7 +190,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > (`scoreEvalCase` / `summarizeEval` / `formatEvalReport`) from #20. Tests:
 > `apps/api` `__tests__/embeddingEval.test.ts`.
 
-> **Latest change.** **Persisted embedding index.** The opt-in embedding engine
+> **Persisted embedding index.** The opt-in embedding engine
 > now **survives restarts** instead of re-embedding the whole vault on every
 > boot. Chunk vectors are cached content-addressed (sha-256 of the chunk's
 > embeddable text → vector) and persisted to `<CONTENT_ROOT>/.fsbrain/embeddings.json`
@@ -205,7 +215,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > instances, model-change re-embed, no-op-rebuild skips the write, store-throws
 > never fails a build).
 
-> **Latest change.** **Real embeddings** (backlog #13) — an **opt-in** vector
+> **Real embeddings** (backlog #13) — an **opt-in** vector
 > engine behind the existing `documents → ranked` seam, with TF-IDF staying the
 > offline default. A new retrieval-engine abstraction
 > (`apps/api/src/index/retrievalEngine.ts`) has two interchangeable
@@ -236,7 +246,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > semantic, hybrid, and context suites still pass through the refactored
 > `VaultIndex` unchanged.
 
-> **Latest change.** **Mermaid diagrams** (backlog #14) — a fenced
+> **Mermaid diagrams** (backlog #14) — a fenced
 > ` ```mermaid ` block now renders as an SVG diagram in the preview. The
 > preview's `pre` renderer routes a `language === 'mermaid'` fence to a new
 > `MermaidDiagram` component instead of the highlight.js code block. Mermaid is
@@ -251,9 +261,9 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > `__tests__/MarkdownPreviewPane.mermaid.test.tsx` (routing, SVG injection, error
 > fallback, non-mermaid fence still highlighting). With this, both renderer
 > follow-ups are closed. (Real embeddings (#13) have since shipped opt-in — see
-> the newest entry above.)
+> their entry above.)
 
-> **Latest change.** **Schema packs / typed page types** (backlog #19), the last
+> **Schema packs / typed page types** (backlog #19), the last
 > open item in the gbrain-inspired "Brain ideas" sequence. A pure helper in
 > `@repo/shared` (`schema.ts` — `DEFAULT_SCHEMA_PACK`, `getPageType`,
 > `validateVault`) defines a compact vocabulary of canonical note `type:` values
@@ -275,7 +285,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > (endpoint + finding), plus node-type cases in `__tests__/graph.test.ts` and
 > schema cases in `__tests__/maintenance.test.ts`.
 
-> **Latest change.** Two more self-improvement loops from
+> Two more self-improvement loops from
 > [`improvement-ideas.md`](improvement-ideas.md) (#2, #5), both pure/offline/
 > deterministic and human-gated. **(1) Review-queue learning.** Every filed
 > proposal now carries a `category` (`maintenance:<kind>`, `feedback:<channel>`;
@@ -297,7 +307,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > `__tests__/maintenance.test.ts` and an `utimes`-aged case in
 > `routes/maintenance.test.ts`.
 
-> **Latest change.** The vault now runs an **outreach feedback loop** — it learns
+> The vault now runs an **outreach feedback loop** — it learns
 > from human review of its own drafts. A note with frontmatter `type: feedback`
 > links an agent `draftPath` to the approved `finalPath` for a `channel`
 > (`x` / `linkedin` / `email`), optionally with a `targetPath` playbook and a
@@ -320,7 +330,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > re-scan, x/linkedin/email); the MCP smoke + fresh-clone tests assert the
 > 25-tool surface.
 
-> **Latest change.** The vault now keeps a **question log** — it learns what it
+> The vault now keeps a **question log** — it learns what it
 > gets asked but cannot answer (the second self-improvement loop from
 > [`improvement-ideas.md`](improvement-ideas.md), #3). Every `GET /api/think`
 > query is persisted with its offline gap signal (`weakCoverage` +
@@ -343,7 +353,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > whole-log recurrence); the MCP smoke + fresh-clone tests assert the 23-tool
 > surface.
 
-> **Latest change.** The vault now has **skill notes** — procedural memory the
+> The vault now has **skill notes** — procedural memory the
 > agent grows itself (the first self-improvement loop from
 > [`improvement-ideas.md`](improvement-ideas.md)). A note whose frontmatter
 > declares `type: skill` (plus optional `name:` / `description:`) is a reusable
@@ -362,7 +372,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > listing, `q` filter, no-stale-after-write); the fresh-clone MCP test asserts
 > the 22-tool surface.
 
-> **Latest change.** The vault now runs a **dream-cycle maintenance** scan that
+> The vault now runs a **dream-cycle maintenance** scan that
 > finds hygiene problems and files each actionable one as a **proposal** the
 > human approves in the Review tab — reusing the `ProposalStore` + `EventBus` we
 > already ship, no new subsystem. A pure, deterministic helper in `@repo/shared`
@@ -398,7 +408,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > MCP test now asserts the 21-tool surface and exercises `run_maintenance`. This
 > is the third gbrain-inspired enhancement (item #17; see _Next up_).
 
-> **Latest change.** The vault now has a **`think`** brain layer: "search gives
+> The vault now has a **`think`** brain layer: "search gives
 > raw pages, the brain gives the answer." `GET /api/think` (and the 20th MCP tool,
 > `think`) runs **hybrid retrieval** (fuse lexical + semantic by RRF so neither
 > exact-keyword nor conceptual matches are missed), assembles a token-budgeted
@@ -422,7 +432,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > fresh-clone + smoke MCP tests now assert the 20-tool surface and exercise
 > `think`. This is the second gbrain-inspired enhancement (item #16; see _Next up_).
 
-> **Latest change.** Retrieval is now **hybrid**. The two engines that already
+> Retrieval is now **hybrid**. The two engines that already
 > existed — lexical full-text (`search.ts`, exact keyword/filename) and semantic
 > TF-IDF cosine (`semantic.ts`, relevance) — are fused by **Reciprocal Rank
 > Fusion** so a note found by either, or modestly by both, ranks well. The fusion
@@ -442,7 +452,7 @@ _Last updated: 2026-12-24 (web UI refresh)_
 > exercise `hybrid_search`. This is the first of the gbrain-inspired enhancements
 > (see _Next up_).
 
-> **Latest change.** The vault's `[[wikilink]]` **knowledge graph** is now
+> The vault's `[[wikilink]]` **knowledge graph** is now
 > visible to the human and traversable by agents — the last human-facing item on
 > the roadmap, so the planned roadmap is **complete**. A pure builder in
 > `@repo/shared` (`graph.ts` — `buildGraph`) turns the note corpus into
@@ -461,7 +471,7 @@ target, type? } }`) using the same link extraction (`extractWikilinks` +
 > builder) + `routes/graph.test.ts` (endpoint, unresolved placeholder, no-stale-
 > after-write) and `apps/web` `GraphView.test.tsx` (renders nodes, click opens).
 
-> **Latest change.** The vault is now a first-class **RAG source** for agents.
+> The vault is now a first-class **RAG source** for agents.
 > An in-memory `VaultIndex` (`apps/api/src/index/vaultIndex.ts`) chunks every
 > note and computes the IDF + per-chunk TF-IDF vectors **once**, reusing them
 > across queries instead of re-reading the whole vault per request. It
@@ -478,7 +488,7 @@ target, type? } }`) using the same link extraction (`extractWikilinks` +
 > ranking engine stays swappable for real embeddings behind the same
 > `documents → ranked` contract.
 
-> **Latest change.** The web UI now reflects vault changes **the instant they
+> The web UI now reflects vault changes **the instant they
 > happen**. An in-process `EventBus` (`apps/api/src/events/`) receives a
 > `VaultEvent` from every mutating handler — published right beside the audit
 > write so the stream and the audit log never diverge — and a recursive
@@ -492,7 +502,7 @@ target, type? } }`) using the same link extraction (`extractWikilinks` +
 > The MCP server's embedded API starts the bus + watcher too, so an agent's
 > writes surface to a watching human live.
 
-> **Latest change.** The project is now **clone-and-run testable** for an
+> The project is now **clone-and-run testable** for an
 > agent. `npm run start:agent` launches the self-contained `fsbrain-mcp` —
 > when `API_BASE_URL` is unset it starts the storage API in-process on
 > `127.0.0.1` (ephemeral port), auto-creates `CONTENT_ROOT` (default
@@ -512,7 +522,7 @@ target, type? } }`) using the same link extraction (`extractWikilinks` +
 > set will now read the new path. Set `CONTENT_ROOT=./content` (e.g. in
 > `apps/api/.env` or your shell) to keep the old location.
 
-> **Latest change.** The MCP server is now a **single-command launcher**: when
+> The MCP server is now a **single-command launcher**: when
 > `API_BASE_URL` is unset it starts the storage API in-process on `127.0.0.1`
 > (ephemeral port), auto-creates `CONTENT_ROOT` (now defaulting to
 > `~/.fsbrain/vault`), seeds a `welcome.md` when launched against an empty
@@ -583,29 +593,37 @@ real rendering) and _agent-brain_ (machine API, retrieval, provenance).
 ## 2. Architecture map
 
 ```
-apps/web (React + Vite)          apps/api (Node HTTP)             packages/shared
-  GlobalLayout / FileTreeSidebar   /api/tree     list dir tree      FileNode, Api* contracts
-  FileViewerTabs (Prev|Src|Split|  /api/file     read/write md+html  markdown.ts (links/tags,
-    Edit|Activity|Review|Graph)    PATCH granular (md only)          typed `rel:` aliases)
-  HtmlPreviewPane + html/sandbox   (HTML: sandboxed srcdoc iframe)  documents.ts (md|html format)
-  MarkdownPreviewPane (react-      /api/dir      create folder      patch.ts (append/prepend/
-    markdown: GFM/math/highlight   /api/path     move / delete       replace_section/_block,
-    + wikilinks + ^block-anchors)  /api/backlinks        link graph    ensure_id)
-  GraphView / KnowledgeGraph       /api/graph            wikilink graph graph.ts (buildGraph,
-    (force-directed, lazy-loaded)  /api/block            block read    GraphData nodes/edges)
-  BacklinksPanel / ActivityPanel   /api/block-anchors    list ^ids  blocks.ts (^id helpers)
-  SearchDialog (Text|Semantic)                                      noteId.ts (stable id)
-  ReviewPanel (proposals)          /api/search           full-text  search.ts  (text match)
-  api/files.ts (HTTP client)       /api/semantic-search  ranked     semantic.ts (TF-IDF)
-  hooks/useVaultEvents (SSE)       /api/audit            provenance markdown/remarkWikilinks.ts
-  openrouter/ (Fix Format)         /api/proposals[/resolve]  review queue VaultEvent contract
-                                   /api/events     live SSE stream of VaultEvents
-                                   /api/context    token-budgeted RAG bundle context.ts (estimate
-                                   storage/ (FileRepository, PathResolver,       tokens, pack budget,
-                                              AuditLog, ProposalStore, IdempotencyCache)  shape bundle)
-                                   events/ (EventBus, fs.watch watcher, SSE handler) semantic.ts
-                                   index/ (VaultIndex: cached chunks+IDF,            (buildSemanticIndex,
-                                           EventBus-invalidated, lazy rebuild)        queryRankedChunks)
+apps/web (React + Vite)
+  GlobalLayout, FileTreeSidebar        top bar, file tree and actions, toasts; a drawer up to 900px
+  FileViewerTabs                       Preview | Source (HTML) | Split | Edit | Activity | Review | Graph
+  MarkdownPreviewPane, markdown/       GFM, math, highlight, Mermaid, wikilinks, ^block anchors
+  HtmlPreviewPane, html/               sandboxed iframe, width presets, vault assets, blocked-content line
+  FolderGallery, HtmlLinksStrip        a folder's HTML documents; a report's linked documents
+  GraphView, KnowledgeGraph            force-directed SVG, lazy-loaded (layout: graphLayout.ts)
+  SearchDialog                         Text | Semantic | Hybrid; Ctrl/Cmd-K or the sidebar button
+  BacklinksPanel, ActivityPanel, ReviewPanel (with MaintenancePanel)
+  SettingsDialog, AuthSettingsDialog   Fix Format key (openrouter/); vault access
+  api/, hooks/useVaultEvents           HTTP client; live updates over SSE
+  components/icons.tsx, styles.css     the icon set; design tokens for both themes
+
+apps/api (Node HTTP)
+  /api/tree  /api/file  /api/dir  /api/path      list, read, write (md + html), patch (md), move, delete
+  /api/asset                                     images, fonts and CSS for HTML previews
+  /api/backlinks  /api/graph  /api/block  /api/block-anchors
+  /api/search  /api/semantic-search  /api/hybrid-search  /api/context  /api/think
+  /api/schema  /api/skills[/curator]  /api/questions
+  /api/audit  /api/proposals[/stats|/resolve]  /api/maintenance[/scan]  /api/feedback[/scan]
+  /api/events                                    live SSE stream of VaultEvents
+  /api/auth[/test]                               optional SPIFFE settings
+  storage/  FileRepository, PathResolver, AuditLog, ProposalStore, QuestionLog, AuthStore, IdempotencyCache
+  index/    VaultIndex (cached chunks + IDF, EventBus-invalidated), retrievalEngine (TF-IDF or embeddings)
+  events/   EventBus, fs.watch watcher, SSE handler
+  auth/, requestGuard.ts                         identity checks (opt-in); loopback and cross-site guard
+
+packages/shared (contracts + pure helpers)
+  documents (md | html), markdown, htmlText, blocks, noteId, patch, graph, schema
+  search, semantic, embeddings, hybrid, context, think, retrievalEval
+  maintenance, similarity, skills, skillCurator, questions, proposalStats, feedback, auth
 
 apps/mcp (MCP stdio server, 28 tools) — exposes the vault to agents: list/list_documents/read/
   create/update/patch/search/semantic_search/hybrid_search/get_context/think/
@@ -656,6 +674,8 @@ Key facts an agent must know:
 | HTML documents and proposal previews (H2)     |   ✅   | `documents.ts`, `resolveDocumentPath`, `HtmlPreviewPane` + `html/sandbox.ts`; `list_documents` tool         |
 | Contextual tab accents (per-tab tokens)       |   ✅   | `--color-tab-*` in `styles.css` (both themes, ≥ 3:1), `data-tab`; guarded by `tabAccents.test.ts`           |
 | Browser-level HTML isolation tests            |   ✅   | `npm run test:browser` — Playwright 1.63.0 / real Chromium, `apps/web/browser/` (CI step)                   |
+| Icon set + design tokens (both themes)        |   ✅   | `icons.tsx`, tokens in `styles.css`; text ≥ 4.5:1 (`tabAccents.test.ts`), pane colours (`meta.test.ts`)     |
+| Small screens (file drawer, two-row top bar)  |   ✅   | `GlobalLayout`, _Responsive_ section of `styles.css`; phone case in `npm run test:browser`                  |
 | Path sandboxing inside `CONTENT_ROOT`         |   ✅   | `PathResolver`                                                                                              |
 | Loopback bind + cross-site request guard      |   ✅   | `config.ts` (`HOST`), `requestGuard.ts`; `FSBRAIN_ALLOWED_HOSTS` opts hostnames in                          |
 | Sidebar filter by **filename**                |   ✅   | `filterQuery` — name/path only, not file contents                                                           |
@@ -665,7 +685,7 @@ Key facts an agent must know:
 | Frontmatter + `#tags` parsing                 |   ✅   | `@repo/shared` `markdown.ts`; chips in preview                                                              |
 | Rich renderer (GFM, math, highlight)          |   ✅   | `react-markdown` + remark-gfm/math, rehype-katex                                                            |
 | Mermaid diagrams (fenced ` ```mermaid `)      |   ✅   | `MermaidDiagram` (lazy-imported); `pre` renderer routes mermaid fences to SVG, degrades to source           |
-| Full-text + tag search (Ctrl/Cmd-K)           |   ✅   | `/api/search`, `SearchDialog`                                                                               |
+| Full-text + tag search (Ctrl/Cmd-K)           |   ✅   | `/api/search`, `SearchDialog`; also opens from the sidebar search button                                    |
 | Semantic (relevance) search                   |   ✅   | `/api/semantic-search`, `semantic.ts` (TF-IDF); opt-in embeddings via `FSBRAIN_EMBEDDINGS`                  |
 | Pluggable retrieval engine (TF-IDF ↔ embed)   |   ✅   | `index/retrievalEngine.ts`, `embeddings.ts`, `embeddings/`; env toggle + TF-IDF fallback                    |
 | Persisted embedding index (across restarts)   |   ✅   | `embeddings/vectorStore.ts` → `.fsbrain/embeddings.json`; content-addressed, model-tagged, atomic           |
@@ -784,8 +804,8 @@ including **Mermaid diagrams** (fenced ` ```mermaid ` blocks render as SVG).
 | Optional auth + per-agent access levels (SPIFFE)     |    P2    |   ✅   |
 | Path-level permissions                               |    P2    |   ⬜   |
 
-‡ chunking + TF-IDF cosine ranking shipped (`semantic.ts`, no API key, runs
-offline); swapping in real vector embeddings via a provider is the follow-up.
+‡ chunking + TF-IDF cosine ranking (`semantic.ts`, no API key, runs offline) is
+the default; real vector embeddings via a provider are opt-in (`FSBRAIN_EMBEDDINGS`).
 Structured knowledge: Obsidian-style block anchors (`^id`), a frontmatter
 `id:` for stable note identity (opt-in), and typed wikilinks
 `[[Target|rel:type]]` all shipped together; the visual link graph view has now
@@ -869,8 +889,8 @@ This is a **local, single-user tool optimized for agent interaction on the
 owner's machine** — not a multi-user / externally-exposed service. Sharing one
 vault with agents on other machines is opt-in ([SPIFFE auth](distributed-auth.md)). So the
 priorities are **agent depth** plus a **visual graph** for the human. Multi-user
-concerns (human accounts, path-level permissions, rate limiting), CI, attachments, editor
-polish, mobile, and multi-device sync are **explicitly deprioritized** for now.
+concerns (human accounts, path-level permissions, rate limiting), attachments, editor
+polish, mobile apps, and multi-device sync are **explicitly deprioritized** for now.
 
 10. **Slice 9 — Live layer.** ✅ Done.
     An in-process `EventBus` (`apps/api/src/events/eventBus.ts`) receives a
@@ -1132,14 +1152,15 @@ into infrastructure we already have rather than adding a new subsystem.
     no-network CSP, with a Source view; the MCP server gains `list_documents`
     (28th tool). Viewer tabs gain per-tab accent tokens and full WAI-ARIA
     keyboard support. Proven in real Chromium by `npm run test:browser`. H4 adds
-    relative vault assets. Non-UTF-8 charsets and HTML editing remain out of scope
-    for v1.
+    relative vault assets, and H2, H3 and H5 add whole-file writes, search and
+    links. Non-UTF-8 charsets and an HTML editor remain out of scope for v1.
 
 A broader brainstorm of follow-on **self-improvement loops** (skill notes,
 review-queue tuning, a question log, implicit relevance feedback, freshness
 scoring) lives in [`improvement-ideas.md`](improvement-ideas.md) — skill notes
-(#1), the question log (#3), review-queue tuning (#2), and freshness scoring
-(#5) have shipped; implicit relevance feedback (#4) remains.
+(#1), the question log (#3), review-queue tuning (#2), freshness scoring (#5), and
+Phase 1 of the skill curator (#6) have shipped; implicit relevance feedback (#4) and
+curator Phases 2–3 remain.
 
 Deferred (not a priority for the local/agent focus): human accounts, path-level
 permissions, non-markdown attachments beyond HTML, editor ergonomics (palette/outline/daily
@@ -1168,6 +1189,19 @@ planned roadmap. The optional items above deepen it further.
   `apps/api`.
 - Verify with project commands (§7). Do not invent commands.
 - **Update this file** when a slice's status changes.
+- **Refresh the README visuals when the UI visibly changes** (tabs, layout,
+  colours). They are hand-maintained, in `docs/assets/`:
+  - **Sample vault:** ten small linked notes in `ideas/`, `meetings/`, `people/`,
+    `projects/` and `skills/`, the report from
+    [`skills/html-report.md`](skills/html-report.md), one broken link, and two
+    pending proposals. Never capture a real vault.
+  - **Screenshots** (`screenshots/*.jpg`): `npm run dev:web`, dark theme, a window
+    1120px wide at 2× density.
+  - **Animated SVGs** (`ui-tour.svg`, `html-preview.svg`): shapes and CSS keyframes
+    only. GitHub shows them in an `<img>`, so scripts and external files don't work.
+    Coordinates are CSS pixels measured in the app at 960 × 640 (tour) and
+    960 × 560 (report). The first scene is also what reduced motion shows. The
+    app's fonts are embedded as subsets, so new letters need a new subset.
 
 ---
 
@@ -1180,7 +1214,8 @@ npm run dev:web      # web   → http://localhost:5173
 npm run start:agent  # self-contained MCP server on stdio (fsbrain-mcp)
 npm run doctor       # preflight: Node version + vault writable
 npm test             # all workspace tests (vitest), incl. fresh-clone MCP e2e
-npm run test:browser # real-Chromium security tests for the sandboxed HTML preview
+npm run test:browser # real-Chromium tests: sandboxed HTML preview, phone layout
 npm run lint         # eslint
 npm run build        # tsc/vite/esbuild build across workspaces (produces the MCP bin)
+npm run format       # prettier --check (CI runs it too)
 ```
