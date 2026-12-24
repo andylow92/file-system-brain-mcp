@@ -5,7 +5,19 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-24 (standalone favicon)_
+_Last updated: 2026-12-24 (HTML preview display)_
+
+> **HTML previews use the room they have.** An HTML document gets the full
+> viewer width (no 1100px cap) and a two-line caption, so the frame is larger on
+> every screen. Width presets that don't fit are scaled down instead of cropped;
+> the document still lays out at 1280 / 768 / 390px. A line above the frame says
+> when the document relies on scripts or web files the preview blocks
+> (`html/blocked.ts`), instead of leaving a blank page unexplained. A document
+> with no styling of its own gets default typography, never colours
+> (`html/readerStyle.ts`), in the preview, gallery and Review tab alike. The empty
+> sandbox and the frame CSP are unchanged. Tests: `blocked.test.ts`,
+> `readerStyle.test.ts`, `HtmlPreviewPane.test.tsx`, and the width and
+> typography cases in `browser/htmlSandbox.browser.test.ts`.
 
 > **Standalone favicon** (#126). Browser tabs now use a square
 > `apps/web/public/favicon.svg`: only the two-tone brain from the logo, redrawn
@@ -613,7 +625,9 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started
 ### HTML viewer controls (H1)
 
 `HtmlPreviewPane` offers native full screen on the app wrapper and remembers
-Fit, Desktop (1280px), Tablet (768px) or Phone (390px) in memory. The frame
+Fit, Desktop (1280px), Tablet (768px) or Phone (390px) in memory. A preset wider
+than the pane is scaled down to fit with a CSS transform, so the document's media
+queries still see the preset's width. The frame
 keeps its empty sandbox and no-network CSP. `html/meta.ts` reads the first
 title, description and theme colour from a detached document. The title falls
 back to the file name. Only the frame border and caption marker can use the

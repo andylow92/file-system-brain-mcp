@@ -119,7 +119,8 @@ files appear as buttons below the preview.
 ## Pitfalls
 
 - The frame blocks scripts and network requests. Never use JavaScript for
-  charts. Remote fonts and CDN stylesheets will fail to load.
+  charts. Remote fonts and CDN stylesheets will fail to load. The preview shows
+  a notice above any report that includes them.
 - Keep HTML source, including embedded data, within **5 MiB (5,242,880 UTF-8
   bytes)**. Larger writes and proposals return 413. Separate assets have a
   5 MiB per-file limit. Each preview allows 32 asset requests, 10 MiB of

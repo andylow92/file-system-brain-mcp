@@ -661,9 +661,11 @@ describe('HTML viewer controls (real Chromium)', () => {
       expect(await iframe.getAttribute('allowfullscreen')).toBeNull();
       expect(await iframe.getAttribute('allow')).toBeNull();
       expect(await page.getByText('Width checks').isVisible()).toBe(true);
-      expect(await iframe.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(
-        'rgb(0, 128, 128)',
-      );
+      expect(
+        await page
+          .locator('.html-pane__frame')
+          .evaluate((el) => getComputedStyle(el).borderTopColor),
+      ).toBe('rgb(0, 128, 128)');
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       const isFullscreen = () =>
         page.evaluate(
@@ -700,14 +702,14 @@ describe('HTML viewer controls (real Chromium)', () => {
         ] as const) {
           await button(label).click();
           await checkWidth(width);
-          if (!fullscreen && width === 1280) {
-            expect(await viewport.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-          }
-          if (width === 390) {
-            const box = await iframe.boundingBox();
-            const area = await viewport.boundingBox();
-            expect(box!.x + box!.width / 2).toBeCloseTo(area!.x + area!.width / 2);
-          }
+          // Wider than the pane: painted smaller, never cropped or scrolled sideways.
+          expect(await viewport.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+          const box = (await iframe.boundingBox())!;
+          const area = (await viewport.boundingBox())!;
+          expect(box.width).toBeCloseTo(Math.min(width, area.width - 2), 0);
+          expect(box.height).toBeCloseTo(area.height - 2, 0);
+          expect(box.x + box.width / 2).toBeCloseTo(area.x + area.width / 2, 0);
+          expect(await page.getByText(/^Scaled to/).count()).toBe(width > area.width - 2 ? 1 : 0);
         }
         await button('Fit').click();
         await checkWidth(await viewport.evaluate((el) => el.clientWidth - 2));
@@ -970,4 +972,23 @@ describe('sandboxed HTML preview — presentation (real Chromium)', () => {
       }
     });
   }
+
+  it("gives an unstyled document readable type on the browser's own canvas and ink", async () => {
+    const harness = await openPreview(
+      build('<h1 id="title">Export</h1><table><tr><td>1</td></tr></table>'),
+      'dark',
+    );
+    try {
+      expect(await computedStyles(harness.frame())).toMatchObject({
+        background: 'rgba(0, 0, 0, 0)',
+        color: 'rgb(0, 0, 0)',
+        heading: 'rgb(0, 0, 0)',
+        font: 'system-ui, sans-serif',
+      });
+      await settle(harness.page, 200);
+      await expectAppUntouched(harness);
+    } finally {
+      await harness.context.close();
+    }
+  });
 });

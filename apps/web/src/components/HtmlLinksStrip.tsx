@@ -32,11 +32,8 @@ export function HtmlLinksStrip({ hrefs, filePath, tree, onNavigate }: Props) {
 
   if (!links.length) return null;
   return (
-    <nav
-      aria-label="Linked documents"
-      className="html-pane__controls"
-      style={{ maxHeight: '6rem', overflow: 'auto' }}
-    >
+    <nav aria-label="Linked documents" className="html-pane__links">
+      <span aria-hidden="true">Links to</span>
       {links.map((path) => (
         <button key={path} type="button" className="toolbar-btn" onClick={() => onNavigate(path)}>
           <bdi>{path}</bdi>

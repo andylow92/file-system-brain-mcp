@@ -567,6 +567,22 @@ body {
   padding-top: var(--space-4);
 }
 
+/* An HTML document brings its own layout, so give it the whole viewer: no prose
+   measure, and a single rule between the tabs and the document. Applies to every
+   tab of that document, so the tab bar never moves when switching. */
+.viewer-region--html {
+  max-width: none;
+}
+
+.viewer-region--html .tabs {
+  margin-bottom: var(--space-3);
+}
+
+.viewer-region--html .tab-content {
+  border-top: 0;
+  padding-top: 0;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Buttons                                                                    */
 /* --------------------------------------------------------------------------
@@ -2113,12 +2129,12 @@ select:focus-visible {
 /* -------------------------------------------------------------------------- */
 
 .html-pane {
-  /* Fill the viewer below the tab bar without scrolling the page: 146px is the
-     fixed chrome above the frame (top bar, tab bar, caption); the rest is the
-     right panel's fluid padding (tabs margin + panel top/bottom padding). */
+  /* Fill the viewer below the tab bar without scrolling the page: 116px is the
+     fixed chrome above the pane (top bar, tab bar), then the right panel's fluid
+     top padding, the tab bar's margin and a gap below. */
   --html-pane-height: max(
     420px,
-    calc(100vh - 146px - 2 * var(--space-fluid-5) - clamp(1.1rem, 3vw, 2.2rem))
+    calc(100vh - 116px - var(--space-fluid-5) - var(--space-3) - var(--space-4))
   );
   display: flex;
   flex-direction: column;
@@ -2132,7 +2148,7 @@ select:focus-visible {
 }
 
 .html-pane--preview {
-  height: calc(var(--html-pane-height) + 1.75rem);
+  height: var(--html-pane-height);
   min-width: 0;
   background: var(--color-bg);
 }
@@ -2142,16 +2158,19 @@ select:focus-visible {
   padding: var(--space-3);
 }
 
-.html-pane--preview .html-pane__caption,
-.html-pane__controls {
+.html-pane--preview .html-pane__caption {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-1) var(--space-3);
 }
 
+/* Title and isolation note share a line; the description gets the next one. */
 .html-pane__summary {
   display: grid;
+  grid-template-columns: fit-content(70%) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-2);
   flex: 1 1 16rem;
   min-width: 0;
   border-inline-start: 3px solid transparent;
@@ -2169,9 +2188,61 @@ select:focus-visible {
   font-size: var(--type-label);
 }
 
-.html-pane__controls [aria-pressed='true'] {
+.html-pane__description {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+}
+
+/* Wraps below the title as one unit, never leaving a single button behind. */
+.html-pane__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.html-pane__scale {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One segmented control, so the widths read as alternatives and Full screen
+   as a separate action. */
+.html-pane__widths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.html-pane__widths [aria-pressed='true'] {
   color: var(--color-text);
   background: var(--color-surface-strong);
+}
+
+.html-pane__blocked {
+  margin: 0;
+  /* Line up with the title, past the caption marker. */
+  padding-inline-start: calc(3px + var(--space-2));
+  color: var(--color-text-muted);
+  font-size: var(--type-label);
+}
+
+.html-pane__links {
+  padding-inline-start: calc(3px + var(--space-2));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-height: 6rem;
+  overflow: auto;
+  color: var(--color-text-dim);
+  font-size: var(--type-caption);
+}
+
+.html-pane__links .toolbar-btn {
+  color: var(--color-accent-text);
 }
 
 .html-pane__viewport {
@@ -2190,23 +2261,27 @@ select:focus-visible {
   font-size: var(--type-label);
 }
 
+.html-pane__frame {
+  height: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
 /* The document keeps its own design inside the frame, which fills the viewer
    and scrolls on its own. `Canvas` (a system colour, deliberately not a token)
    plus the inherited color-scheme make it look like the file opened in a
    browser tab: a plain document gets an opaque light canvas even in the dark
    theme, a dark-aware one follows the theme. Never force the document's colours. */
 .html-preview-frame {
-  /* Presets measure the document viewport. Keep both border pixels outside it. */
-  box-sizing: content-box;
   display: block;
-  margin-inline: auto;
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  width: 100%;
+  height: 100%;
+  /* A preset wider than the pane is scaled down from this corner. */
+  transform-origin: top left;
+  border: 0;
   background: Canvas;
-  /* A translucent border is measured against the pane, not the document. */
-  background-clip: padding-box;
 }
 
 .html-source {
