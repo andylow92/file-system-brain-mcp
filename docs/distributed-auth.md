@@ -94,8 +94,8 @@ API.
 `read` permits reads and token dry runs. A read-only identity can call
 `GET /api/think`, but its questions are not added to the question log.
 `readwrite` adds vault mutations, proposals, and `think?synthesize=1`, which
-spends the hub's provider key. `admin` also permits settings changes. **Only humans can resolve
-proposals.** Every verified SPIFFE workload, including an admin, is denied
+spends the hub's provider key. `admin` also permits settings changes. **Only
+humans can resolve proposals.** Every verified SPIFFE workload, including an admin, is denied
 approval and rejection. Local `agent:` actors are also denied by convention.
 
 `defaultAccess` is `none` for new configurations and for missing or invalid
@@ -201,6 +201,7 @@ bearer authentication unless the API directly verifies the client certificate.
 On each agent machine, run the stdio MCP server in proxied mode with
 credentials. The examples assume `fsbrain-mcp` is on your `PATH`. From a
 built checkout, substitute `node apps/mcp/dist/server.js` for `fsbrain-mcp`.
+Host config snippets are in [`CONNECT.md`](CONNECT.md).
 
 ```bash
 # Rotating JWT-SVID

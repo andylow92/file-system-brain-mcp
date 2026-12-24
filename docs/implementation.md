@@ -24,7 +24,11 @@ _Last updated: 2026-12-24 (optional SPIFFE auth)_
 > (`@repo/shared`) gives `spiffe://` actors the agent badge in Activity; PEM
 > bundles may carry comments and `Bag Attributes`, but not truncated blocks;
 > `think?synthesize=1` needs `readwrite`, and read-only identities don't write
-> to the question log. Tests: `routes/auth.test.ts`, `authStore.test.ts`,
+> to the question log. The MCP server pins `undici` to 7.x: it is imported at
+> startup in every mode, and 8.x crashes on Node 22.0–22.14 even with auth off.
+> The built server's mTLS write was checked on Node 22.0, 22.14, 24 and 26.
+> Tests: `clientAuth.test.ts`, `mtls.test.ts` (`apps/mcp`),
+> `routes/auth.test.ts`, `authStore.test.ts`,
 > `spiffeAuth.test.ts` (`apps/api`), `ActivityPanel.test.tsx` (`apps/web`).
 
 > **Standalone favicon** (#126). Browser tabs now use a square
@@ -570,7 +574,11 @@ Key facts an agent must know:
 - **Optimistic concurrency** exists on writes via `etag` + `lastModified`
   (see `handlePutFile`). Reuse it for any new write path.
 - **Provenance:** mutations read the `X-Actor` header (default `human`) and
-  append an `AuditEntry`. Keep new write paths recording audit.
+  append an `AuditEntry`. Keep new write paths recording audit. With the
+  optional SPIFFE auth on, a verified identity replaces that header.
+- **Auth is optional and off by default.** The guard in `apps/api/src/auth/`
+  runs before every `/api/*` route and allows everything until the owner enables
+  it. See [`distributed-auth.md`](distributed-auth.md).
 - API/MCP relative imports use explicit `.js` extensions (NodeNext). Match that.
   `npm run build` is green across all workspaces — keep it that way.
 
@@ -709,7 +717,8 @@ including **Mermaid diagrams** (fenced ` ```mermaid ` blocks render as SVG).
 | Live state (SSE/WebSocket + file watcher)            |    P2    |   ✅   |
 | Cached search index (chunks+IDF, write-invalidated)  |    P2    |   ✅   |
 | Context-bundle retrieval endpoint (token-budgeted)   |    P2    |   ✅   |
-| Auth, per-agent scopes, path-level permissions       |    P2    |   ⬜   |
+| Optional auth + per-agent access levels (SPIFFE)     |    P2    |   ✅   |
+| Path-level permissions                               |    P2    |   ⬜   |
 
 ‡ chunking + TF-IDF cosine ranking shipped (`semantic.ts`, no API key, runs
 offline); swapping in real vector embeddings via a provider is the follow-up.
@@ -793,9 +802,10 @@ next.
 ### Prioritization
 
 This is a **local, single-user tool optimized for agent interaction on the
-owner's machine** — not a multi-user / externally-exposed service. So the
+owner's machine** — not a multi-user / externally-exposed service. Sharing one
+vault with agents on other machines is opt-in ([SPIFFE auth](distributed-auth.md)). So the
 priorities are **agent depth** plus a **visual graph** for the human. Multi-user
-concerns (authn/z, per-agent scopes, rate limiting), CI, attachments, editor
+concerns (human accounts, path-level permissions, rate limiting), CI, attachments, editor
 polish, mobile, and multi-device sync are **explicitly deprioritized** for now.
 
 10. **Slice 9 — Live layer.** ✅ Done.
@@ -1067,8 +1077,8 @@ scoring) lives in [`improvement-ideas.md`](improvement-ideas.md) — skill notes
 (#1), the question log (#3), review-queue tuning (#2), and freshness scoring
 (#5) have shipped; implicit relevance feedback (#4) remains.
 
-Deferred (not a priority for the local/agent focus): authn/z + per-agent scopes,
-non-markdown attachments beyond HTML, editor ergonomics (palette/outline/daily
+Deferred (not a priority for the local/agent focus): human accounts, path-level
+permissions, non-markdown attachments beyond HTML, editor ergonomics (palette/outline/daily
 notes/WYSIWYG), version history/Git sync, plugins/themes/mobile/sync. Proposal
 follow-ups also deferred: settled-proposal retention/pruning, a computed
 line-level diff in the Review UI, and closing the no-`baseEtag` update TOCTOU.

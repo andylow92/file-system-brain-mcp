@@ -90,18 +90,19 @@ is a **local, single-user tool** with no versioned releases yet, so `main` is th
 release. Every PR runs tests, lint, build, and format checks in CI
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
-| Area                                                                       | Status                  | Notes                                                                                                      |
-| -------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Markdown workspace: tree, Preview / Split / Edit, wikilinks, Mermaid       | ✅ Shipped              | Web UI at `localhost:5173`; live-refreshes on any vault change (SSE + file watcher)                        |
-| HTML documents and review                                                  | ✅ Shipped              | Sandboxed preview and read-only source for `.html` / `.htm` reports with optional vault assets             |
-| Search & retrieval: full-text, semantic, hybrid, RAG context, `think`      | ✅ Shipped              | Fully offline by default (TF-IDF); recall is pinned by an eval suite in `npm test`                         |
-| Real embeddings                                                            | ✅ Shipped, **opt-in**  | `FSBRAIN_EMBEDDINGS=on` + a key; falls back to TF-IDF if the provider fails                                |
-| MCP server (28 agent tools)                                                | ✅ Shipped              | `npm run start:agent`; a fresh-clone end-to-end test runs in `npm test`                                    |
-| Provenance + review queue                                                  | ✅ Shipped              | Audit log, Activity tab, proposals that only a human can approve                                           |
-| Self-improvement loops                                                     | ✅ Shipped              | Maintenance scan, outreach feedback loop, skill notes, question log, review-queue learning                 |
-| Skill curator                                                              | 🟡 Phase 1, report-only | Flags incomplete, duplicate, and stale skills. Phases 2–3 are designed in `docs/skill-curator-proposal.md` |
-| Integrations                                                               | 🧩 Optional             | OpenRouter for "Fix Format" and optional `think` synthesis                                                 |
-| Multi-user auth, Git sync / history, attachments, real-time collab, mobile | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                         |
+| Area                                                                           | Status                  | Notes                                                                                                      |
+| ------------------------------------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Markdown workspace: tree, Preview / Split / Edit, wikilinks, Mermaid           | ✅ Shipped              | Web UI at `localhost:5173`; live-refreshes on any vault change (SSE + file watcher)                        |
+| HTML documents and review                                                      | ✅ Shipped              | Sandboxed preview and read-only source for `.html` / `.htm` reports with optional vault assets             |
+| Search & retrieval: full-text, semantic, hybrid, RAG context, `think`          | ✅ Shipped              | Fully offline by default (TF-IDF); recall is pinned by an eval suite in `npm test`                         |
+| Real embeddings                                                                | ✅ Shipped, **opt-in**  | `FSBRAIN_EMBEDDINGS=on` + a key; falls back to TF-IDF if the provider fails                                |
+| MCP server (28 agent tools)                                                    | ✅ Shipped              | `npm run start:agent`; a fresh-clone end-to-end test runs in `npm test`                                    |
+| Shared vault across machines (SPIFFE auth)                                     | ✅ Shipped, **opt-in**  | Off by default; verified identities, per-agent access rules, mTLS. See `docs/distributed-auth.md`          |
+| Provenance + review queue                                                      | ✅ Shipped              | Audit log, Activity tab, proposals that only a human can approve                                           |
+| Self-improvement loops                                                         | ✅ Shipped              | Maintenance scan, outreach feedback loop, skill notes, question log, review-queue learning                 |
+| Skill curator                                                                  | 🟡 Phase 1, report-only | Flags incomplete, duplicate, and stale skills. Phases 2–3 are designed in `docs/skill-curator-proposal.md` |
+| Integrations                                                                   | 🧩 Optional             | OpenRouter for "Fix Format" and optional `think` synthesis                                                 |
+| Human user accounts, Git sync / history, attachments, real-time collab, mobile | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                         |
 
 **What's next** (all optional, tracked in [`docs/implementation.md`](docs/implementation.md)):
 implicit relevance feedback, retrieval boosting by note `type:`, skill-curator Phase 2
@@ -483,7 +484,7 @@ For `apps/api`:
 For `apps/mcp` (proxied mode against a shared, auth-enabled vault):
 
 - `FSBRAIN_API_TOKEN` / `FSBRAIN_API_TOKEN_FILE`
-  - JWT-SVID bearer credential (the file variant is re-read on rotation).
+  - JWT-SVID bearer credential (the file variant is read on every request).
 - `FSBRAIN_CLIENT_TLS_CERT` / `FSBRAIN_CLIENT_TLS_KEY` / `FSBRAIN_CLIENT_TLS_CA`
   - Client mTLS identity and/or a private CA to trust for the server.
 
@@ -589,7 +590,7 @@ above; the detailed, always-current version lives in
 [`docs/implementation.md`](docs/implementation.md). Ideas beyond that, not yet planned:
 
 - Git sync workflows
-- Multi-user auth + permissions
+- Human user accounts + permissions (agents already have [optional SPIFFE auth](docs/distributed-auth.md))
 - Real-time collaborative editing
 - Pluggable storage adapters
 

@@ -17,7 +17,11 @@ precedence. The client also supports `FSBRAIN_CLIENT_TLS_CERT` and
 `FSBRAIN_CLIENT_TLS_KEY` together, plus `FSBRAIN_CLIENT_TLS_CA` for private
 server trust. A verified identity replaces `MCP_ACTOR` on the hub.
 
+Auth on the vault is optional and off by default, so a local vault needs none
+of this.
+
 The built entry point needs the installed MCP SDK and `undici` at runtime.
+`undici` stays on 7.x because 8.x crashes at startup on earlier Node 22 releases.
 Run `npm run build` before `npm test` to exercise the built stdio server.
 For a fresh clone, launch it with `node apps/mcp/dist/server.js` from the
 repo root. If you want the local `fsbrain-mcp` shortcut and npm installed

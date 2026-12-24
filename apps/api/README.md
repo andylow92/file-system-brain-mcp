@@ -682,8 +682,8 @@ Implementation notes:
   ends once its caller would no longer be admitted.
 - No CORS headers are set, matching the rest of the API. The web client reaches
   it same-origin via the Vite dev proxy; a cross-origin deployment would need
-  CORS (and, like the rest of the API, auth — out of scope for this local,
-  single-user tool).
+  CORS. The web UI doesn't send SPIFFE credentials, so with auth enabled use it on
+  the hub itself.
 
 ```bash
 curl -N "http://localhost:3001/api/events"
@@ -714,8 +714,9 @@ path, content?, baseEtag?, note?, category? }`. `content` is required for create
   `delete`) honor `baseEtag` and return `409 stale_write` if the file changed since the
   proposal was made. **Resolution is the human's action**; the resolver is taken from
   `X-Actor` (default `human`) and requests with an `agent:` actor are rejected `403`.
-  This is convention-level (`X-Actor` is unauthenticated, so it is not airtight — the
-  MCP server also omits a resolve tool); true enforcement needs authn/z. Proposals are
+  With auth off (the default) this is convention-level, because `X-Actor` is
+  unauthenticated; the MCP server also omits a resolve tool. With SPIFFE auth on, every
+  verified identity is rejected `403`, admins included. Proposals are
   stored under `CONTENT_ROOT/.fsbrain/proposals/`.
 
 ```bash
@@ -854,6 +855,9 @@ identifying who is making the change (e.g. `human`, `agent:mcp`). It defaults to
 `human`. Each successful mutation is appended to an append-only audit log at
 `CONTENT_ROOT/.fsbrain/audit.jsonl` and surfaced via `GET /api/audit` and the
 web **Activity** tab.
+
+The header is self-declared. With the optional SPIFFE auth enabled, a verified
+identity replaces it, so the entry carries the caller's `spiffe://…` ID.
 
 ```bash
 curl -X POST "http://localhost:3001/api/file" \

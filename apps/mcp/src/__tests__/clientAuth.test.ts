@@ -1,9 +1,10 @@
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { generateKeyPairSync } from 'node:crypto';
 import { rootCertificates } from 'node:tls';
-import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -193,4 +194,17 @@ describe('proxied mode sends the bearer credential', () => {
       await server.close();
     }
   });
+});
+
+// The bundle imports undici on startup, in embedded mode too. undici 8 needs a
+// late Node 22 release and crashes on earlier ones, which `npm run doctor` accepts.
+it('uses an undici release that supports every Node version the doctor accepts', async () => {
+  const doctor = await readFile(new URL('../../../../scripts/doctor.mjs', import.meta.url), 'utf8');
+  const accepted = Number(/REQUIRED_MAJOR = (\d+)/.exec(doctor)?.[1]);
+  const require = createRequire(import.meta.url);
+  const { engines } = require('undici/package.json') as { engines: { node: string } };
+  const needed = /^>=(\d+)\.(\d+)\.(\d+)$/.exec(engines.node)?.slice(1).map(Number);
+  expect(needed).toBeDefined();
+  const [major, minor, patch] = needed!;
+  expect(major < accepted || (major === accepted && minor === 0 && patch === 0)).toBe(true);
 });
