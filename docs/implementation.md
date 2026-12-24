@@ -7,7 +7,7 @@
 
 _Last updated: 2026-12-24 (web UI refresh)_
 
-> **Web UI refresh.** A new look across the web app, in both themes; no API or
+> **Web UI refresh** (#129). A new look across the web app, in both themes; no API or
 > MCP change. **Icons:** one hand-drawn set (`apps/web/src/components/icons.tsx`,
 > 16 × 16, same stroke) replaces the mixed glyphs in the header, tree, editor,
 > search, review and graph. **Look:** cooler, deeper graphite and near-white
