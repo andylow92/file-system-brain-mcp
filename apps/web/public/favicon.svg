@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="#3a4254" stroke-width="2" stroke-linejoin="round">
+  <!-- The brain from logo.svg, redrawn for tab sizes: no page, folder tree, badge or text. -->
+  <!-- Left = blue lobe, right = yellow lobe -->
+  <path d="M16 4 C14 0 6 0 6 7 C1 8 0 14 3 16 C0 19 1 25 6 25 C6 32 14 32 16 28 Z" fill="#64a8ff"/>
+  <path d="M16 4 C18 0 26 0 26 7 C31 8 32 14 29 16 C32 19 31 25 26 25 C26 32 18 32 16 28 Z" fill="#f6c84e"/>
+  <!-- Folds sit on even units so they stay crisp at 16px -->
+  <path d="M16 11 H10 M16 21 H10 M16 15 H22"/>
+</svg>

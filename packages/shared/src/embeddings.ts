@@ -13,7 +13,8 @@
  * offline, and testable — matching the repo's "pure helpers in @repo/shared"
  * constraint.
  */
-import { chunkNote } from './semantic.js';
+import { documentFormatForPath } from './documents.js';
+import { chunkDocument } from './semantic.js';
 import type {
   NoteChunk,
   RankQueryOptions,
@@ -36,7 +37,7 @@ export interface EmbeddingIndex {
 
 /**
  * Chunk a corpus into the flat list of `NoteChunk`s that need embedding, using
- * the **same** chunker as the TF-IDF engine (`chunkNote`) so both engines index
+ * the **same** chunker as the TF-IDF engine (`chunkDocument`) so both engines index
  * identical passages. The heading is prepended to the text an engine embeds (a
  * strong relevance signal) while `chunk.text` stays clean for display.
  */
@@ -46,7 +47,9 @@ export function chunkDocuments(
 ): NoteChunk[] {
   const chunks: NoteChunk[] = [];
   for (const doc of documents) {
-    chunks.push(...chunkNote(doc.path, doc.content, chunkSize));
+    for (const chunk of chunkDocument(doc, chunkSize)) {
+      chunks.push(chunk);
+    }
   }
   return chunks;
 }
@@ -109,6 +112,7 @@ export function queryEmbeddingIndex(
     .slice(0, limit)
     .map((entry) => ({
       path: entry.chunk.path,
+      format: documentFormatForPath(entry.chunk.path) ?? 'markdown',
       ...(entry.chunk.heading ? { heading: entry.chunk.heading } : {}),
       text: entry.chunk.text,
       score: Number(entry.score.toFixed(4)),
@@ -124,6 +128,7 @@ export function queryEmbeddingHits(
 ): SemanticHit[] {
   return queryEmbeddingIndex(index, queryVector, options).map((chunk) => ({
     path: chunk.path,
+    format: chunk.format,
     ...(chunk.heading ? { heading: chunk.heading } : {}),
     chunkIndex: chunk.chunkIndex,
     score: chunk.score,

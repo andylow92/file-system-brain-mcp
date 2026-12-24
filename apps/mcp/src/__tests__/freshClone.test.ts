@@ -109,6 +109,7 @@ describe('fresh-clone MCP end-to-end', () => {
         'get_context',
         'get_graph',
         'hybrid_search',
+        'list_documents',
         'list_notes',
         'list_proposals',
         'list_skills',
@@ -130,6 +131,13 @@ describe('fresh-clone MCP end-to-end', () => {
       ].sort(),
     );
 
+    for (const name of ['create_note', 'update_note', 'move_path', 'delete_path', 'propose_edit']) {
+      const description = tools.find((entry) => entry.name === name)?.description;
+      expect(description).toContain('HTML');
+      expect(description).toContain('.htm');
+      expect(description).toContain('format');
+    }
+
     // 2) create_note → read_note round-trip.
     const createResult = (await client.callTool({
       name: 'create_note',
@@ -146,8 +154,9 @@ describe('fresh-clone MCP end-to-end', () => {
       name: 'read_note',
       arguments: { path: 'notes/idea.md' },
     })) as ContentResult;
-    const read = decode<{ content: string }>(readResult);
+    const read = decode<{ content: string; format: string; mimeType: string }>(readResult);
     expect(read.content).toContain('Key idea');
+    expect(read).toMatchObject({ format: 'markdown', mimeType: 'text/markdown' });
 
     // 3) The write must land on disk under the temp CONTENT_ROOT.
     const onDisk = await fs.readFile(path.join(vault, 'notes', 'idea.md'), 'utf8');
@@ -155,6 +164,50 @@ describe('fresh-clone MCP end-to-end', () => {
 
     // 3a) The empty-vault seed should have created welcome.md.
     await expect(fs.access(path.join(vault, 'welcome.md'))).resolves.toBeUndefined();
+
+    // 3b) An HTML document dropped straight into the vault is listed by
+    // list_documents (with its format) but not by list_notes, and read_note
+    // returns its source verbatim with an explicit format.
+    const reportHtml =
+      '<!DOCTYPE html>\n<html><head><style>h1 { color: teal; }</style></head>\n' +
+      '<body><h1>Q3 report</h1><script>alert(1)</script></body></html>\n';
+    await fs.writeFile(path.join(vault, 'report.html'), reportHtml, 'utf8');
+
+    const documentsResult = (await client.callTool({
+      name: 'list_documents',
+      arguments: {},
+    })) as ContentResult;
+    const { documents } = decode<{
+      documents: Array<{ path: string; format: string; mimeType: string }>;
+    }>(documentsResult);
+    expect(documents).toContainEqual({
+      path: 'report.html',
+      format: 'html',
+      mimeType: 'text/html',
+    });
+    expect(documents).toContainEqual({
+      path: 'notes/idea.md',
+      format: 'markdown',
+      mimeType: 'text/markdown',
+    });
+
+    const notesResult = (await client.callTool({
+      name: 'list_notes',
+      arguments: {},
+    })) as ContentResult;
+    const { paths: notePaths } = decode<{ paths: string[] }>(notesResult);
+    expect(notePaths).toContain('notes/idea.md');
+    expect(notePaths).not.toContain('report.html');
+
+    const htmlReadResult = (await client.callTool({
+      name: 'read_note',
+      arguments: { path: 'report.html' },
+    })) as ContentResult;
+    const htmlRead = decode<{ content: string; format: string; mimeType: string; id?: string }>(
+      htmlReadResult,
+    );
+    expect(htmlRead).toMatchObject({ content: reportHtml, format: 'html', mimeType: 'text/html' });
+    expect(htmlRead.id).toBeUndefined();
 
     // 4) search_notes should find the new note.
     const searchResult = (await client.callTool({
@@ -237,6 +290,77 @@ describe('fresh-clone MCP end-to-end', () => {
     expect(lastEntry.actor).toBe('agent:fresh-clone');
     expect(lastEntry.path).toBe('notes/idea.md');
 
+    // Exercise every whole-document write over real stdio, after checking the
+    // original Markdown audit tail. A proposal must leave the current file alone.
+    const htmlPath = 'reports/2026/summary.htm';
+    const archived = 'archive/summary.html';
+    const htmlCreate = decode<{ etag: string }>(
+      (await client.callTool({
+        name: 'create_note',
+        arguments: { path: htmlPath, content: reportHtml },
+      })) as ContentResult,
+    );
+    expect(htmlCreate).toMatchObject({ format: 'html', path: htmlPath, content: reportHtml });
+    const readBack = decode<{ etag: string }>(
+      (await client.callTool({
+        name: 'read_note',
+        arguments: { path: htmlPath },
+      })) as ContentResult,
+    );
+    expect(readBack).toMatchObject({ format: 'html', content: reportHtml, etag: htmlCreate.etag });
+    const update = decode<{ etag: string }>(
+      (await client.callTool({
+        name: 'update_note',
+        arguments: { path: htmlPath, content: '<p>Updated</p>', etag: readBack.etag },
+      })) as ContentResult,
+    );
+    expect(update).toMatchObject({ format: 'html', content: '<p>Updated</p>' });
+    expect(
+      (
+        await client.callTool({
+          name: 'patch_note',
+          arguments: { path: htmlPath, op: { type: 'append', text: 'bad' } },
+        })
+      ).isError,
+    ).toBe(true);
+    const move = decode(
+      (await client.callTool({
+        name: 'move_path',
+        arguments: { fromPath: htmlPath, toPath: archived, etag: update.etag },
+      })) as ContentResult,
+    );
+    expect(move).toMatchObject({ format: 'html', fromPath: htmlPath, toPath: archived });
+    const removed = decode(
+      (await client.callTool({
+        name: 'delete_path',
+        arguments: { path: archived, etag: update.etag },
+      })) as ContentResult,
+    );
+    expect(removed).toMatchObject({ format: 'html', path: archived, deleted: true });
+    await expect(fs.access(path.join(vault, archived))).rejects.toMatchObject({ code: 'ENOENT' });
+
+    const htmlProposal = decode<EditProposal>(
+      (await client.callTool({
+        name: 'propose_edit',
+        arguments: { action: 'create', path: htmlPath, content: reportHtml },
+      })) as ContentResult,
+    );
+    expect(htmlProposal).toMatchObject({
+      format: 'html',
+      status: 'pending',
+      actor: 'agent:fresh-clone',
+      path: htmlPath,
+      content: reportHtml,
+    });
+    const pending = decode<EditProposal[]>(
+      (await client.callTool({
+        name: 'list_proposals',
+        arguments: { status: 'pending' },
+      })) as ContentResult,
+    );
+    expect(pending.map((item) => item.id)).toContain(htmlProposal.id);
+    await expect(fs.access(path.join(vault, htmlPath))).rejects.toMatchObject({ code: 'ENOENT' });
+
     // 8) run_maintenance — the dream cycle. Seed a note with a broken link,
     // kick the scan, and assert the missing target was filed as a pending
     // proposal (attributed to agent:maintenance) that surfaces in the Review
@@ -317,7 +441,7 @@ describe('fresh-clone MCP end-to-end', () => {
     await client.connect(transport);
 
     const { tools } = await client.listTools();
-    expect(tools.length).toBe(27);
+    expect(tools.length).toBe(28);
     expect(tools.map((tool) => tool.name)).toContain('create_note');
     expect(tools.map((tool) => tool.name)).toContain('think');
     expect(tools.map((tool) => tool.name)).toContain('proposal_stats');

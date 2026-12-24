@@ -144,7 +144,7 @@ Expect small docs conflicts there, and resolve them by keeping both sides.
 
 ### H0 — Land PR #113 (read-only HTML documents)
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #113
 
 **Depends on:** —
 
@@ -171,7 +171,7 @@ Expect small docs conflicts there, and resolve them by keeping both sides.
 
 ### H1 — Viewer: full screen, device widths, document title, colour tint
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #117
 
 **Depends on:** H0
 
@@ -217,7 +217,7 @@ widths, and show its own name and colour.
 
 ### H2 — Agents (and humans) can write HTML
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #118
 
 **Depends on:** H0
 
@@ -272,7 +272,7 @@ hand.
 
 ### H3 — Make HTML searchable
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #119
 
 **Depends on:** H0
 
@@ -321,7 +321,7 @@ context / think handlers in `apps/api/src/routes/files.ts`,
 
 ### H4 — Documents made of several files: vault assets + links strip
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #120
 
 **Depends on:** H0, H1
 
@@ -384,7 +384,7 @@ refreshes it; document this in the README.
 
 ### H5 — Link notes to HTML: wikilinks, backlinks, graph
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #121
 
 **Depends on:** H0, H3
 
@@ -417,7 +417,7 @@ maintenance broken-link test; web wikilink click opens the HTML preview.
 
 ### H6 — Folder gallery
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #122
 
 **Depends on:** H0, H1
 
@@ -447,7 +447,7 @@ gallery of the attack fixture makes zero requests.
 
 ### H7 — "HTML report" skill note for agents
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #123
 
 **Depends on:** H1, H2 (mention H4's folder assets if H4 has merged)
 

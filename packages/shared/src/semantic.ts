@@ -10,11 +10,15 @@
  * `/v1/embeddings` provider or an on-device model) can replace `semanticSearch`
  * without touching callers: same `documents → SemanticHit[]` contract.
  */
+import { documentFormatForPath, type DocumentFormat } from './documents.js';
+import { htmlToText, type HtmlHeading } from './htmlText.js';
 import { parseFrontmatter } from './markdown.js';
 
 export interface SemanticDocument {
   path: string;
   content: string;
+  /** Present when content is already extracted HTML text, even without headings. */
+  htmlHeadings?: HtmlHeading[];
 }
 
 export interface NoteChunk {
@@ -28,6 +32,7 @@ export interface NoteChunk {
 
 export interface SemanticHit {
   path: string;
+  format: DocumentFormat;
   heading?: string;
   /** A short excerpt of the matched chunk. */
   snippet: string;
@@ -118,10 +123,10 @@ function stem(token: string): string {
  * Lowercase, strip inline code, split on non-alphanumerics, drop stopwords and
  * very short tokens, and apply light stemming.
  */
-export function tokenize(text: string): string[] {
-  return text
+export function tokenize(text: string, format: DocumentFormat = 'markdown'): string[] {
+  const searchable = format === 'html' ? text : text.replace(/`[^`]*`/g, ' ');
+  return searchable
     .toLowerCase()
-    .replace(/`[^`]*`/g, ' ')
     .split(/[^a-z0-9]+/)
     .filter((token) => token.length >= 2 && !STOPWORDS.has(token))
     .map(stem);
@@ -132,6 +137,52 @@ export function tokenize(text: string): string[] {
  * under their nearest heading and capping each chunk near `maxChars`.
  */
 export function chunkNote(path: string, content: string, maxChars = 600): NoteChunk[] {
+  return chunkDocument({ path, content }, maxChars);
+}
+
+/** Shared by TF-IDF, embeddings, focus context and lexical-only citations. */
+export function chunkDocument(doc: SemanticDocument, maxChars = 600): NoteChunk[] {
+  const { path, content } = doc;
+  if (documentFormatForPath(path) === 'html') {
+    const { text, headings } = doc.htmlHeadings
+      ? { text: content, headings: doc.htmlHeadings }
+      : htmlToText(content);
+    const lines = text.split('\n');
+    const chunks: NoteChunk[] = [];
+    let start = 0;
+    let heading: string | undefined;
+    // A heading occupies its own line. Keep title-only and heading-only reports searchable.
+    const addSection = (end: number) => {
+      const body = lines.slice(start, end).join('\n') || heading || '';
+      const size = maxChars >= 1 ? Math.floor(maxChars) : 600;
+      for (let offset = 0; offset < body.length;) {
+        let stop = offset + size;
+        if (stop < body.length) {
+          const window = body.slice(offset, stop + 1);
+          const boundary = Math.max(window.lastIndexOf(' '), window.lastIndexOf('\n'));
+          if (boundary > 0) stop = offset + boundary;
+        }
+        const passage = body.slice(offset, stop).trim();
+        if (passage) {
+          chunks.push({
+            path,
+            index: chunks.length,
+            ...(heading ? { heading } : {}),
+            text: passage,
+          });
+        }
+        offset = stop;
+      }
+    };
+    for (const next of headings) {
+      addSection(next.line - 1);
+      start = next.line;
+      heading = next.text;
+    }
+    addSection(lines.length);
+    return chunks;
+  }
+
   const { body } = parseFrontmatter(content);
   const chunks: NoteChunk[] = [];
   let heading: string | undefined;
@@ -227,6 +278,7 @@ export interface SemanticIndex {
 /** A ranked chunk carrying its full text (not just a display snippet). */
 export interface RankedChunk {
   path: string;
+  format: DocumentFormat;
   heading?: string;
   /** Full chunk text. */
   text: string;
@@ -253,13 +305,18 @@ export function buildSemanticIndex(
 ): SemanticIndex {
   const chunks: NoteChunk[] = [];
   for (const doc of documents) {
-    chunks.push(...chunkNote(doc.path, doc.content, options.chunkSize));
+    for (const chunk of chunkDocument(doc, options.chunkSize)) {
+      chunks.push(chunk);
+    }
   }
 
   // Include the chunk's heading in its ranked tokens (the heading is a strong
   // relevance signal) while keeping `chunk.text` clean for the display snippet.
   const chunkTokens = chunks.map((chunk) =>
-    tokenize(chunk.heading ? `${chunk.heading}\n${chunk.text}` : chunk.text),
+    tokenize(
+      chunk.heading ? `${chunk.heading}\n${chunk.text}` : chunk.text,
+      documentFormatForPath(chunk.path) ?? 'markdown',
+    ),
   );
 
   const documentFrequency = new Map<string, number>();
@@ -307,6 +364,7 @@ export function queryRankedChunks(
     .slice(0, limit)
     .map((entry) => ({
       path: entry.chunk.path,
+      format: documentFormatForPath(entry.chunk.path) ?? 'markdown',
       ...(entry.chunk.heading ? { heading: entry.chunk.heading } : {}),
       text: entry.chunk.text,
       score: Number(entry.score.toFixed(4)),
@@ -322,6 +380,7 @@ export function querySemanticIndex(
 ): SemanticHit[] {
   return queryRankedChunks(index, query, options).map((chunk) => ({
     path: chunk.path,
+    format: chunk.format,
     ...(chunk.heading ? { heading: chunk.heading } : {}),
     chunkIndex: chunk.chunkIndex,
     score: chunk.score,

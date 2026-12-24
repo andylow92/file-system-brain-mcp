@@ -1,4 +1,8 @@
+import { readFile } from 'node:fs/promises';
+
 import {
+  htmlToText,
+  type DocumentFormat,
   type RankQueryOptions,
   type RankedChunk,
   type SemanticDocument,
@@ -6,6 +10,7 @@ import {
 } from '@repo/shared';
 
 import type { EventBus } from '../events/eventBus.js';
+import { createPathResolver } from '../storage/pathResolver.js';
 import type { FileRepository, TreeNode } from '../storage/fileRepository.js';
 import {
   resolveRetrievalEngine,
@@ -29,16 +34,18 @@ import {
  * create/update/move/delete (from the API or the file watcher) invalidates the
  * affected entry and the derived index, so the next query rebuilds from disk —
  * reusing the cached content of unchanged notes — and never serves stale
- * results after a write. Both full-text (`getDocuments`) and semantic
+ * results after a write. Both full-text (`getSearchDocuments`) and semantic
  * (`semanticSearch` / `rankedChunks`) retrieval read through this cache, so
  * ranking is identical to reading the vault fresh each time.
  *
  * Conventions preserved: `.fsbrain/` and other dotfiles never enter the corpus
- * (they are already excluded from `listTree`).
+ * (excluded from `listTree`). Only retrieval sees the extracted HTML text.
  */
 export interface VaultIndex {
-  /** The cached corpus (logical path → content), refreshed lazily before return. */
-  getDocuments(): Promise<readonly SemanticDocument[]>;
+  /** Only Markdown content, with the full destination list for maintenance. */
+  getDocuments(): Promise<MarkdownCorpus>;
+  /** Markdown plus extracted HTML. Link consumers use only the paths of HTML documents. */
+  getSearchDocuments(): Promise<readonly SearchDocument[]>;
   /** Semantic hits (display snippets) — backs `GET /api/semantic-search`. */
   semanticSearch(query: string, options?: RankQueryOptions): Promise<SemanticHit[]>;
   /** Ranked chunks carrying full text — used to assemble context bundles. */
@@ -47,28 +54,33 @@ export interface VaultIndex {
   close(): void;
 }
 
-function flattenMarkdownPaths(nodes: TreeNode[]): string[] {
-  const paths: string[] = [];
+type MarkdownCorpus = readonly SemanticDocument[] & { readonly linkPaths: readonly string[] };
+
+export interface SearchDocument extends SemanticDocument {
+  format: DocumentFormat;
+}
+
+function* documentFiles(nodes: TreeNode[]): Generator<{ path: string; format: DocumentFormat }> {
   for (const node of nodes) {
     if (node.isDirectory) {
-      paths.push(...flattenMarkdownPaths(node.children ?? []));
-    } else {
-      paths.push(node.path);
+      yield* documentFiles(node.children ?? []);
+    } else if (node.format) {
+      yield { path: node.path, format: node.format };
     }
   }
-  return paths;
 }
 
 export function createVaultIndex(options: {
   repository: FileRepository;
   eventBus: EventBus;
-  /** Vault root, used to persist the embedding index under `.fsbrain/`. */
+  /** Vault root for confined HTML reads and to persist the embedding index under `.fsbrain/`. */
   contentRoot?: string;
   /** Ranking engine; defaults to the env-selected engine (TF-IDF unless
    * `FSBRAIN_EMBEDDINGS` is on). Injectable for tests. */
   engine?: RetrievalEngine;
 }): VaultIndex {
   const { repository, eventBus } = options;
+  const resolver = options.contentRoot ? createPathResolver(options.contentRoot) : undefined;
   const engine =
     options.engine ??
     resolveRetrievalEngine({
@@ -80,8 +92,9 @@ export function createVaultIndex(options: {
     });
 
   // Cached note contents, the ordered corpus, and the derived, queryable index.
-  const contentCache = new Map<string, string>();
-  let documents: SemanticDocument[] = [];
+  const contentCache = new Map<string, SearchDocument>();
+  let documents: SearchDocument[] = [];
+  let markdown: MarkdownCorpus = Object.assign([], { linkPaths: [] });
   let builtIndex: BuiltRetrievalIndex | null = null;
 
   // A monotonically increasing change counter. Every relevant event bumps it;
@@ -112,7 +125,7 @@ export function createVaultIndex(options: {
       case 'moved':
         markChanged(event.toPath ? [event.path, event.toPath] : [event.path]);
         break;
-      // `dir_created` adds no markdown; proposal events are followed by the
+      // `dir_created` adds no document; proposal events are followed by the
       // underlying create/update/delete event, which carries the content change.
       default:
         break;
@@ -127,25 +140,27 @@ export function createVaultIndex(options: {
       const target = mutationSeq;
       const dirtySnapshot = new Set(dirtyPaths);
 
-      const paths = flattenMarkdownPaths(await repository.listTree(''));
-      const nextDocuments: SemanticDocument[] = [];
-      for (const path of paths) {
-        let content = contentCache.get(path);
-        if (content === undefined || dirtySnapshot.has(path)) {
+      const nextDocuments: SearchDocument[] = [];
+      for (const { path, format } of documentFiles(await repository.listTree(''))) {
+        let doc = contentCache.get(path);
+        if (!doc || dirtySnapshot.has(path)) {
           try {
-            content = await repository.readMarkdownFile(path);
+            if (format === 'html') {
+              if (!resolver) continue;
+              const { absolutePath } = resolver.resolveDocumentPath(path);
+              const { text, headings } = htmlToText(await readFile(absolutePath, 'utf8'));
+              doc = { path, format, content: text, htmlHeadings: headings };
+            } else {
+              doc = { path, format, content: await repository.readMarkdownFile(path) };
+            }
           } catch {
-            // A file that vanished mid-rebuild (e.g. a race with delete) — skip
-            // it; the delete event will have bumped the seq, forcing a redo.
-            content = undefined;
+            // A file may vanish between listing and reading.
+            contentCache.delete(path);
+            continue;
           }
-          if (content !== undefined) {
-            contentCache.set(path, content);
-          }
+          contentCache.set(path, doc);
         }
-        if (content !== undefined) {
-          nextDocuments.push({ path, content });
-        }
+        nextDocuments.push(doc);
       }
 
       if (mutationSeq !== target) {
@@ -167,7 +182,7 @@ export function createVaultIndex(options: {
       // No change occurred during this pass, so it is safe to commit and to
       // clear the serviced dirty set wholesale.
       dirtyPaths.clear();
-      const present = new Set(paths);
+      const present = new Set(nextDocuments.map((doc) => doc.path));
       for (const cached of [...contentCache.keys()]) {
         if (!present.has(cached)) {
           contentCache.delete(cached);
@@ -175,6 +190,14 @@ export function createVaultIndex(options: {
       }
 
       documents = nextDocuments;
+      // Keep target paths on the same cache snapshot, without handing HTML
+      // content to Markdown consumers or rereading the tree during a scan.
+      markdown = Object.assign(
+        documents.filter((doc) => doc.format === 'markdown'),
+        {
+          linkPaths: documents.map((doc) => doc.path),
+        },
+      );
       builtIndex = nextIndex;
       indexedSeq = target;
       return;
@@ -203,7 +226,11 @@ export function createVaultIndex(options: {
   }
 
   return {
-    async getDocuments(): Promise<readonly SemanticDocument[]> {
+    async getDocuments(): Promise<MarkdownCorpus> {
+      await ensureFresh();
+      return markdown;
+    },
+    async getSearchDocuments() {
       await ensureFresh();
       return documents;
     },

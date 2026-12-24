@@ -12,6 +12,7 @@ import type {
   BlockAnchor,
   CategoryStat,
   ContextCandidate,
+  DocumentFormat,
   EditProposal,
   FeedbackFinding,
   FileNode,
@@ -37,6 +38,7 @@ import {
   assembleAnswerKit,
   assembleContextBundle,
   buildGraph,
+  chunkDocument,
   chunkNote,
   curateSkills,
   ensureNoteId,
@@ -47,6 +49,7 @@ import {
   findNoteId,
   findTextMatch,
   listSkills,
+  mimeTypeForFormat,
   DEFAULT_DUPLICATE_THRESHOLD,
   DEFAULT_SCHEMA_PACK,
   parseFrontmatter,
@@ -60,7 +63,7 @@ import {
 } from '@repo/shared';
 
 import type { EventBus } from '../events/eventBus.js';
-import type { VaultIndex } from '../index/vaultIndex.js';
+import type { SearchDocument, VaultIndex } from '../index/vaultIndex.js';
 import type { AuditLog } from '../storage/auditLog.js';
 import type { FileRepository, TreeNode } from '../storage/fileRepository.js';
 import type { IdempotencyCache } from '../storage/idempotencyCache.js';
@@ -69,6 +72,7 @@ import { StoragePathError } from '../storage/pathResolver.js';
 import type { ProposalStore } from '../storage/proposalStore.js';
 import type { QuestionLog } from '../storage/questionLog.js';
 import { loadSynthesisConfig, synthesizeAnswer } from '../think/synthesize.js';
+import { routeAsset } from './assets.js';
 
 interface RouteResult {
   handled: boolean;
@@ -113,7 +117,11 @@ interface FileResponse {
   encoding: 'utf-8';
   lastModified: string;
   etag: string;
-  /** Stable note id from frontmatter `id:`, when present. */
+  /** Document format for whole-file reads and writes. */
+  format: DocumentFormat;
+  /** MIME type for `format` (`text/markdown` / `text/html`). */
+  mimeType: string;
+  /** Stable note id from frontmatter `id:`, when present (markdown only). */
   id?: string;
 }
 
@@ -262,20 +270,24 @@ function toEtag(content: string, lastModified: string): string {
   return createHash('sha1').update(content).update(lastModified).digest('hex');
 }
 
-async function loadFileFromContext(
-  context: RequestContext,
+async function readDocumentFile(
+  absolutePath: string,
   logicalPath: string,
+  format: DocumentFormat,
 ): Promise<FileResponse> {
-  const absolutePath = context.pathResolver.resolveMarkdownPath(logicalPath);
   const stat = await fs.stat(absolutePath);
 
   if (!stat.isFile()) {
-    throw new StoragePathError('Markdown file does not exist');
+    throw new StoragePathError(
+      format === 'markdown' ? 'Markdown file does not exist' : 'HTML file does not exist',
+    );
   }
 
   const content = await fs.readFile(absolutePath, 'utf8');
   const lastModified = stat.mtime.toISOString();
-  const id = findNoteId(content);
+  // Note ids live in markdown frontmatter only; HTML is returned verbatim and
+  // never parsed for frontmatter, wikilinks, or tags.
+  const id = format === 'markdown' ? findNoteId(content) : undefined;
 
   return {
     path: logicalPath,
@@ -283,8 +295,28 @@ async function loadFileFromContext(
     encoding: 'utf-8',
     lastModified,
     etag: toEtag(content, lastModified),
+    format,
+    mimeType: mimeTypeForFormat(format),
     ...(id ? { id } : {}),
   };
+}
+
+/** Markdown-only reads for block and patch operations. */
+async function loadFileFromContext(
+  context: RequestContext,
+  logicalPath: string,
+): Promise<FileResponse> {
+  const absolutePath = context.pathResolver.resolveMarkdownPath(logicalPath);
+  return readDocumentFile(absolutePath, logicalPath, 'markdown');
+}
+
+/** Whole-file reads, including concurrency checks for writes. */
+async function loadDocumentFromContext(
+  context: RequestContext,
+  logicalPath: string,
+): Promise<FileResponse> {
+  const { absolutePath, format } = context.pathResolver.resolveDocumentPath(logicalPath);
+  return readDocumentFile(absolutePath, logicalPath, format);
 }
 
 /** Raised when two notes claim the same frontmatter `id:`. */
@@ -373,6 +405,7 @@ function toFileNode(node: TreeNode): FileNode {
     name: node.name,
     path: node.path,
     isDirectory: node.isDirectory,
+    ...(node.format ? { format: node.format } : {}),
     children: node.children?.map(toFileNode),
   };
 }
@@ -384,31 +417,35 @@ async function handleGetTree({ res, url, repository }: RequestContext): Promise<
   sendJson(res, 200, { success: true, data });
 }
 
+/**
+ * Markdown note paths only. The tree also lists HTML documents, but
+ * backlinks and `?id=` lookups read every path as markdown — so HTML must never
+ * reach them.
+ */
 function flattenMarkdownPaths(nodes: TreeNode[]): string[] {
   const paths: string[] = [];
   for (const node of nodes) {
     if (node.isDirectory) {
       paths.push(...flattenMarkdownPaths(node.children ?? []));
-    } else {
+    } else if (node.format === 'markdown') {
       paths.push(node.path);
     }
   }
   return paths;
 }
 
-async function handleGetBacklinks({ res, url, repository }: RequestContext): Promise<void> {
+async function handleGetBacklinks({ res, url, vaultIndex }: RequestContext): Promise<void> {
   const targetPath = requireString(url.searchParams.get('path'), 'path');
-  const tree = await repository.listTree('');
-  const allPaths = flattenMarkdownPaths(tree);
+  const documents = await vaultIndex.getSearchDocuments();
+  const allPaths = documents.map((doc) => doc.path);
 
   const backlinks: Backlink[] = [];
 
-  for (const sourcePath of allPaths) {
-    if (sourcePath === targetPath) {
+  for (const { path: sourcePath, content, format } of documents) {
+    if (sourcePath === targetPath || format !== 'markdown') {
       continue;
     }
 
-    const content = await repository.readMarkdownFile(sourcePath);
     const matchingLink = extractWikilinks(content).find(
       (link) => resolveWikilink(link.target, allPaths) === targetPath,
     );
@@ -428,7 +465,7 @@ async function handleGetBacklinks({ res, url, repository }: RequestContext): Pro
 async function handleGetGraph({ res, vaultIndex }: RequestContext): Promise<void> {
   // Reuse the cached index's corpus instead of re-reading the vault per call;
   // `.fsbrain/` and other dotfiles are already excluded from it.
-  const documents = await vaultIndex.getDocuments();
+  const documents = await vaultIndex.getSearchDocuments();
   const graph = buildGraph(documents);
   sendJson(res, 200, { success: true, data: graph });
 }
@@ -523,9 +560,30 @@ async function handleGetBlockAnchors(context: RequestContext): Promise<void> {
 
 async function handleGetFile(context: RequestContext): Promise<void> {
   const { res, url, repository } = context;
+  // `?id=` resolves through markdown notes only; `?path=` may name an HTML document.
   const logicalPath = await resolveLogicalPath(repository, url.searchParams);
-  const data = await loadFileFromContext(context, logicalPath);
+  const data = await loadDocumentFromContext(context, logicalPath);
   sendJson(res, 200, { success: true, data });
+}
+
+const MAX_HTML_BYTES = 5 * 1024 * 1024;
+
+// Count the UTF-8 source, excluding JSON escaping and request metadata. Check
+// again at approval because pending proposals can predate the limit.
+function validateDocumentWrite(
+  context: RequestContext,
+  logicalPath: string,
+  content = '',
+): boolean {
+  const { format } = context.pathResolver.resolveDocumentPath(logicalPath);
+  if (format === 'html' && Buffer.byteLength(content, 'utf8') > MAX_HTML_BYTES) {
+    sendError(context.res, 413, {
+      code: 'validation_error',
+      message: 'HTML exceeds the 5 MiB limit.',
+    });
+    return false;
+  }
+  return true;
 }
 
 async function handlePutFile(context: RequestContext): Promise<void> {
@@ -536,7 +594,8 @@ async function handlePutFile(context: RequestContext): Promise<void> {
   const expectedEtag = requireOptionalString(body.etag, 'etag');
   const expectedLastModified = requireOptionalString(body.lastModified, 'lastModified');
 
-  const current = await loadFileFromContext(context, logicalPath);
+  if (!validateDocumentWrite(context, logicalPath, content)) return;
+  const current = await loadDocumentFromContext(context, logicalPath);
 
   if (expectedEtag && expectedEtag !== current.etag) {
     sendError(res, 409, {
@@ -554,8 +613,8 @@ async function handlePutFile(context: RequestContext): Promise<void> {
     return;
   }
 
-  await repository.updateMarkdownFile(logicalPath, content);
-  const updated = await loadFileFromContext(context, logicalPath);
+  await repository.updateDocumentFile(logicalPath, content);
+  const updated = await loadDocumentFromContext(context, logicalPath);
   await recordAudit(context, { action: 'update', path: logicalPath, etag: updated.etag });
   publishVaultEvent(context, { type: 'updated', path: logicalPath });
   sendJson(res, 200, { success: true, data: updated });
@@ -614,6 +673,8 @@ async function handlePatchFile(context: RequestContext): Promise<void> {
   const dryRun = requireBoolean(body.dryRun, 'dryRun') ?? false;
   const idempotencyKey = requireOptionalString(body.idempotencyKey, 'idempotencyKey')?.trim();
 
+  // A cached Markdown response cannot make an HTML patch valid.
+  context.pathResolver.resolveMarkdownPath(logicalPath);
   if (idempotencyKey) {
     const cached = patchIdempotency.get(idempotencyKey);
     if (cached) {
@@ -669,6 +730,8 @@ async function handlePatchFile(context: RequestContext): Promise<void> {
       encoding: 'utf-8',
       lastModified: current.lastModified,
       etag: current.etag,
+      format: current.format,
+      mimeType: current.mimeType,
       ...(findNoteId(nextContent) ? { id: findNoteId(nextContent) as string } : {}),
       dryRun: true,
     };
@@ -701,8 +764,9 @@ async function handlePostFile(context: RequestContext): Promise<void> {
   const logicalPath = requireString(body.path, 'path');
   const content = requireOptionalString(body.content, 'content') ?? '';
 
+  if (!validateDocumentWrite(context, logicalPath, content)) return;
   try {
-    await repository.createMarkdownFile(logicalPath, content);
+    await repository.createDocumentFile(logicalPath, content);
   } catch (error: unknown) {
     if (error instanceof StoragePathError && error.message === 'File already exists') {
       sendError(res, 409, { code: 'conflict', message: error.message });
@@ -712,7 +776,7 @@ async function handlePostFile(context: RequestContext): Promise<void> {
     throw error;
   }
 
-  const created = await loadFileFromContext(context, logicalPath);
+  const created = await loadDocumentFromContext(context, logicalPath);
   await recordAudit(context, { action: 'create', path: logicalPath, etag: created.etag });
   publishVaultEvent(context, { type: 'created', path: logicalPath });
   sendJson(res, 201, { success: true, data: created });
@@ -729,26 +793,42 @@ async function handlePostDir(context: RequestContext): Promise<void> {
   sendJson(res, 201, { success: true, data: { path: logicalPath } });
 }
 
+async function checkPathEtag(
+  context: RequestContext,
+  logicalPath: string,
+  etag: string,
+): Promise<boolean> {
+  const current = await loadDocumentFromContext(context, logicalPath);
+  if (current.etag === etag) return true;
+  sendError(context.res, 409, {
+    code: 'stale_write',
+    message: 'The file has changed since it was read.',
+  });
+  return false;
+}
+
 async function handlePatchPath(context: RequestContext): Promise<void> {
   const { req, res, pathResolver } = context;
   const body = await readJsonBody<Record<string, unknown>>(req);
   const fromPath = requireString(body.fromPath, 'fromPath');
   const toPath = requireString(body.toPath, 'toPath');
 
-  const sourceCandidatePath = pathResolver.resolvePath(fromPath);
-  const sourceStat = await fs.stat(sourceCandidatePath);
+  const sourceAbsolutePath = pathResolver.resolvePath(fromPath);
+  const sourceStat = await fs.stat(sourceAbsolutePath);
+  const destinationAbsolutePath = pathResolver.resolvePath(toPath);
 
-  let sourceAbsolutePath = sourceCandidatePath;
-  let destinationAbsolutePath = pathResolver.resolvePath(toPath);
-
-  if (sourceStat.isDirectory()) {
-    sourceAbsolutePath = sourceCandidatePath;
-    destinationAbsolutePath = pathResolver.resolvePath(toPath);
-  } else if (sourceStat.isFile()) {
-    sourceAbsolutePath = pathResolver.resolveMarkdownPath(fromPath);
-    destinationAbsolutePath = pathResolver.resolveMarkdownPath(toPath);
-  } else {
-    throw new StoragePathError('Only directories and .md files can be moved');
+  let format: DocumentFormat | undefined;
+  if (sourceStat.isFile()) {
+    format = pathResolver.resolveDocumentPath(fromPath).format;
+    if (format === 'markdown') {
+      pathResolver.resolveMarkdownPath(toPath);
+    } else if (pathResolver.resolveDocumentPath(toPath).format !== format) {
+      throw new StoragePathError('Cannot move a document across formats');
+    }
+    const etag = requireOptionalString(body.etag, 'etag');
+    if (etag && !(await checkPathEtag(context, fromPath, etag))) return;
+  } else if (!sourceStat.isDirectory()) {
+    throw new StoragePathError('Only directories and documents can be moved');
   }
 
   try {
@@ -771,7 +851,12 @@ async function handlePatchPath(context: RequestContext): Promise<void> {
   publishVaultEvent(context, { type: 'moved', path: fromPath, toPath });
   sendJson(res, 200, {
     success: true,
-    data: { fromPath, toPath },
+    // MCP asks for the actual file format. A folder may also end in .html.
+    data: {
+      fromPath,
+      toPath,
+      format: context.url.searchParams.get('includeFormat') === '1' ? format : undefined,
+    },
   });
 }
 
@@ -785,10 +870,19 @@ async function handleDeletePath(context: RequestContext): Promise<void> {
     throw new Error('DELETE /api/path does not accept a request body');
   }
 
-  await repository.deletePath(logicalPath, { recursive });
+  const etag = url.searchParams.get('etag');
+  if (etag && !(await checkPathEtag(context, logicalPath, etag))) return;
+  const format = await repository.deletePath(logicalPath, { recursive });
   await recordAudit(context, { action: 'delete', path: logicalPath });
   publishVaultEvent(context, { type: 'deleted', path: logicalPath });
-  sendJson(res, 200, { success: true, data: { path: logicalPath, deleted: true } });
+  sendJson(res, 200, {
+    success: true,
+    data: {
+      path: logicalPath,
+      deleted: true,
+      format: url.searchParams.get('includeFormat') === '1' ? format : undefined,
+    },
+  });
 }
 
 const DEFAULT_SEARCH_LIMIT = 50;
@@ -803,9 +897,7 @@ async function handleSearch({ res, url, vaultIndex }: RequestContext): Promise<v
     throw new Error('"q" or "tag" is required');
   }
 
-  // Read from the cached index instead of the disk each query; behavior is
-  // identical (same corpus, same order) but it doesn't re-read the whole vault.
-  const documents = await vaultIndex.getDocuments();
+  const documents = await vaultIndex.getSearchDocuments();
   const tagLower = tag.toLowerCase();
 
   let matches: SearchMatch[];
@@ -821,13 +913,22 @@ async function handleSearch({ res, url, vaultIndex }: RequestContext): Promise<v
   } else {
     // Tag-only search: every note carrying the tag, with no ranking signal.
     matches = [];
-    for (const { path: filePath, content } of documents) {
+    for (const { path: filePath, content, format } of documents) {
+      if (format === 'html') continue;
       const note = parseNote(content);
       if (!note.tags.some((noteTag) => noteTag.toLowerCase() === tagLower)) {
         continue;
       }
       const name = filePath.split('/').pop() ?? filePath;
-      matches.push({ path: filePath, name, score: 1, snippet: '', line: 0, tags: note.tags });
+      matches.push({
+        path: filePath,
+        format,
+        name,
+        score: 1,
+        snippet: '',
+        line: 0,
+        tags: note.tags,
+      });
     }
   }
 
@@ -930,13 +1031,10 @@ const HYBRID_CHUNK_OVERSAMPLE = 4;
  * its response) and `/api/hybrid-search` (which feeds it into RRF), so the two
  * endpoints can never drift on how they score keyword relevance.
  */
-function rankByText(
-  documents: readonly { path: string; content: string }[],
-  query: string,
-): SearchMatch[] {
+function rankByText(documents: readonly SearchDocument[], query: string): SearchMatch[] {
   const matches: SearchMatch[] = [];
-  for (const { path: filePath, content } of documents) {
-    const note = parseNote(content);
+  for (const { path: filePath, content, format } of documents) {
+    const note = format === 'html' ? { body: content, tags: [] } : parseNote(content);
     const name = filePath.split('/').pop() ?? filePath;
     const textMatch = findTextMatch(note.body, query);
     const nameMatches = name.toLowerCase().includes(query.toLowerCase());
@@ -945,6 +1043,7 @@ function rankByText(
     }
     matches.push({
       path: filePath,
+      format,
       name,
       score: (textMatch?.count ?? 0) + (nameMatches ? 1 : 0),
       snippet: textMatch?.snippet ?? '',
@@ -987,7 +1086,7 @@ async function handleHybridSearch({ res, url, vaultIndex }: RequestContext): Pro
     throw new Error('"q" is required');
   }
 
-  const documents = await vaultIndex.getDocuments();
+  const documents = await vaultIndex.getSearchDocuments();
 
   // Lexical ranking: notes ordered by full-text + filename match.
   const lexical = rankByText(documents, query).slice(0, HYBRID_CANDIDATE_LIMIT);
@@ -1022,19 +1121,23 @@ async function handleHybridSearch({ res, url, vaultIndex }: RequestContext): Pro
     const lex = lexicalByPath.get(item.key);
     const sem = bestChunk.get(item.key);
     const content = contentByPath.get(item.key) ?? '';
+    const format = lex?.format ?? sem!.format;
     const semSnippet = sem ? sem.text.replace(/\s+/g, ' ').trim().slice(0, 200) : '';
     const useLexicalSnippet = Boolean(lex?.snippet);
     // Prefer the exact lexical line, then the semantic chunk; fall back to the
     // note's first line so a filename-only hit never renders a blank preview.
-    const snippet = (useLexicalSnippet ? lex!.snippet : semSnippet) || firstBodyLine(content);
+    const snippet =
+      (useLexicalSnippet ? lex!.snippet : semSnippet) ||
+      (format === 'html' ? content.split('\n', 1)[0].slice(0, 200) : firstBodyLine(content));
     return {
       path: item.key,
+      format,
       name: item.key.split('/').pop() ?? item.key,
       score: Number(item.score.toFixed(4)),
       snippet,
       ...(!useLexicalSnippet && sem?.heading ? { heading: sem.heading } : {}),
       line: lex?.line ?? 0,
-      tags: lex?.tags ?? parseNote(content).tags,
+      tags: lex?.tags ?? (format === 'html' ? [] : parseNote(content).tags),
       sources: item.sources as ('text' | 'semantic')[],
     };
   });
@@ -1049,7 +1152,7 @@ const NEIGHBOR_EXCERPT_CHARS = 280;
 
 /** Build focus-note + backlink neighbor passages for a context bundle. */
 function buildContextNeighbors(
-  documents: readonly { path: string; content: string }[],
+  documents: readonly SearchDocument[],
   focusPath: string,
 ): ContextCandidate[] {
   const neighbors: ContextCandidate[] = [];
@@ -1058,7 +1161,7 @@ function buildContextNeighbors(
   // matches (de-duped away); the rest provide surrounding context.
   const focusDoc = documents.find((doc) => doc.path === focusPath);
   if (focusDoc) {
-    for (const chunk of chunkNote(focusPath, focusDoc.content).slice(0, FOCUS_CHUNK_LIMIT)) {
+    for (const chunk of chunkDocument(focusDoc).slice(0, FOCUS_CHUNK_LIMIT)) {
       neighbors.push({
         path: focusPath,
         ...(chunk.heading ? { heading: chunk.heading } : {}),
@@ -1070,8 +1173,10 @@ function buildContextNeighbors(
 
   // Notes that link to the focus note, each as a short excerpt — the neighbor
   // graph around the note the agent is centered on.
-  const allPaths = documents.map((doc) => doc.path);
-  for (const doc of documents) {
+  if (focusDoc?.format === 'html') return neighbors;
+  const notes = documents.filter((doc) => doc.format === 'markdown');
+  const allPaths = notes.map((doc) => doc.path);
+  for (const doc of notes) {
     if (doc.path === focusPath) {
       continue;
     }
@@ -1117,7 +1222,7 @@ async function handleGetContext({ res, url, vaultIndex }: RequestContext): Promi
 
   // (2) When focused on a note, add it + its backlinks as neighbor context.
   const neighbors = focusPath
-    ? buildContextNeighbors(await vaultIndex.getDocuments(), focusPath)
+    ? buildContextNeighbors(await vaultIndex.getSearchDocuments(), focusPath)
     : undefined;
 
   // (3) De-dupe + pack within the token budget (pure, tested in @repo/shared).
@@ -1162,7 +1267,7 @@ async function handleThink(context: RequestContext): Promise<void> {
       ? Math.floor(budgetParam)
       : DEFAULT_THINK_BUDGET;
 
-  const documents = await vaultIndex.getDocuments();
+  const documents = await vaultIndex.getSearchDocuments();
 
   // Hybrid match selection: fuse lexical + semantic by rank, then bring in each
   // fused note's full passage text (the semantic chunk, or — for a lexical-only
@@ -1187,7 +1292,7 @@ async function handleThink(context: RequestContext): Promise<void> {
     { keys: [...bestChunk.keys()], label: 'semantic' },
   ]);
 
-  const contentByPath = new Map(documents.map((doc) => [doc.path, doc.content]));
+  const documentsByPath = new Map(documents.map((doc) => [doc.path, doc]));
   const matches: ContextCandidate[] = [];
   for (const item of fused.slice(0, THINK_MATCH_LIMIT)) {
     const sem = bestChunk.get(item.key);
@@ -1205,7 +1310,8 @@ async function handleThink(context: RequestContext): Promise<void> {
     // not count toward coverage *strength* (`gaps.weakCoverage` / `topScore`).
     // Its terms still register as covered via `uncoveredTerms`, so a pure
     // keyword hit can read as "weak coverage" yet leave no term uncovered.
-    const lead = chunkNote(item.key, contentByPath.get(item.key) ?? '')[0];
+    const doc = documentsByPath.get(item.key);
+    const lead = doc && chunkDocument(doc)[0];
     if (lead?.text) {
       matches.push({
         path: item.key,
@@ -1315,6 +1421,7 @@ async function handleCreateProposal(context: RequestContext): Promise<void> {
     throw new Error('"content" is required for create and update proposals');
   }
 
+  if (!validateDocumentWrite(context, logicalPath, content)) return;
   const proposal = await proposalStore.create({
     actor,
     action,
@@ -1367,20 +1474,21 @@ async function handleProposalStats({ res, proposalStore }: RequestContext): Prom
 async function applyProposal(context: RequestContext, proposal: EditProposal): Promise<void> {
   const { repository, res } = context;
 
-  if (proposal.action === 'delete') {
-    // Share the stale-write contract with `update`: don't delete a file that
-    // materially changed since the proposal was made.
-    if (proposal.baseEtag) {
-      const current = await loadFileFromContext(context, proposal.path);
-      if (proposal.baseEtag !== current.etag) {
-        sendError(res, 409, {
-          code: 'stale_write',
-          message:
-            'The file changed since this proposal was created; re-propose against the latest.',
-        });
-        throw new ProposalAborted();
-      }
+  if (!validateDocumentWrite(context, proposal.path, proposal.content)) throw new ProposalAborted();
+
+  if (proposal.action !== 'create') {
+    // Both destructive actions must target the reviewed version of a file.
+    const current = await loadDocumentFromContext(context, proposal.path);
+    if (proposal.baseEtag && proposal.baseEtag !== current.etag) {
+      sendError(res, 409, {
+        code: 'stale_write',
+        message: 'The file changed since this proposal was created; re-propose against the latest.',
+      });
+      throw new ProposalAborted();
     }
+  }
+
+  if (proposal.action === 'delete') {
     await repository.deletePath(proposal.path, { recursive: false });
     await recordAuditAs(context, proposal.actor, { action: 'delete', path: proposal.path });
     publishVaultEvent(context, { type: 'deleted', path: proposal.path, actor: proposal.actor });
@@ -1391,7 +1499,7 @@ async function applyProposal(context: RequestContext, proposal: EditProposal): P
 
   if (proposal.action === 'create') {
     try {
-      await repository.createMarkdownFile(proposal.path, content);
+      await repository.createDocumentFile(proposal.path, content);
     } catch (error: unknown) {
       if (error instanceof StoragePathError && error.message === 'File already exists') {
         sendError(res, 409, { code: 'conflict', message: error.message });
@@ -1400,19 +1508,10 @@ async function applyProposal(context: RequestContext, proposal: EditProposal): P
       throw error;
     }
   } else {
-    // update — reject if the file changed since the proposal was based on it.
-    const current = await loadFileFromContext(context, proposal.path);
-    if (proposal.baseEtag && proposal.baseEtag !== current.etag) {
-      sendError(res, 409, {
-        code: 'stale_write',
-        message: 'The file changed since this proposal was created; re-propose against the latest.',
-      });
-      throw new ProposalAborted();
-    }
-    await repository.updateMarkdownFile(proposal.path, content);
+    await repository.updateDocumentFile(proposal.path, content);
   }
 
-  const updated = await loadFileFromContext(context, proposal.path);
+  const updated = await loadDocumentFromContext(context, proposal.path);
   await recordAuditAs(context, proposal.actor, {
     action: proposal.action,
     path: proposal.path,
@@ -1844,6 +1943,8 @@ export async function handleFileRoutes(
     await executeHandler(context, handleGetTree);
     return { handled: true };
   }
+
+  if (await routeAsset(context, executeHandler)) return { handled: true };
 
   if (req.method === 'GET' && url.pathname === '/api/file') {
     await executeHandler(context, handleGetFile);

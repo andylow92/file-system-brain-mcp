@@ -7,18 +7,30 @@ import {
   type KeyboardEvent,
   type PropsWithChildren,
 } from 'react';
-import type { FileNode } from '@repo/shared';
+import { documentFormatForPath, type FileNode } from '@repo/shared';
 import type { LiveStatus } from '../hooks/useVaultEvents';
 import { AuthSettingsDialog } from './AuthSettingsDialog';
+import { FolderGallery } from './FolderGallery';
 import { ModalDialog } from './ModalDialog';
 import { SettingsDialog } from './SettingsDialog';
 
 const ROOT_DROP_KEY = '__root__';
 
+/** The source stays read-only in the viewer. Tree operations are available. */
+const HTML_READ_ONLY = 'HTML source is read-only in the viewer';
+
+function isHtmlFile(node: FileNode | undefined): boolean {
+  return Boolean(
+    node && !node.isDirectory && (node.format ?? documentFormatForPath(node.path)) === 'html',
+  );
+}
+
 interface GlobalLayoutProps extends PropsWithChildren {
   tree: FileNode[];
   treeLoading?: boolean;
   selectedFilePath?: string;
+  galleryPath?: string;
+  onSelectFolder?: (path?: string) => void;
   isDirty?: boolean;
   /** Live-connection state for the unobtrusive activity indicator. */
   liveStatus?: LiveStatus;
@@ -253,6 +265,8 @@ export function GlobalLayout({
   children,
   treeLoading = false,
   selectedFilePath,
+  galleryPath,
+  onSelectFolder,
   isDirty = false,
   liveStatus,
   onSelectFile,
@@ -318,12 +332,9 @@ export function GlobalLayout({
     });
   }, [visibleFlatTree, collapsedFolders]);
 
-  const breadcrumbs = useMemo(() => {
-    if (!selectedFilePath) {
-      return [];
-    }
-    return selectedFilePath.split('/').filter(Boolean);
-  }, [selectedFilePath]);
+  const gallery = galleryPath ? findNode(galleryPath) : undefined;
+  const displayedPath = gallery?.path ?? selectedFilePath;
+  const breadcrumbs = displayedPath?.split('/').filter(Boolean) ?? [];
 
   const pendingDeleteNode = pendingDeletePath
     ? flatTree.find((entry) => entry.node.path === pendingDeletePath)?.node
@@ -583,10 +594,15 @@ export function GlobalLayout({
   }
 
   useEffect(() => {
-    if (selectedFilePath) {
-      setSelectedPath(selectedFilePath);
+    // The main panel scrolls with the page. A different folder starts at its first row.
+    if (galleryPath && window.scrollY > 0) window.scrollTo(0, 0);
+  }, [galleryPath]);
+
+  useEffect(() => {
+    if (displayedPath) {
+      setSelectedPath(displayedPath);
     }
-  }, [selectedFilePath]);
+  }, [displayedPath]);
 
   useEffect(() => {
     if (!tree.length) {
@@ -667,6 +683,8 @@ export function GlobalLayout({
     const target = flatTree.find((entry) => entry.node.path === path)?.node;
     if (target?.isDirectory) {
       toggleFolder(path);
+      onSelectFolder?.(path);
+      setIsMobileSidebarOpen(false);
     } else if (target) {
       await onSelectFile(path);
       setIsMobileSidebarOpen(false);
@@ -845,6 +863,9 @@ export function GlobalLayout({
   }
 
   const hasSelection = !!selectedPath;
+  const openFileIsHtml = selectedFilePath
+    ? documentFormatForPath(selectedFilePath) === 'html'
+    : false;
 
   return (
     <div className="app-shell">
@@ -865,7 +886,7 @@ export function GlobalLayout({
             <img src="/logo.svg" alt="fsbrain" className="brand-logo" />
           </div>
         </div>
-        <nav className="breadcrumbs" aria-label="Current file">
+        <nav className="breadcrumbs" aria-label={gallery ? 'Current folder' : 'Current file'}>
           {breadcrumbs.length === 0 ? (
             <span className="breadcrumb-empty">No file selected</span>
           ) : (
@@ -910,9 +931,15 @@ export function GlobalLayout({
           >
             <IconShield />
           </button>
-          <span className={isDirty ? 'topbar-status is-dirty' : 'topbar-status'}>
-            {isDirty ? 'Unsaved' : 'Saved'}
-          </span>
+          {openFileIsHtml ? (
+            <span className="topbar-status is-readonly" title={HTML_READ_ONLY}>
+              Read-only
+            </span>
+          ) : (
+            <span className={isDirty ? 'topbar-status is-dirty' : 'topbar-status'}>
+              {isDirty ? 'Unsaved' : 'Saved'}
+            </span>
+          )}
           {/* Labeled on purpose: a bare 16px muted glyph read as decoration and
               was missed entirely. */}
           <button
@@ -931,8 +958,8 @@ export function GlobalLayout({
             type="button"
             className="save-button topbar-save"
             onClick={() => void handleTopSave()}
-            disabled={!isDirty}
-            title="Save (⌘S)"
+            disabled={!isDirty || openFileIsHtml}
+            title={openFileIsHtml ? HTML_READ_ONLY : 'Save (⌘S)'}
           >
             Save
             <kbd className="save-kbd" aria-hidden="true">
@@ -1139,11 +1166,24 @@ export function GlobalLayout({
                         }
 
                         const isExpanded = node.isDirectory && !collapsedFolders.has(node.path);
+                        const isHtml = isHtmlFile(node);
 
                         const icon = node.isDirectory ? (
                           <span className="tree-icon tree-icon-folder" aria-hidden="true">
                             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
                               <path d="M1.75 3A1.75 1.75 0 0 0 0 4.75v6.5C0 12.216.784 13 1.75 13h12.5A1.75 1.75 0 0 0 16 11.25V5.75A1.75 1.75 0 0 0 14.25 4H8.5L7.057 2.557A1.5 1.5 0 0 0 5.997 2H1.75A1.75 1.75 0 0 0 0 3.75v.31C.495 3.388 1.083 3 1.75 3z" />
+                            </svg>
+                          </span>
+                        ) : isHtml ? (
+                          <span className="tree-icon tree-icon-html" aria-hidden="true">
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                              <path
+                                d="M5.25 4.5 1.75 8l3.5 3.5M10.75 4.5l3.5 3.5-3.5 3.5M9.25 2.75l-2.5 10.5"
+                                stroke="currentColor"
+                                strokeWidth="1.4"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              />
                             </svg>
                           </span>
                         ) : (
@@ -1164,7 +1204,7 @@ export function GlobalLayout({
                               tabIndex={selectedPath === node.path ? 0 : -1}
                               className="tree-item-row"
                               style={{ paddingLeft: `${depth * 14 + 6}px` }}
-                              draggable={true}
+                              draggable
                               onDragStart={(event) => handleItemDragStart(event, node.path)}
                               onDragEnd={handleItemDragEnd}
                               onDragEnter={(event) => handleItemDragOver(event, node)}
@@ -1175,11 +1215,13 @@ export function GlobalLayout({
                               onKeyDown={(event) => {
                                 if (event.key === 'Enter' || event.key === ' ') {
                                   event.preventDefault();
+                                  event.stopPropagation();
                                   void selectNode(node.path);
                                 }
                               }}
                               data-path={node.path}
                               data-kind={node.isDirectory ? 'directory' : 'file'}
+                              data-format={isHtml ? 'html' : undefined}
                             >
                               <span
                                 className="tree-drag-handle"
@@ -1211,6 +1253,11 @@ export function GlobalLayout({
                               )}
                               {icon}
                               <span className="tree-label">{node.name}</span>
+                              {isHtml ? (
+                                <span className="tree-badge" title="HTML document">
+                                  HTML
+                                </span>
+                              ) : null}
                             </div>
                           </li>
                         );
@@ -1230,7 +1277,18 @@ export function GlobalLayout({
             onClick={closeMobileSidebar}
           />
         ) : null}
-        <main className="right-panel">{children}</main>
+        <main className="right-panel">
+          {gallery?.isDirectory ? (
+            <FolderGallery
+              key={gallery.path}
+              folder={gallery}
+              onOpen={onSelectFile}
+              onClose={() => onSelectFolder?.()}
+            />
+          ) : (
+            children
+          )}
+        </main>
       </div>
 
       <div className="toast-stack" aria-live="polite" aria-label="Notifications">

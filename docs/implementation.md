@@ -5,7 +5,7 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-20 (Optional SPIFFE auth and MCP startup hardening)_
+_Last updated: 2026-12-24 (standalone favicon)_
 
 > **Latest change.** [Optional SPIFFE auth](distributed-auth.md) supports
 > JWT-SVIDs and mTLS with per-request access rules. Unmatched identities
@@ -20,15 +20,58 @@ _Last updated: 2026-12-20 (Optional SPIFFE auth and MCP startup hardening)_
 > live embedding evaluation skipped). Loopback checks also verified HTTPS
 > JWKS, bearer rotation and hot reload of server and client certificates.
 
-> **Previous change.** **Removed the RocketReach prospect-research integration.**
+> **Standalone favicon** (#126). Browser tabs now use a square
+> `apps/web/public/favicon.svg`: only the two-tone brain from the logo, redrawn
+> to stay recognizable at 16 × 16 on light and dark tab bars. The full
+> `logo.svg` (name and tagline) stays in the app header and README.
+
+> **HTML documents + contextual tab accents** (#112). `.html` / `.htm` files
+> sit beside markdown as a presentation format. One extension→format map (`@repo/shared`
+> `documents.ts` — `documentFormatForPath`, `mimeTypeForFormat`) drives the API,
+> MCP, and web. **API:** `GET /api/tree` lists HTML with `FileNode.format`
+> (`markdown` | `html`); `GET /api/file` reads it verbatim through the new
+> `resolveDocumentPath` (same normalisation, root confinement, and hidden-path
+> rules as markdown) and every read now carries `format` + `mimeType` (HTML never
+> gets an `id`). Block reads and `PATCH /api/file` reject HTML with `400`.
+> Markdown notes can link to HTML (H5). Only Markdown supplies outgoing links,
+> note IDs, skills and feedback. H3 adds extracted HTML text to retrieval.
+> The watcher emits HTML events, so out-of-band edits refresh the open preview. **MCP:** new `list_documents` (28th tool) returns
+> `{ documents: [{ path, format, mimeType }] }`; `list_notes` output is unchanged
+> (markdown only); `read_note` reads HTML verbatim. **Web:** HTML renders in an
+> `<iframe sandbox="" srcdoc>` (opaque origin; no scripts, forms, popups,
+> navigation) whose document starts with a no-network CSP; a light, pure
+> sanitiser (`apps/web/src/html/sandbox.ts` — `buildSandboxedSrcdoc`, also
+> recursing into `<template>` content) strips scripts/handlers/`<link>`/`<base>`/
+> `meta http-equiv`/`javascript:` URLs, drops SVG animation (SMIL `set` /
+> `animate*`) that would rewrite a link's `href` / `target` after pinning, and
+> retargets links so a click can't navigate the frame. `HtmlPreviewPane` adds a
+> read-only Source view and a raw-source fallback; Split/Edit stay visible but `aria-disabled` with a
+> Read-only chip. The tree shows an HTML icon and badge. The top bar reads
+> Read-only. **Tabs:** WAI-ARIA tabs with
+> manual activation (roving tabindex, arrows/Home/End, Enter/Space,
+> `tabpanel`), and each `data-tab` maps to an application-owned `--color-tab-*`
+> accent (both themes, ≥ 3:1 on the tab bar, pairwise distinct — enforced by
+> `tabAccents.test.ts`), spent only on the active indicator; declared in
+> `PRODUCT.md`. **Browser proof:** `npm run test:browser` (Playwright 1.63.0,
+> real Chromium; in CI after `npm test`) shows a previewed document can't run
+> scripts, reach app state/storage/cookies/APIs, submit forms, open popups,
+> navigate the app, or make any request — with and without the sanitiser — and
+> that styled reports keep their own design, swap cleanly, and never leak styles,
+> in light and dark. Tests: `apps/api` `__tests__/documents.test.ts`,
+> `routes/htmlDocuments.test.ts`, path-resolver/repository/watcher cases; `apps/mcp`
+> fresh-clone e2e; `apps/web` `sandbox.test.ts`, `HtmlPreviewPane.test.tsx`,
+> `FileViewerTabs.test.tsx`, `tabAccents.test.ts`, App/GlobalLayout cases, and
+> `browser/htmlSandbox.browser.test.ts`.
+
+> **2026-12-18.** **Removed the RocketReach prospect-research integration.**
 > It was the only thing in the `integrations` layer, so the whole layer went with
 > it: the `/api/integrations/*` routes, the RocketReach HTTPS client, and the
 > `.fsbrain/integrations.json` settings store (`apps/api`); the opt-in
 > `rocketreach_*` MCP tools and their startup probe (`apps/mcp`);
 > `integrations.ts` (`@repo/shared`); and the web RocketReach settings panel.
 > The Settings dialog now renders the OpenRouter (AI formatting) panel directly,
-> with no tab bar. The 27 core MCP tools and the outreach feedback loop
-> (`run_feedback`) are unchanged. Vaults that had RocketReach enabled keep a
+> with no tab bar. The 27 core MCP tools at the time and the outreach feedback loop
+> (`run_feedback`) were unchanged. Vaults that had RocketReach enabled keep a
 > leftover `.fsbrain/integrations.json` holding the API key in plain text
 > (owner-only permissions). Nothing reads or deletes it any more, so remove it by
 > hand. Any generated `prospects/*.md` notes are user data and stay in place.
@@ -37,7 +80,9 @@ _Last updated: 2026-12-20 (Optional SPIFFE auth and MCP startup hardening)_
 > change). The README now opens with an animated SVG walkthrough of the web UI
 > (`docs/assets/ui-tour.svg`: Preview → ⌘K hybrid search → Graph → approving a
 > proposal in Review → live Activity). It is plain shapes plus CSS keyframes with
-> no script, so it animates inside GitHub's `<img>`. Below it is a click-to-expand
+> no script, so it animates inside GitHub's `<img>`. A separate inline animation
+> (`docs/assets/html-preview.svg`) shows the [June deliveries report](skills/html-report.md)
+> switching from Fit to Phone 390 and back. Below the two demos is a click-to-expand
 > gallery of real screenshots (`docs/assets/screenshots/*.jpg`, taken from
 > `npm run dev:web` on a sample vault) and a **Project status** table that
 > summarizes this file (shipped / opt-in / Phase 1 / not built, plus what's next).
@@ -415,6 +460,44 @@ target, type? } }`) using the same link extraction (`extractWikilinks` +
 
 ---
 
+## H5 — Wikilinks to HTML reports
+
+Markdown links such as `[[reports/q3.html|Results]]` open the isolated preview
+with Backlinks. HTML requires an explicit `.html` or `.htm` extension. Only
+linked reports appear in the graph, as square leaves with `format: 'html'`.
+Graph and maintenance use HTML paths from the cached index without parsing
+their contents. Maintenance flags missing HTML targets without proposing stubs.
+As with Markdown, a rename refreshes resolution and leaves link text unchanged.
+
+Coverage includes `markdown.test.ts`, `graph.test.ts`, `maintenance.test.ts`,
+`htmlDocuments.test.ts`, `App.test.tsx`, `GraphView.test.tsx` and
+`htmlSandbox.browser.test.ts`.
+
+## H3 — Searchable HTML reports
+
+`VaultIndex.getSearchDocuments()` includes HTML titles, headings and text extracted
+by `packages/shared/src/htmlText.ts`. HTML events invalidate the cache. TF-IDF and
+opt-in embeddings use the same sections. Text, semantic and hybrid hits,
+context items and `think` citations carry `format`. HTML citations have no block
+anchor. The quick-switcher labels HTML hits and opens them through the existing
+viewer. `getDocuments()` keeps Markdown-only consumers separate.
+
+Coverage includes `htmlText.test.ts`, `htmlDocuments.test.ts`,
+`retrievalEngine.test.ts`, the extended golden retrieval fixture and `App.test.tsx`.
+
+## H2 — HTML writes and review
+
+The API and MCP support creating, replacing, moving, renaming, and deleting
+`.html` and `.htm` documents. Writes retain actor attribution, audit entries,
+live events, and optional etag checks. Moves preserve format. HTML source over
+5 MiB of UTF-8 returns 413 on direct writes, proposal filing, and approval.
+Human approval checks `baseEtag` on updates and deletes. Prefer `propose_edit`
+for human-facing reports. Review shows sandboxed previews with the source
+comparison. The tree supports drag, rename, and delete. The viewer stays read-only.
+
+Coverage includes `htmlDocuments.test.ts`, `events.test.ts`, `freshClone.test.ts`,
+`GlobalLayout.test.tsx`, `ReviewPanel.test.tsx`, and `htmlSandbox.browser.test.ts`.
+
 ## 1. Vision
 
 A **local-first markdown workspace** that doubles as a **shared brain**:
@@ -434,8 +517,9 @@ real rendering) and _agent-brain_ (machine API, retrieval, provenance).
 ```
 apps/web (React + Vite)          apps/api (Node HTTP)             packages/shared
   GlobalLayout / FileTreeSidebar   /api/tree     list dir tree      FileNode, Api* contracts
-  FileViewerTabs (Prev|Edit|Split| /api/file     read/create/update markdown.ts (links/tags,
-    Activity|Review|Graph)         /api/file PATCH  granular edits    typed `rel:` aliases)
+  FileViewerTabs (Prev|Src|Split|  /api/file     read/write md+html  markdown.ts (links/tags,
+    Edit|Activity|Review|Graph)    PATCH granular (md only)          typed `rel:` aliases)
+  HtmlPreviewPane + html/sandbox   (HTML: sandboxed srcdoc iframe)  documents.ts (md|html format)
   MarkdownPreviewPane (react-      /api/dir      create folder      patch.ts (append/prepend/
     markdown: GFM/math/highlight   /api/path     move / delete       replace_section/_block,
     + wikilinks + ^block-anchors)  /api/backlinks        link graph    ensure_id)
@@ -455,7 +539,7 @@ apps/web (React + Vite)          apps/api (Node HTTP)             packages/share
                                    index/ (VaultIndex: cached chunks+IDF,            (buildSemanticIndex,
                                            EventBus-invalidated, lazy rebuild)        queryRankedChunks)
 
-apps/mcp (MCP stdio server, 27 tools) — exposes the vault to agents: list/read/
+apps/mcp (MCP stdio server, 28 tools) — exposes the vault to agents: list/list_documents/read/
   create/update/patch/search/semantic_search/hybrid_search/get_context/think/
   backlinks/get_graph/schema_pack/recent_activity/move/delete plus read_block,
   get_block_anchors, propose_edit + list_proposals + run_maintenance +
@@ -487,55 +571,99 @@ Key facts an agent must know:
 
 ## 3. Current capabilities (grounded in code)
 
-| Capability                                  | Status | Notes                                                                                                       |
-| ------------------------------------------- | :----: | ----------------------------------------------------------------------------------------------------------- |
-| GitHub-style file tree + folders-first sort |   ✅   | `FileTreeSidebar`, `GlobalLayout`                                                                           |
-| Create / rename / move / delete (md + dirs) |   ✅   | `/api/file`, `/api/dir`, `/api/path`                                                                        |
-| Read / update with optimistic concurrency   |   ✅   | `etag` / `lastModified` in `handlePutFile`                                                                  |
-| Edit ↔ Preview tabs                         |   ✅   | `FileViewerTabs`; hard toggle (not live WYSIWYG)                                                            |
-| Path sandboxing inside `CONTENT_ROOT`       |   ✅   | `PathResolver`                                                                                              |
-| Sidebar filter by **filename**              |   ✅   | `filterQuery` — name/path only, not file contents                                                           |
-| "Fix Format" via OpenRouter                 |   ✅   | Client-side only (`openrouter/`)                                                                            |
-| `[[wikilinks]]` (clickable) + resolution    |   ✅   | `markdown.ts`, `remarkWikilinks`                                                                            |
-| Backlinks panel                             |   ✅   | `/api/backlinks`, `BacklinksPanel`                                                                          |
-| Frontmatter + `#tags` parsing               |   ✅   | `@repo/shared` `markdown.ts`; chips in preview                                                              |
-| Rich renderer (GFM, math, highlight)        |   ✅   | `react-markdown` + remark-gfm/math, rehype-katex                                                            |
-| Mermaid diagrams (fenced ` ```mermaid `)    |   ✅   | `MermaidDiagram` (lazy-imported); `pre` renderer routes mermaid fences to SVG, degrades to source           |
-| Full-text + tag search (Ctrl/Cmd-K)         |   ✅   | `/api/search`, `SearchDialog`                                                                               |
-| Semantic (relevance) search                 |   ✅   | `/api/semantic-search`, `semantic.ts` (TF-IDF); opt-in embeddings via `FSBRAIN_EMBEDDINGS`                  |
-| Pluggable retrieval engine (TF-IDF ↔ embed) |   ✅   | `index/retrievalEngine.ts`, `embeddings.ts`, `embeddings/`; env toggle + TF-IDF fallback                    |
-| Persisted embedding index (across restarts) |   ✅   | `embeddings/vectorStore.ts` → `.fsbrain/embeddings.json`; content-addressed, model-tagged, atomic           |
-| Hybrid retrieval (RRF fusion)               |   ✅   | `/api/hybrid-search`, `hybrid_search` tool, `hybrid.ts` (`reciprocalRankFusion`)                            |
-| `think` (cited answers + offline gaps)      |   ✅   | `/api/think`, `think` tool, `think.ts` (`assembleAnswerKit`)                                                |
-| Dream-cycle maintenance → proposals         |   ✅   | `/api/maintenance[/scan]`, `run_maintenance`, `maintenance.ts` (`scanVault`)                                |
-| Outreach feedback loop → proposals          |   ✅   | `/api/feedback[/scan]`, `run_feedback`, `feedback.ts` (`scanFeedback`)                                      |
-| Provenance / audit feed (Activity tab)      |   ✅   | `X-Actor`, `AuditLog`, `/api/audit`, `ActivityPanel`                                                        |
-| Agent-edit review/approval queue            |   ✅   | `/api/proposals`, `ProposalStore`, `ReviewPanel`                                                            |
-| Granular agent writes (append/prepend/      |   ✅   | `PATCH /api/file`, `patch.ts`, `patch_note` MCP tool                                                        |
-| section + idempotency + dry-run)            |        |                                                                                                             |
-| Block anchors (`^id`) + stable note ids     |   ✅   | `blocks.ts`, `noteId.ts`, `/api/block[-anchors]`                                                            |
-| Typed wikilinks (`[[T\|rel:supports]]`)     |   ✅   | `markdown.ts`, `Backlink.type`                                                                              |
-| Visual knowledge graph (Graph tab + API)    |   ✅   | `graph.ts`, `GET /api/graph`, `get_graph`, `GraphView`/`KnowledgeGraph`                                     |
-| **MCP server** (agent tools)                |   ✅   | `apps/mcp` (27 tools) — writes as `agent:mcp`                                                               |
-| Self-contained MCP launch (embedded API)    |   ✅   | `npm run start:agent` → bin `fsbrain-mcp`, see CONNECT.md                                                   |
-| Fresh-clone e2e MCP test (in `npm test`)    |   ✅   | `apps/mcp/src/__tests__/freshClone.test.ts`                                                                 |
-| Live layer (SSE + file watcher)             |   ✅   | `events/` EventBus + `fs.watch`, `GET /api/events`, `useVaultEvents`                                        |
-| Cached retrieval index (chunks+IDF, reused) |   ✅   | `index/vaultIndex.ts`, EventBus-invalidated; backs search + semantic                                        |
-| Context bundles (token-budgeted RAG)        |   ✅   | `GET /api/context`, `get_context` tool, `context.ts` (pure packing)                                         |
-| `npm run build` green (all workspaces)      |   ✅   | NodeNext `.js` imports + shared `rootDir`                                                                   |
-| Retrieval eval harness (recall floors)      |   ✅   | `retrievalEval.ts`, fixture + `routes/retrievalEval.test.ts` (in `npm test`)                                |
-| Optional SPIFFE auth                        |   ✅   | [Shared vault setup](distributed-auth.md), JWT-SVID and mTLS, human-only proposal resolution                |
-| CI (build + test + lint + format on PRs)    |   ✅   | `.github/workflows/ci.yml` — builds before testing the MCP bundle                                           |
-| Skill notes (procedural memory)             |   ✅   | `skills.ts`, `GET /api/skills`, `list_skills` tool; writes via proposals                                    |
-| Skill curator (report-only, Phase 1)        |   ✅   | `skillCurator.ts` (`curateSkills`), `GET /api/skills/curator`, `curate_skills` tool; shared `similarity.ts` |
-| Question log (demand-driven gaps)           |   ✅   | `questions.ts`, `questions.jsonl`, `GET /api/questions`, `recent_questions`                                 |
-| Review-queue learning (self-tuning)         |   ✅   | `proposalStats.ts`, `GET /api/proposals/stats`, `proposal_stats`; tunes the scan                            |
-| Freshness scoring (stale + load-bearing)    |   ✅   | `maintenance.ts` `stale` kind (mtime + inbound links) → report-only finding                                 |
-| Schema packs / typed page types             |   ✅   | `schema.ts` (`DEFAULT_SCHEMA_PACK`, `validateVault`); graph colour + `schema` finding + `GET /api/schema`   |
+| Capability                                    | Status | Notes                                                                                                       |
+| --------------------------------------------- | :----: | ----------------------------------------------------------------------------------------------------------- |
+| GitHub-style file tree + folders-first sort   |   ✅   | `FileTreeSidebar`, `GlobalLayout`                                                                           |
+| Create / rename / move / delete (docs + dirs) |   ✅   | `/api/file`, `/api/dir`, `/api/path`                                                                        |
+| Read / update with optimistic concurrency     |   ✅   | `etag` / `lastModified` in `handlePutFile`                                                                  |
+| Edit ↔ Preview tabs                           |   ✅   | `FileViewerTabs`; hard toggle (not live WYSIWYG); WAI-ARIA tabs, manual activation                          |
+| HTML documents and proposal previews (H2)     |   ✅   | `documents.ts`, `resolveDocumentPath`, `HtmlPreviewPane` + `html/sandbox.ts`; `list_documents` tool         |
+| Contextual tab accents (per-tab tokens)       |   ✅   | `--color-tab-*` in `styles.css` (both themes, ≥ 3:1), `data-tab`; guarded by `tabAccents.test.ts`           |
+| Browser-level HTML isolation tests            |   ✅   | `npm run test:browser` — Playwright 1.63.0 / real Chromium, `apps/web/browser/` (CI step)                   |
+| Path sandboxing inside `CONTENT_ROOT`         |   ✅   | `PathResolver`                                                                                              |
+| Sidebar filter by **filename**                |   ✅   | `filterQuery` — name/path only, not file contents                                                           |
+| "Fix Format" via OpenRouter                   |   ✅   | Client-side only (`openrouter/`)                                                                            |
+| `[[wikilinks]]` (clickable) + resolution      |   ✅   | `markdown.ts`, `remarkWikilinks`                                                                            |
+| Backlinks panel                               |   ✅   | `/api/backlinks`, `BacklinksPanel`                                                                          |
+| Frontmatter + `#tags` parsing                 |   ✅   | `@repo/shared` `markdown.ts`; chips in preview                                                              |
+| Rich renderer (GFM, math, highlight)          |   ✅   | `react-markdown` + remark-gfm/math, rehype-katex                                                            |
+| Mermaid diagrams (fenced ` ```mermaid `)      |   ✅   | `MermaidDiagram` (lazy-imported); `pre` renderer routes mermaid fences to SVG, degrades to source           |
+| Full-text + tag search (Ctrl/Cmd-K)           |   ✅   | `/api/search`, `SearchDialog`                                                                               |
+| Semantic (relevance) search                   |   ✅   | `/api/semantic-search`, `semantic.ts` (TF-IDF); opt-in embeddings via `FSBRAIN_EMBEDDINGS`                  |
+| Pluggable retrieval engine (TF-IDF ↔ embed)   |   ✅   | `index/retrievalEngine.ts`, `embeddings.ts`, `embeddings/`; env toggle + TF-IDF fallback                    |
+| Persisted embedding index (across restarts)   |   ✅   | `embeddings/vectorStore.ts` → `.fsbrain/embeddings.json`; content-addressed, model-tagged, atomic           |
+| Hybrid retrieval (RRF fusion)                 |   ✅   | `/api/hybrid-search`, `hybrid_search` tool, `hybrid.ts` (`reciprocalRankFusion`)                            |
+| `think` (cited answers + offline gaps)        |   ✅   | `/api/think`, `think` tool, `think.ts` (`assembleAnswerKit`)                                                |
+| Dream-cycle maintenance → proposals           |   ✅   | `/api/maintenance[/scan]`, `run_maintenance`, `maintenance.ts` (`scanVault`)                                |
+| Outreach feedback loop → proposals            |   ✅   | `/api/feedback[/scan]`, `run_feedback`, `feedback.ts` (`scanFeedback`)                                      |
+| Provenance / audit feed (Activity tab)        |   ✅   | `X-Actor`, `AuditLog`, `/api/audit`, `ActivityPanel`                                                        |
+| Agent-edit review/approval queue              |   ✅   | `/api/proposals`, `ProposalStore`, `ReviewPanel`                                                            |
+| Granular agent writes (append/prepend/        |   ✅   | `PATCH /api/file`, `patch.ts`, `patch_note` MCP tool                                                        |
+| section + idempotency + dry-run)              |        |                                                                                                             |
+| Block anchors (`^id`) + stable note ids       |   ✅   | `blocks.ts`, `noteId.ts`, `/api/block[-anchors]`                                                            |
+| Typed wikilinks (`[[T\|rel:supports]]`)       |   ✅   | `markdown.ts`, `Backlink.type`                                                                              |
+| Visual knowledge graph (Graph tab + API)      |   ✅   | `graph.ts`, `GET /api/graph`, `get_graph`, `GraphView`/`KnowledgeGraph`                                     |
+| **MCP server** (agent tools)                  |   ✅   | `apps/mcp` (28 tools) — writes as `agent:mcp`                                                               |
+| Self-contained MCP launch (embedded API)      |   ✅   | `npm run start:agent` → bin `fsbrain-mcp`, see CONNECT.md                                                   |
+| Fresh-clone e2e MCP test (in `npm test`)      |   ✅   | `apps/mcp/src/__tests__/freshClone.test.ts`                                                                 |
+| Live layer (SSE + file watcher)               |   ✅   | `events/` EventBus + `fs.watch`, `GET /api/events`, `useVaultEvents`                                        |
+| Cached retrieval index (chunks+IDF, reused)   |   ✅   | `index/vaultIndex.ts`, EventBus-invalidated; backs search + semantic                                        |
+| Context bundles (token-budgeted RAG)          |   ✅   | `GET /api/context`, `get_context` tool, `context.ts` (pure packing)                                         |
+| `npm run build` green (all workspaces)        |   ✅   | NodeNext `.js` imports + shared `rootDir`                                                                   |
+| Retrieval eval harness (recall floors)        |   ✅   | `retrievalEval.ts`, fixture + `routes/retrievalEval.test.ts` (in `npm test`)                                |
+| Optional SPIFFE auth                          |   ✅   | [Shared vault setup](distributed-auth.md), JWT-SVID and mTLS, human-only proposal resolution                |
+| CI (build + test + lint + format on PRs)      |   ✅   | `.github/workflows/ci.yml` — builds before testing the MCP bundle                                           |
+| Skill notes (procedural memory)               |   ✅   | `skills.ts`, `GET /api/skills`, `list_skills` tool; writes via proposals                                    |
+| Skill curator (report-only, Phase 1)          |   ✅   | `skillCurator.ts` (`curateSkills`), `GET /api/skills/curator`, `curate_skills` tool; shared `similarity.ts` |
+| Question log (demand-driven gaps)             |   ✅   | `questions.ts`, `questions.jsonl`, `GET /api/questions`, `recent_questions`                                 |
+| Review-queue learning (self-tuning)           |   ✅   | `proposalStats.ts`, `GET /api/proposals/stats`, `proposal_stats`; tunes the scan                            |
+| Freshness scoring (stale + load-bearing)      |   ✅   | `maintenance.ts` `stale` kind (mtime + inbound links) → report-only finding                                 |
+| Schema packs / typed page types               |   ✅   | `schema.ts` (`DEFAULT_SCHEMA_PACK`, `validateVault`); graph colour + `schema` finding + `GET /api/schema`   |
 
 Legend: ✅ done · 🚧 in progress · ⬜ not started
 
 ---
+
+### HTML viewer controls (H1)
+
+`HtmlPreviewPane` offers native full screen on the app wrapper and remembers
+Fit, Desktop (1280px), Tablet (768px) or Phone (390px) in memory. The frame
+keeps its empty sandbox and no-network CSP. `html/meta.ts` reads the first
+title, description and theme colour from a detached document. The title falls
+back to the file name. Only the frame border and caption marker can use the
+colour, subject to 3:1 contrast in both themes using `src/contrast.ts`.
+Coverage includes `meta.test.ts`, `HtmlPreviewPane.test.tsx` and the bundled
+pane with the attack fixture in `browser/htmlSandbox.browser.test.ts`.
+
+### HTML folder gallery (H6)
+
+Selecting a folder shows its direct HTML children in `FolderGallery`. Arrow
+keys, Home and End move between cards. Click or Enter opens Preview through
+the usual unsaved-changes check. IntersectionObserver limits reads to visible
+cards, with four requests in flight and up to 24 live thumbnails. Leaving
+view cancels pending reads and releases frames. Cards use `extractHtmlMeta`,
+`buildSandboxedSrcdoc` and the same empty sandbox as the viewer.
+Coverage lives in `FolderGallery.test.tsx`, `App.test.tsx` and the mounted
+gallery attack case in `browser/htmlSandbox.browser.test.ts`.
+
+### HTML vault assets and linked documents (H4)
+
+`GET /api/asset?path=…` serves allowlisted images, fonts and CSS up to 5 MiB.
+The app resolves relative references, including URLs relative to each stylesheet,
+before `buildSandboxedSrcdoc`. Each preview allows 32 requests, 10 MiB of reads
+and 16 MiB of substitutions. The empty sandbox and frame CSP are unchanged.
+`HtmlLinksStrip` opens existing documents through normal app navigation.
+Reopen the report to refresh its assets. Coverage includes the API and web
+`assets.test.ts` suites, `HtmlPreviewPane.test.tsx`, `App.test.tsx` and the
+real-pane folder fixture in `browser/htmlSandbox.browser.test.ts`.
+
+### HTML report skill (H7)
+
+The [HTML report skill](skills/html-report.md) includes a self-contained SVG
+chart in a responsive HTML template, optional vault asset guidance and MCP
+examples for proposing and verifying reports. Install it as `skills/html-report.md`
+in a vault. Confirm that `list_skills` finds it and `curate_skills` reports no
+`incomplete` finding for that path.
 
 ## 4. Known gaps (the backlog, prioritized)
 
@@ -548,14 +676,16 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started
 | lists, h3–h6, links, code highlight, math)         |          |        |
 | Full-text **content** search + quick switcher      |    P1    |   ✅   |
 | Frontmatter / tags / properties                    |    P1    |   ✅   |
-| Non-markdown attachments (images, PDFs, canvas)    |    P2    |   ⬜   |
+| Non-markdown attachments (images, PDFs, canvas)    |    P2    |   ◑    |
 | Command palette, tabs/splits, outline, daily notes |    P2    |   ◑    |
 | Version history / trash / Git sync                 |    P2    |   ⬜   |
 | Plugin system, themes, mobile, multi-device sync   |    P3    |   ⬜   |
 
 The link graph now has both backlinks and a **visual force-directed graph view**
 (the Graph tab + `/api/graph`). ◑ = quick switcher + split done;
-palette/outline/daily-notes open. † renderer shipped and lazy-loaded, now
+palette/outline/daily-notes open. Attachments ◑ = read-only **HTML documents**
+support relative vault assets (H4). Standalone images, PDFs and canvas remain
+open. † renderer shipped and lazy-loaded, now
 including **Mermaid diagrams** (fenced ` ```mermaid ` blocks render as SVG).
 
 ### For agents (the brain)
@@ -718,11 +848,9 @@ polish, mobile, and multi-device sync are **explicitly deprioritized** for now.
 
 ### Next up (open, in priority order)
 
-> **Active agent track — HTML documents.** Building on PR #113 (read-only HTML),
-> the next work is broken into agent-sized tasks `H0`–`H8`, with dependencies,
-> file ownership, and parallel waves, on the task board
-> [`agent-roadmap.md`](agent-roadmap.md). Agents pick up work there and flip each
-> task to ✅ when its PR is opened; the outcome is recorded here as it lands.
+> **HTML documents.** H0–H7 are complete. See the [task board](agent-roadmap.md)
+> for the PRs and the [HTML report skill](skills/html-report.md) for a working
+> template. H8 remains parked. Scripts are disabled.
 
 The planned roadmap is complete, and with schema packs (#19) shipped the entire
 gbrain-inspired "Brain ideas" sequence (#15–22) is done too. Both original
@@ -879,14 +1007,14 @@ into infrastructure we already have rather than adding a new subsystem.
     `gbrain-base-v2` with 15 canonical types._
 20. **Retrieval eval harness.** ✅ **Done.** A golden fixture of
     `query → expected-note` pairs (`apps/api`
-    `__tests__/fixtures/retrievalCorpus.ts` — 12 notes, 9 judged queries
-    covering exact phrases, filename-only hits, paraphrases, and stemming) is
+    `__tests__/fixtures/retrievalCorpus.ts` — 12 notes, 2 HTML reports, 11 queries
+    covering exact phrases, filenames, paraphrases, stemming and HTML text) is
     run against the three **real** ranking stacks — `/api/search`,
     `/api/semantic-search`, `/api/hybrid-search` — through a live server +
     cached `VaultIndex` (`routes/retrievalEval.test.ts`), with per-engine
-    recall floors pinned just below measured scores (lexical ≥ 0.4, measured
-    0.44; semantic ≥ 0.85, measured 0.89; **hybrid must retrieve every
-    expected note**, and must be ≥ either engine alone). The metric side is
+    recall floors for the original Markdown cases and the combined fixture
+    (lexical ≥ 0.4, semantic ≥ 0.85, **hybrid must retrieve every expected
+    document** and must be ≥ either engine alone). The metric side is
     pure in `@repo/shared` (`retrievalEval.ts` — `scoreEvalCase`,
     `summarizeEval`, `formatEvalReport`: recall@k + MRR@k over a de-duplicated
     top-k). Runs in `npm test`, so a ranking change (tokenizer, chunking, or a
@@ -916,6 +1044,15 @@ into infrastructure we already have rather than adding a new subsystem.
     self-improvement loop from [`improvement-ideas.md`](improvement-ideas.md)
     (#3). Tests: `apps/api` `__tests__/questions.test.ts` (pure) +
     `routes/questions.test.ts` (endpoint).
+23. **Read-only HTML documents + contextual tab accents (#112).** ✅ **Done.**
+    `.html` / `.htm` join the tree and `GET /api/file` (`format` + `mimeType`)
+    as a read-only presentation format, kept out of every markdown pipeline;
+    the web renders them in an empty-sandbox `srcdoc` iframe behind a
+    no-network CSP, with a Source view; the MCP server gains `list_documents`
+    (28th tool). Viewer tabs gain per-tab accent tokens and full WAI-ARIA
+    keyboard support. Proven in real Chromium by `npm run test:browser`. H4 adds
+    relative vault assets. Non-UTF-8 charsets and HTML editing remain out of scope
+    for v1.
 
 A broader brainstorm of follow-on **self-improvement loops** (skill notes,
 review-queue tuning, a question log, implicit relevance feedback, freshness
@@ -924,7 +1061,7 @@ scoring) lives in [`improvement-ideas.md`](improvement-ideas.md) — skill notes
 (#5) have shipped; implicit relevance feedback (#4) remains.
 
 Deferred (not a priority for the local/agent focus): authn/z + per-agent scopes,
-non-markdown attachments, editor ergonomics (palette/outline/daily
+non-markdown attachments beyond HTML, editor ergonomics (palette/outline/daily
 notes/WYSIWYG), version history/Git sync, plugins/themes/mobile/sync. Proposal
 follow-ups also deferred: settled-proposal retention/pruning, a computed
 line-level diff in the Review UI, and closing the no-`baseEtag` update TOCTOU.
@@ -943,7 +1080,9 @@ planned roadmap. The optional items above deepen it further.
 - **Read [`AGENTS.md`](../AGENTS.md) first.** Follow the Operating Rules and
   Claude Code Rules there.
 - Keep changes **surgical**; match the file's existing style.
-- Preserve the **path-sandboxing** and **markdown-only** safety guarantees.
+- Preserve **path sandboxing** and **document format boundaries**. Keep HTML
+  out of Markdown processing and render it only inside the sandboxed preview
+  (`apps/web/src/html/sandbox.ts`).
 - Add tests next to the code they cover (`*.test.ts(x)`); shared utils →
   `apps/api`.
 - Verify with project commands (§7). Do not invent commands.
@@ -960,6 +1099,7 @@ npm run dev:web      # web   → http://localhost:5173
 npm run start:agent  # self-contained MCP server on stdio (fsbrain-mcp)
 npm run doctor       # preflight: Node version + vault writable
 npm test             # all workspace tests (vitest), incl. fresh-clone MCP e2e
+npm run test:browser # real-Chromium security tests for the sandboxed HTML preview
 npm run lint         # eslint
 npm run build        # tsc/vite/esbuild build across workspaces (produces the MCP bin)
 ```

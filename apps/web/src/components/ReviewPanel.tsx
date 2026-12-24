@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { EditProposal } from '@repo/shared';
+import { documentFormatForPath, type EditProposal } from '@repo/shared';
+import { HtmlPreviewPane } from './HtmlPreviewPane';
 import { fetchFile, fetchProposals, getErrorMessage, resolveProposal } from '../api/files';
 
 interface ReviewPanelProps {
@@ -91,7 +92,8 @@ interface ProposalCardProps {
 }
 
 function ProposalCard({ proposal, onResolve, onSelectFile }: ProposalCardProps) {
-  const [current, setCurrent] = useState<string | null>(null);
+  const isHtml = documentFormatForPath(proposal.path) === 'html';
+  const [current, setCurrent] = useState<string | null>();
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -147,12 +149,20 @@ function ProposalCard({ proposal, onResolve, onSelectFile }: ProposalCardProps) 
         {proposal.action !== 'create' ? (
           <div className="review-pane">
             <h4>Current</h4>
-            <pre>{current ?? '(unable to load current content)'}</pre>
+            {isHtml && current !== null ? (
+              <HtmlPreviewPane filePath={proposal.path} source={current} />
+            ) : null}
+            <pre>
+              {current === undefined ? 'Loading…' : (current ?? '(unable to load current content)')}
+            </pre>
           </div>
         ) : null}
         {proposal.action !== 'delete' ? (
           <div className="review-pane">
             <h4>Proposed</h4>
+            {isHtml ? (
+              <HtmlPreviewPane filePath={proposal.path} source={proposal.content ?? ''} />
+            ) : null}
             <pre>{proposal.content ?? ''}</pre>
           </div>
         ) : null}

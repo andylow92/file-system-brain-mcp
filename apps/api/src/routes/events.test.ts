@@ -1,7 +1,7 @@
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VaultEvent } from '@repo/shared';
@@ -202,6 +202,101 @@ describe('live vault events (SSE + file watcher)', () => {
 
     const hidden = stream.seen().filter((e) => e.path.includes('.fsbrain'));
     expect(hidden).toHaveLength(0);
+
+    stream.close();
+  });
+
+  it('attributes every HTML mutation to its actor in the audit and live stream', async () => {
+    const stream = openEventStream(baseUrl);
+    const actor = 'agent:reports';
+    const file = 'reports/current.htm';
+    const moved = 'archive/previous.html';
+    try {
+      await stream.ready;
+      expect(
+        (await api('POST', '/api/file', { body: { path: file, content: 'v1' }, actor })).status,
+      ).toBe(201);
+      expect(
+        (await api('PUT', '/api/file', { body: { path: file, content: 'v2' }, actor })).status,
+      ).toBe(200);
+      expect(
+        (await api('PATCH', '/api/path', { body: { fromPath: file, toPath: moved }, actor }))
+          .status,
+      ).toBe(200);
+      expect((await api('DELETE', '/api/path?path=' + moved, { actor })).status).toBe(200);
+
+      const audit = (await api<unknown[]>('GET', '/api/audit')).body.data!;
+      expect(audit).toHaveLength(4);
+      for (const [action, type, path] of [
+        ['create', 'created', file],
+        ['update', 'updated', file],
+        ['move', 'moved', file],
+        ['delete', 'deleted', moved],
+      ]) {
+        const fields = { path, actor, ...(action === 'move' ? { toPath: moved } : {}) };
+        expect(audit).toContainEqual(expect.objectContaining({ action, ...fields }));
+        const event = await stream.waitFor(
+          (e) => e.source === 'api' && e.type === type && e.path === path,
+        );
+        expect(event).toMatchObject(fields);
+      }
+
+      const proposal = await api<{ id: string }>('POST', '/api/proposals', {
+        actor,
+        body: { action: 'create', path: moved, content: '<p>Reviewed</p>' },
+      });
+      expect(proposal.status).toBe(201);
+      const approval = await api('POST', '/api/proposals/resolve', {
+        body: { id: proposal.body.data!.id, decision: 'approve' },
+      });
+      expect(approval.status).toBe(200);
+      for (const type of ['proposal_created', 'created', 'proposal_resolved']) {
+        const event = await stream.waitFor(
+          (e) => e.source === 'api' && e.type === type && e.path === moved,
+        );
+        expect(event.actor).toBe(type === 'proposal_resolved' ? 'human' : actor);
+      }
+    } finally {
+      stream.close();
+    }
+  });
+
+  it('emits watch events for out-of-band html create / update / delete', async () => {
+    const stream = openEventStream(baseUrl);
+    await stream.ready;
+    const reportPath = path.join(contentRoot, 'report.html');
+
+    await writeFile(reportPath, '<h1>v1</h1>', 'utf8');
+    const created = await stream.waitFor((e) => e.source === 'watch' && e.path === 'report.html');
+    expect(created).toMatchObject({ type: 'created', actor: 'external' });
+
+    await writeFile(reportPath, '<h1>v2</h1>', 'utf8');
+    await stream.waitFor(
+      (e) => e.source === 'watch' && e.path === 'report.html' && e.type === 'updated',
+    );
+
+    await unlink(reportPath);
+    await stream.waitFor(
+      (e) => e.source === 'watch' && e.path === 'report.html' && e.type === 'deleted',
+    );
+
+    stream.close();
+  });
+
+  it('still ignores other extensions and hidden html', async () => {
+    const stream = openEventStream(baseUrl);
+    await stream.ready;
+
+    await writeFile(path.join(contentRoot, 'notes.txt'), 'plain', 'utf8');
+    await mkdir(path.join(contentRoot, '.hidden'), { recursive: true });
+    await writeFile(path.join(contentRoot, '.hidden', 'x.html'), '<p>hidden</p>', 'utf8');
+    await writeFile(path.join(contentRoot, '.dot.html'), '<p>dotfile</p>', 'utf8');
+    // Fence: once this arrives, the watcher has flushed the batch above.
+    await writeFile(path.join(contentRoot, 'fence.htm'), '<p>fence</p>', 'utf8');
+
+    await stream.waitFor((e) => e.source === 'watch' && e.path === 'fence.htm');
+
+    expect(stream.seen().filter((e) => e.path !== 'fence.htm')).toEqual([]);
 
     stream.close();
   });

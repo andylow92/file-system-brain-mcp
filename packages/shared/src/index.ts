@@ -1,7 +1,15 @@
+import type { DocumentFormat } from './documents.js';
+
 export interface FileNode {
   name: string;
   path: string;
   isDirectory: boolean;
+  /**
+   * The document format of a file node (`markdown` or read-only `html`), set by
+   * the API on every file; absent on directories. Optional so older clients and
+   * fixtures keep compiling — derive it with `documentFormatForPath` when absent.
+   */
+  format?: DocumentFormat;
   children?: FileNode[];
 }
 
@@ -66,6 +74,7 @@ export interface AuditEntry {
 /** A single full-text / tag search hit. */
 export interface SearchMatch {
   path: string;
+  format: DocumentFormat;
   /** Basename of the matched note. */
   name: string;
   /** Higher means more relevant (occurrence count, or 1 for tag-only hits). */
@@ -151,9 +160,11 @@ export interface EditProposal {
 export * from './auth.js';
 export * from './blocks.js';
 export * from './context.js';
+export * from './documents.js';
 export * from './embeddings.js';
 export * from './feedback.js';
 export * from './graph.js';
+export * from './htmlText.js';
 export * from './hybrid.js';
 export * from './maintenance.js';
 export * from './markdown.js';
