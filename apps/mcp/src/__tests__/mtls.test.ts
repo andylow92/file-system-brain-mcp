@@ -80,7 +80,7 @@ it.skipIf(localWithoutFixtures)(
         );
       }
       server = createServer(
-        { contentRoot: file('vault'), port: 0 },
+        { contentRoot: file('vault'), host: '127.0.0.1', port: 0 },
         { tls: { cert: read('server.pem'), key: read('server.key'), clientCa: read('ca.pem') } },
       );
       server.listen(0, '127.0.0.1');

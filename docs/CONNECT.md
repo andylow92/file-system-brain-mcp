@@ -180,7 +180,8 @@ config file you might commit. The banner reads `mode=proxied`.
 With auth on, the hub records your verified SPIFFE ID and ignores `MCP_ACTOR`,
 and the owner's rules decide what you can do. A `401` means the credential is
 missing, invalid or expired. A `403` means your identity is valid but isn't
-allowed to do that, so ask the owner. Setup for both sides is in
+allowed to do that, or that the hub doesn't list the hostname you used in
+`FSBRAIN_ALLOWED_HOSTS`. The message says which, so ask the owner. Setup for both sides is in
 [`distributed-auth.md`](distributed-auth.md).
 
 ---

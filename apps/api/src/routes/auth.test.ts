@@ -89,6 +89,7 @@ describe('optional SPIFFE auth', () => {
   beforeEach(async () => {
     contentRoot = await mkdtemp(path.join(os.tmpdir(), 'auth-routes-'));
     process.env.CONTENT_ROOT = contentRoot;
+    process.env.FSBRAIN_ALLOWED_HOSTS = 'vault.example';
     simulateLoopback = true;
     vi.resetModules();
 
@@ -175,7 +176,7 @@ describe('optional SPIFFE auth', () => {
       `${line} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n`;
 
     expect(await sendRaw(`${request('GET //')}\r\n`)).toContain('400');
-    expect(await sendRaw(`${request('GET /api/tree', '[')}\r\n`)).toContain('200');
+    expect(await sendRaw(`${request('GET /api/tree', '[')}\r\n`)).toContain('403');
     // An unhandled rejection here would end the process (and fail this run).
     for (const line of ['PUT /api/auth', 'POST /api/auth/test', 'POST /api/file']) {
       await sendRaw(`${request(line)}Content-Length: 100\r\n\r\n{"`, true);
@@ -243,21 +244,45 @@ describe('optional SPIFFE auth', () => {
       );
     }
 
+    // The request guard turns these away before auth, whether it is on or off.
     const hostile: Record<string, string>[] = [
       { Host: 'evil.example:3001' },
       { Host: 'evil.example:3001', Origin: 'http://evil.example:3001' },
       { Origin: 'http://evil.example' },
       { Origin: 'null' },
     ];
-    for (const headers of hostile) {
+    async function expectHostileRefused() {
+      for (const headers of hostile) {
+        for (const [method, target] of [
+          ['PUT', '/api/auth'],
+          ['GET', '/api/tree'],
+          ['GET', '/health'],
+        ]) {
+          const refused = await send(method, target, headers);
+          expect(refused.status).toBe(403);
+          expect(refused.body.error?.code).toBe('forbidden');
+        }
+      }
+    }
+    // An allowed hostname passes that guard, but must never act as the owner.
+    const allowedHost: Record<string, string>[] = [
+      { Host: 'vault.example:3001' },
+      { Host: 'vault.example:3001', Origin: 'http://vault.example:3001' },
+      { Origin: 'http://vault.example' },
+    ];
+
+    await expectHostileRefused();
+    for (const headers of allowedHost) {
       const denied = await send('PUT', '/api/auth', headers);
       expect(denied.status).toBe(403);
       expect(denied.body.error?.code).toBe('local_only');
     }
-    expect((await send('PUT', '/api/auth', { Origin: 'http://localhost:5173' })).status).toBe(200);
+    const devProxy = { Host: 'localhost:5173', Origin: 'http://localhost:5173' };
+    expect((await send('PUT', '/api/auth', devProxy)).status).toBe(200);
 
     await enableAuth();
-    for (const headers of hostile) {
+    await expectHostileRefused();
+    for (const headers of allowedHost) {
       expect((await send('GET', '/api/tree', headers)).status).toBe(401);
       expect((await send('PUT', '/api/auth', headers)).status).toBe(401);
       expect((await send('GET', '/health', headers)).body.data?.contentRoot).toBeUndefined();

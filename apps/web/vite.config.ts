@@ -11,9 +11,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // Keep the browser's Host header (no `changeOrigin`): the API's request
+      // guard compares it with Origin to turn away other websites.
       '/api': {
-        target: 'http://localhost:3001',
-        changeOrigin: true,
+        target: 'http://127.0.0.1:3001',
       },
     },
   },

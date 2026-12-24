@@ -44,6 +44,10 @@ HOST=0.0.0.0 CONTENT_ROOT=/srv/vault npm run dev:api
 API_BASE_URL="http://${TAILNET_IP}:3001" MCP_ACTOR=agent:laptop-a fsbrain-mcp
 ```
 
+The API listens on `127.0.0.1` unless `HOST` is set. To reach the hub by a
+hostname instead of an IP address, add that name to `FSBRAIN_ALLOWED_HOSTS` on
+the hub. It answers `403` to names it doesn't know.
+
 Auth here is network membership. The rest of this document is for when that
 isn't enough — public exposure, per-agent permissions, or trustworthy
 attribution.
@@ -87,9 +91,9 @@ The loopback exemption needs more than a loopback socket. The `Host` header, and
 `Origin` when the browser sends one, must be `localhost`, `127.x.x.x` or
 `[::1]`. Otherwise a web page open on the hub could rebind its own domain to
 `127.0.0.1` and act as the owner. Any other request counts as remote, so open
-the local web UI by one of those names. This guards the owner exemption only:
-while auth is disabled, vault operations stay open to anyone who can reach the
-API.
+the local web UI by one of those names. A name in `FSBRAIN_ALLOWED_HOSTS` may
+reach the API but never gets the exemption. While auth is disabled, vault
+operations stay open to anyone who can reach the API.
 
 `read` permits reads and token dry runs. A read-only identity can call
 `GET /api/think`, but its questions are not added to the question log.
@@ -177,6 +181,8 @@ For certificate-based identity (and/or TLS termination in the API itself),
 start the hub with:
 
 ```bash
+HOST=0.0.0.0 \
+FSBRAIN_ALLOWED_HOSTS=vault.example.com \
 FSBRAIN_TLS_CERT=/etc/fsbrain/server.pem \
 FSBRAIN_TLS_KEY=/etc/fsbrain/server.key \
 FSBRAIN_TLS_CLIENT_CA=/etc/fsbrain/agents-ca.pem \
@@ -237,6 +243,7 @@ reason? }`. Dry run; grants nothing.
 Denial codes: `unauthorized` (no credential), `invalid_token` (signature/
 expiry/audience), `not_spiffe_subject`, `wrong_trust_domain`,
 `not_authorized` (verified, no access), `read_only`, `admin_required`,
+`forbidden` (unknown hostname or another website, refused before auth),
 `local_only` (auth settings from remote while disabled), and
 `auth_misconfigured` (503 — the hub has no usable JWKS or trust domain).
 
@@ -244,7 +251,8 @@ expiry/audience), `not_spiffe_subject`, `wrong_trust_domain`,
 
 - **Same-host reverse proxy.** Keep the proxy private until you set
   `allowLoopback: false`. Otherwise forwarded traffic can inherit local owner
-  privileges. The API ignores `X-Forwarded-For`. Turning off the exemption
+  privileges. Pass the original `Host` header through and list the public
+  hostname in `FSBRAIN_ALLOWED_HOSTS`. The API ignores `X-Forwarded-For`. Turning off the exemption
   requires a reachable admin rule in the trust domain and either a configured
   JWKS or an API server verifying client certificates. Test the actual admin
   credential first. Configuration checks cannot establish that an issuer is

@@ -26,12 +26,12 @@ jobs:
           # Resolve the newest 22.x patch rather than the runner's cached one,
           # so CI picks up Node security releases as soon as they ship.
           check-latest: true
+          cache: npm
 
-      # This repo deliberately does not track package-lock.json (see
-      # .gitignore), so `npm ci` / setup-node's npm cache can't be used.
-      # If a lockfile is ever committed, switch to `npm ci` + `cache: npm`.
+      # Installs exactly what package-lock.json pins (and fails if it is out of
+      # step with a package.json), so a freshly compromised release can't slip in.
       - name: Install
-        run: npm install
+        run: npm ci
 
       - name: Build
         run: npm run build

@@ -456,6 +456,15 @@ For `apps/api`:
   - Set `CONTENT_ROOT=./content` to keep an older clone's location.
 - `PORT`
   - API server port (default: `3001`).
+- `HOST`
+  - Bind address (default: `127.0.0.1`, this computer only). `HOST=0.0.0.0`
+    shares the API over your network or VPN. Unless you enable
+    [vault access](docs/distributed-auth.md), anyone there can then read, edit,
+    and delete notes, so only set it on a network you trust.
+- `FSBRAIN_ALLOWED_HOSTS`
+  - Comma-separated hostnames the API may be reached by, for example
+    `brain.local,vault.example.com`. IP addresses, `localhost`, and the `HOST`
+    value always work. Needed when a hostname or a reverse proxy sits in front.
 - `FSBRAIN_EMBEDDINGS`
   - Opt-in switch for the **embedding** retrieval engine. Off by default
     (`1`/`true`/`on`/`yes` turns it on); when off, semantic search uses the
@@ -472,9 +481,6 @@ For `apps/api`:
     re-embeds only changed notes. The file is safe to delete (it rebuilds on
     demand) and is tagged with the model, so switching `EMBEDDINGS_MODEL`
     invalidates it automatically.
-
-- `HOST`
-  - Optional bind address (e.g. `0.0.0.0` to share the API over a VPN/tailnet).
 - `FSBRAIN_TLS_CERT` / `FSBRAIN_TLS_KEY` / `FSBRAIN_TLS_CLIENT_CA`
   - Optional HTTPS (and, with the client CA, mTLS X.509-SVID auth) for a shared
     vault. Unset by default — plain HTTP, exactly as before. PEM files are
@@ -562,11 +568,17 @@ npm run format
 - Document writes accept `.md`, `.html`, and `.htm`. Block reads and patch
   operations require Markdown.
 - Storage resolution ensures requests remain within `CONTENT_ROOT`.
-- The API trusts its network by default (local-first). Before exposing it
-  beyond localhost/VPN, enable the optional **SPIFFE auth layer** — remote
-  requests then require a verified identity, writes are attributed to it, and
-  auth settings themselves are changeable only from the vault's machine or by
-  an `admin` identity. See [`docs/distributed-auth.md`](docs/distributed-auth.md).
+- The API has no login by default. It listens on `127.0.0.1`, and refuses
+  requests from other websites or for unknown hostnames with `403` (see `HOST`
+  and `FSBRAIN_ALLOWED_HOSTS` under
+  [Environment variables](#environment-variables)).
+- Before exposing it beyond localhost or a VPN, enable the optional **SPIFFE
+  auth layer** — remote requests then require a verified identity, writes are
+  attributed to it, and auth settings themselves are changeable only from the
+  vault's machine or by an `admin` identity. See
+  [`docs/distributed-auth.md`](docs/distributed-auth.md).
+- `package-lock.json` pins every dependency. CI installs with `npm ci`; use it
+  too when you want exactly the pinned versions.
 - HTML documents render in a sandboxed, opaque-origin frame with a no-network
   CSP — no scripts, forms, popups, navigation, or access to the app (see
   [HTML documents](#html-documents)).
