@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AuditAction, AuditEntry } from '@repo/shared';
+import { isAgentActor, type AuditAction, type AuditEntry } from '@repo/shared';
 import { fetchAudit, getErrorMessage } from '../api/files';
 
 interface ActivityPanelProps {
@@ -14,6 +14,7 @@ const ACTION_LABEL: Record<AuditAction, string> = {
   move: 'moved',
   delete: 'deleted',
   create_dir: 'created folder',
+  auth_update: 'changed vault access settings',
 };
 
 function formatTimestamp(ts: string): string {
@@ -25,7 +26,7 @@ function formatTimestamp(ts: string): string {
 }
 
 function actorClass(actor: string): string {
-  return actor.startsWith('agent') ? 'actor-badge actor-badge--agent' : 'actor-badge';
+  return isAgentActor(actor) ? 'actor-badge actor-badge--agent' : 'actor-badge';
 }
 
 /**
@@ -76,13 +77,16 @@ export function ActivityPanel({ refreshKey, onSelectFile }: ActivityPanelProps) 
           <span className={actorClass(entry.actor)}>{entry.actor}</span>
           <span className="activity-item__body">
             <span className="activity-item__action">{ACTION_LABEL[entry.action]}</span>{' '}
-            <button
-              type="button"
-              className="activity-item__path"
-              onClick={() => onSelectFile(entry.toPath ?? entry.path)}
-            >
-              {entry.toPath ?? entry.path}
-            </button>
+            {/* The settings file is internal: there is nothing to open. */}
+            {entry.action === 'auth_update' ? null : (
+              <button
+                type="button"
+                className="activity-item__path"
+                onClick={() => onSelectFile(entry.toPath ?? entry.path)}
+              >
+                {entry.toPath ?? entry.path}
+              </button>
+            )}
             {entry.action === 'move' ? (
               <span className="activity-item__from"> (from {entry.path})</span>
             ) : null}

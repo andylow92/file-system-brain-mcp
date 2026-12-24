@@ -4,8 +4,13 @@ import path from 'node:path';
 
 export interface ServerConfig {
   port: number;
-  /** Optional bind address; defaults to Node's default (all interfaces). */
-  host?: string;
+  /**
+   * Bind address. The API has no login, so it defaults to loopback; reaching it
+   * from another device is an explicit opt-in (`HOST=0.0.0.0`).
+   */
+  host: string;
+  /** Extra hostnames the request guard accepts (`FSBRAIN_ALLOWED_HOSTS`). */
+  allowedHosts?: string[];
   contentRoot: string;
 }
 
@@ -20,12 +25,17 @@ export function defaultContentRoot(): string {
 
 export function loadConfig(): ServerConfig {
   const port = Number(process.env.PORT ?? 3001);
-  const host = process.env.HOST?.trim() || undefined;
+  const host = process.env.HOST?.trim() || '127.0.0.1';
+  const allowedHosts = (process.env.FSBRAIN_ALLOWED_HOSTS ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
   const contentRoot = path.resolve(process.env.CONTENT_ROOT ?? defaultContentRoot());
 
   return {
     port,
     host,
+    allowedHosts,
     contentRoot,
   };
 }

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HTML_PREVIEW_CSP } from '../../html/sandbox';
 import { HtmlPreviewPane, HtmlSourcePane } from '../HtmlPreviewPane';
@@ -83,6 +83,61 @@ describe('HtmlPreviewPane', () => {
     expect(screen.getByTitle('report.html — HTML preview').style.width).toBe('');
   });
 
+  it('scales a preset wider than the pane to fit, and follows the pane as it resizes', () => {
+    let room = 642;
+    let resize = () => {};
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => room);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    try {
+      render(<HtmlPreviewPane filePath="q3.html" source={REPORT} />);
+      const frame = screen.getByTitle('q3.html — HTML preview');
+      expect(frame.style.transform).toBe('');
+      expect(screen.queryByText(/^Scaled to/)).toBeNull();
+
+      // 640px of room inside the 1px borders: half of 1280, which stays the layout width.
+      fireEvent.click(screen.getByRole('button', { name: 'Desktop 1280' }));
+      expect(frame.style.width).toBe('1280px');
+      expect(frame.style.transform).toBe('scale(0.5)');
+      expect(frame.style.height).toBe('200%');
+      expect(screen.getByText('Scaled to 50%')).toBeInTheDocument();
+
+      room = 1600;
+      act(() => resize());
+      expect(frame.style.width).toBe('1280px');
+      expect(frame.style.transform).toBe('');
+      expect(frame.parentElement!.style.width).toBe('1282px');
+      expect(screen.queryByText(/^Scaled to/)).toBeNull();
+    } finally {
+      fireEvent.click(screen.getByRole('button', { name: 'Fit' }));
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('explains missing content when the document relies on scripts or web files', () => {
+    const { rerender } = render(
+      <HtmlPreviewPane filePath="q3.html" source="<canvas></canvas><script>draw()</script>" />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('uses scripts');
+    rerender(
+      <HtmlPreviewPane
+        filePath="q3.html"
+        source="<style>@import 'https://example.com/a.css';</style><p>x</p>"
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('files from the web');
+    rerender(<HtmlPreviewPane filePath="q3.html" source={REPORT} />);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('hides full screen when unavailable', () => {
     render(<HtmlPreviewPane filePath="q3.html" source={REPORT} />);
     expect(screen.queryByRole('button', { name: 'Full screen' })).toBeNull();
@@ -132,7 +187,7 @@ describe('HtmlPreviewPane', () => {
       <HtmlPreviewPane filePath="q3.html" source={`<meta name="theme-color" content="${color}">`} />
     );
     const { rerender } = render(preview('#777777'));
-    const frame = screen.getByTitle('q3.html — HTML preview');
+    const frame = screen.getByTitle('q3.html — HTML preview').parentElement!;
     const summary = screen.getByText('q3.html').parentElement!;
     expect(supports).toHaveBeenCalledWith('color', '#777777');
     expect(frame.style.borderColor).toBe('rgb(119, 119, 119)');
@@ -163,7 +218,7 @@ describe('HtmlPreviewPane', () => {
       render(
         <HtmlPreviewPane filePath="q3.html" source='<meta name="theme-color" content="teal">' />,
       );
-      expect(screen.getByTitle('q3.html — HTML preview').style.borderColor).toBe('');
+      expect(screen.getByTitle('q3.html — HTML preview').parentElement!.style.borderColor).toBe('');
       expect(canvas).toHaveBeenCalled();
     } finally {
       canvas.mockRestore();

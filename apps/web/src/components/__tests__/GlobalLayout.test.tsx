@@ -34,7 +34,7 @@ describe('GlobalLayout', () => {
   function renderLayout() {
     const onRenamePath = vi.fn(async () => {});
     const view = render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <GlobalLayout
           tree={tree}
           onSelectFile={vi.fn()}
@@ -203,7 +203,7 @@ describe('GlobalLayout', () => {
   function renderRichLayout() {
     const onRenamePath = vi.fn(async () => {});
     const view = render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <GlobalLayout
           tree={richTree}
           onSelectFile={vi.fn()}
@@ -382,7 +382,7 @@ describe('GlobalLayout', () => {
     const onRenamePath = vi.fn(async () => {});
     const onDeletePath = vi.fn(async () => {});
     const view = render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <GlobalLayout
           tree={htmlTree}
           onSelectFile={onSelectFile}
@@ -498,7 +498,7 @@ describe('GlobalLayout', () => {
 
   it('shows the open html document as read-only in the top bar', () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <GlobalLayout
           tree={htmlTree}
           selectedFilePath="docs/report.html"
@@ -661,7 +661,7 @@ describe('GlobalLayout', () => {
     ];
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <GlobalLayout
           tree={mixed}
           onSelectFile={vi.fn()}
@@ -707,7 +707,7 @@ describe('GlobalLayout', () => {
     ];
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <GlobalLayout
           tree={deep}
           onSelectFile={vi.fn()}
@@ -809,7 +809,7 @@ describe('GlobalLayout', () => {
     ];
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <GlobalLayout
           tree={deep}
           onSelectFile={vi.fn()}

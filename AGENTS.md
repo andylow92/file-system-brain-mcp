@@ -20,16 +20,17 @@ see it. See _What's built_ below.
 
 Always orient yourself using these documents before acting:
 
-| You want to know...                              | Read this                                                        |
-| ------------------------------------------------ | ---------------------------------------------------------------- |
-| What exists, what's done, what's next            | [`docs/implementation.md`](docs/implementation.md)               |
-| **Which task to pick up next (task board)**      | [`docs/agent-roadmap.md`](docs/agent-roadmap.md)                 |
-| How to run, test, and validate the app           | [`docs/implementation.md`](docs/implementation.md) → _Commands_  |
-| Manual integration checks                        | [`docs/integration-test-plan.md`](docs/integration-test-plan.md) |
-| Backend API endpoints + request/response shapes  | [`apps/api/README.md`](apps/api/README.md)                       |
-| Agent tools (MCP) + how writes are attributed    | [`apps/mcp/README.md`](apps/mcp/README.md)                       |
-| Connect an MCP host (OpenClaw / Claude / Cursor) | [`docs/CONNECT.md`](docs/CONNECT.md)                             |
-| Project overview / human-facing pitch            | [`README.md`](README.md)                                         |
+| You want to know...                                  | Read this                                                        |
+| ---------------------------------------------------- | ---------------------------------------------------------------- |
+| What exists, what's done, what's next                | [`docs/implementation.md`](docs/implementation.md)               |
+| **Which task to pick up next (task board)**          | [`docs/agent-roadmap.md`](docs/agent-roadmap.md)                 |
+| How to run, test, and validate the app               | [`docs/implementation.md`](docs/implementation.md) → _Commands_  |
+| Manual integration checks                            | [`docs/integration-test-plan.md`](docs/integration-test-plan.md) |
+| Backend API endpoints + request/response shapes      | [`apps/api/README.md`](apps/api/README.md)                       |
+| Agent tools (MCP) + how writes are attributed        | [`apps/mcp/README.md`](apps/mcp/README.md)                       |
+| Connect an MCP host (OpenClaw / Claude / Cursor)     | [`docs/CONNECT.md`](docs/CONNECT.md)                             |
+| Share a vault across machines (optional SPIFFE auth) | [`docs/distributed-auth.md`](docs/distributed-auth.md)           |
+| Project overview / human-facing pitch                | [`README.md`](README.md)                                         |
 
 `docs/implementation.md` is the **source of truth for project state**. When you
 finish a unit of work, update it (see _Goal-driven execution_ below).
@@ -102,10 +103,15 @@ the in-process API. Pick the tool that matches your intent:
 **Preview maintenance without filing:** `GET /api/maintenance`.
 **Preview the skill curator (report-only):** `GET /api/skills/curator`.
 **Preview the feedback loop without filing:** `GET /api/feedback`.
+**Vault access settings (no MCP tool, auth is off by default):** `GET` / `PUT /api/auth`,
+`POST /api/auth/test`.
 
 Rules of thumb: **read/search before writing**; prefer `patch_note` over a full
 `update_note`; and **propose** (don't write directly) anything a human should sign
-off on. Tool arg shapes are in [`apps/mcp/README.md`](apps/mcp/README.md); endpoint
+off on. On a shared vault with auth enabled, a `401` or `403` is the owner's access
+rule (codes such as `read_only`, `not_authorized`): report it and stop. Never edit
+`.fsbrain/auth.json` or change the settings to get past it. Tool arg shapes are in
+[`apps/mcp/README.md`](apps/mcp/README.md); endpoint
 request/response shapes in [`apps/api/README.md`](apps/api/README.md).
 
 ---
@@ -170,9 +176,10 @@ Done and on `main`-track (details + status tables in `docs/implementation.md`):
   destructive paths (`update`, `delete`) honor `baseEtag` and 409 on a stale
   approval. Resolution is human-only — agents get `propose_edit` /
   `list_proposals`, the MCP server omits a resolve tool, and the API rejects an
-  `agent:` resolver (403). This is convention-level (X-Actor is unauthenticated);
-  airtight enforcement would need authn/z, intentionally out of scope for this
-  local, single-user tool.
+  `agent:` resolver (403). With auth off (the default) that check is
+  convention-level, because `X-Actor` is unauthenticated. With the optional
+  SPIFFE auth on, every verified identity is refused, admins included; only the
+  local owner exemption still relies on the convention.
 - **Review-queue learning** — every filed proposal carries a `category`
   (`maintenance:<kind>`, `feedback:<channel>`; ad-hoc ones fall back to
   `actor:action`). `proposal_stats` (`GET /api/proposals/stats`) tallies
@@ -382,6 +389,32 @@ person`). `GET /api/schema` (and the `schema_pack` MCP tool) returns
   offline (a controlled concept-embedder retrieves cases that share a concept but
   **zero tokens** with the query; TF-IDF retrieves none).
 
+- **Optional SPIFFE auth for shared vaults** — an opt-in identity layer so one
+  vault (one index, one review queue, one audit log) can serve agents on other
+  machines. **Off by default**: a request-time guard (`apps/api/src/auth/`)
+  waves everything through until the owner enables it (shield icon → _Vault
+  access_, or `PUT /api/auth`; settings persist to `.fsbrain/auth.json` with
+  owner-only perms, changeable only from loopback or by an `admin` identity —
+  even while disabled, remote callers cannot touch them). When enabled,
+  loopback stays exempt (`allowLoopback`, default on, and only when `Host` /
+  `Origin` also name loopback, against DNS rebinding) so the local web UI and
+  the **embedded** MCP keep working; remote requests must present a verified
+  **SPIFFE identity** — a JWT-SVID bearer (verified via jose against an
+  inline/file/URL JWKS, rotation-aware) or an mTLS X.509-SVID (server TLS via
+  `FSBRAIN_TLS_*`, SAN-URI extraction, hot PEM reload). The verified id
+  **replaces `X-Actor`**, so audit/events/proposals attribute to a
+  cryptographic identity, and access rules (`exact`/`prefix` →
+  `read`/`readwrite`/`admin`, plus `defaultAccess`) gate reads vs. writes per
+  request, and again before each frame of an open `/api/events` stream.
+  Settings changes are audited (`auth_update`), and an unusable `auth.json`
+  fails closed; keep both guarantees. The proxied MCP client sends credentials
+  via `FSBRAIN_API_TOKEN` / `FSBRAIN_API_TOKEN_FILE` (read on every request)
+  and `FSBRAIN_CLIENT_TLS_*` (`apps/mcp/src/clientAuth.ts`); embedded mode
+  ignores them. That client imports `undici` at startup in **every** mode, so
+  keep `undici` on 7.x: 8.x crashes the server on Node 22 releases that
+  `npm run doctor` accepts (guarded in `clientAuth.test.ts`). Setup recipes
+  (plain keypair, SPIRE, mTLS): `docs/distributed-auth.md`.
+
 **Not yet built (next):** see the roadmap in `docs/implementation.md` — the
 core retrieval and self-improvement surface (search, embeddings, RAG, `think`,
 maintenance, feedback) is now in place. Active agent work (the HTML documents
@@ -395,7 +428,8 @@ track, `H0`–`H8`) is on the task board in
 ```
 apps/
   api/   # Node HTTP server + filesystem storage (CONTENT_ROOT). Endpoints under /api/*.
-         # events/ (live SSE), index/ (cached retrieval VaultIndex behind search/context).
+         # events/ (live SSE), index/ (cached retrieval VaultIndex behind search/context),
+         # auth/ (optional SPIFFE request guard, off by default).
   web/   # React + Vite UI: file tree, editor/preview/activity tabs, Ctrl/Cmd-K search.
   mcp/   # MCP stdio server exposing the vault as agent tools. Embeds the API in-process
          # by default; bundled to a single bin (`apps/mcp/dist/server.js`, npm `fsbrain-mcp`).
@@ -409,8 +443,14 @@ docs/      # Agent + human knowledge base. Start at implementation.md.
   runner of its own — co-locate its unit tests in `apps/api` (node vitest).
 - The API is **markdown-focused** and sandboxed to `CONTENT_ROOT`; path handling
   rejects traversal and absolute paths. Keep those guarantees intact.
+- **The API has no login by default**, so it binds to `127.0.0.1` by default and
+  `requestGuard.ts` refuses other websites and unknown hostnames. Don't loosen
+  either, and don't add CORS headers.
 - **Provenance is a guarantee, not an option:** any new mutating path must read
   `X-Actor` and record an `AuditEntry`. Don't add writes that bypass the log.
+- **Every `/api/*` route runs behind the auth guard** (`apps/api/src/auth/verifier.ts`).
+  It grants by method: `GET` needs `read`, anything else `readwrite`. If a new `GET`
+  writes or spends money, raise its level in `requiredAccess`.
 - **When the human should sign off on a change, propose it** (`propose_edit` /
   `POST /api/proposals`) rather than writing directly. Resolving proposals is
   human-only; don't add an agent path that approves them.
@@ -497,7 +537,7 @@ docs/      # Agent + human knowledge base. Start at implementation.md.
 ## Project commands (do not invent new ones)
 
 ```bash
-npm install        # install workspaces
+npm install        # install workspaces (commit package-lock.json when it changes)
 npm run dev:api    # run API   (http://localhost:3001)
 npm run dev:web    # run web UI (http://localhost:5173)
 npm run start:agent  # launch the self-contained MCP server (`fsbrain-mcp`, stdio)
@@ -509,6 +549,7 @@ npm run build      # tsc/vite/esbuild build across workspaces (produces the MCP 
 npm run format     # prettier --check
 ```
 
-When you finish a change: run `npm test`, `npm run lint`, and `npm run build`
-(plus `npm run test:browser` if you touched HTML preview isolation), then
+When you finish a change: run `npm run build`, `npm test`, and `npm run lint`
+(build first, because the MCP stdio and mTLS tests run the built bundle), plus
+`npm run test:browser` if you touched HTML preview isolation. Then
 update `docs/implementation.md` to reflect the new state.

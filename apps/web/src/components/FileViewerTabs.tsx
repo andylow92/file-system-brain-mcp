@@ -118,7 +118,7 @@ export function FileViewerTabs({
   }
 
   return (
-    <section className="viewer-region">
+    <section className={isHtml ? 'viewer-region viewer-region--html' : 'viewer-region'}>
       <div className="tabs" role="tablist" aria-label="File tabs">
         {tabs.map((tab, index) => {
           const selected = tab.key === shown;

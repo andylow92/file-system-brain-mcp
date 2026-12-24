@@ -156,6 +156,36 @@ Reload Cursor (or use the Settings → MCP UI). See
 
 ---
 
+## Connecting to a shared vault on another machine
+
+Everything above runs a local vault with no auth, and that stays the default. To
+use a vault that another machine hosts, set `API_BASE_URL`. The server then
+proxies that hub and ignores `CONTENT_ROOT`:
+
+```json
+{
+  "command": "node",
+  "args": ["/ABS/PATH/TO/file-system-like-github/apps/mcp/dist/server.js"],
+  "env": {
+    "API_BASE_URL": "https://vault.example.com",
+    "FSBRAIN_API_TOKEN_FILE": "/run/spiffe/svid.jwt"
+  }
+}
+```
+
+You only need the token if the hub's owner turned on the optional SPIFFE auth.
+Prefer the file form over `FSBRAIN_API_TOKEN`, so no credential ends up in a
+config file you might commit. The banner reads `mode=proxied`.
+
+With auth on, the hub records your verified SPIFFE ID and ignores `MCP_ACTOR`,
+and the owner's rules decide what you can do. A `401` means the credential is
+missing, invalid or expired. A `403` means your identity is valid but isn't
+allowed to do that, or that the hub doesn't list the hostname you used in
+`FSBRAIN_ALLOWED_HOSTS`. The message says which, so ask the owner. Setup for both sides is in
+[`distributed-auth.md`](distributed-auth.md).
+
+---
+
 ## Running without a build
 
 If you can't run `npm run build` (no esbuild for some reason), launch the
@@ -181,13 +211,15 @@ The bundled bin is preferred (one process, no per-launch JIT cost), but the
 
 ## Environment variables the server reads
 
-| Var            | Default              | Purpose                                                |
-| -------------- | -------------------- | ------------------------------------------------------ |
-| `CONTENT_ROOT` | `~/.fsbrain/vault`   | Vault directory; auto-created if missing.              |
-| `MCP_ACTOR`    | `agent:mcp`          | Label recorded on every write (Activity feed + audit). |
-| `API_BASE_URL` | _(unset)_            | If set, proxy this URL instead of starting the API.    |
-| `PORT`         | _(ephemeral)_        | Port for the in-process API. Use `0` or omit for any.  |
-| `HOST`         | `127.0.0.1` in embed | Bind address for the in-process API.                   |
+| Var                                            | Default              | Purpose                                                                              |
+| ---------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------ |
+| `CONTENT_ROOT`                                 | `~/.fsbrain/vault`   | Vault directory; auto-created if missing.                                            |
+| `MCP_ACTOR`                                    | `agent:mcp`          | Label recorded on every write (Activity feed + audit).                               |
+| `API_BASE_URL`                                 | _(unset)_            | If set, proxy this URL instead of starting the API.                                  |
+| `PORT`                                         | _(ephemeral)_        | Port for the in-process API. Use `0` or omit for any.                                |
+| `HOST`                                         | `127.0.0.1` in embed | Bind address for the in-process API.                                                 |
+| `FSBRAIN_API_TOKEN_FILE` / `FSBRAIN_API_TOKEN` | _(unset)_            | JWT-SVID for a shared vault. Used only with `API_BASE_URL`.                          |
+| `FSBRAIN_CLIENT_TLS_CERT` / `_KEY` / `_CA`     | _(unset)_            | Client certificate and private CA for a shared vault. Used only with `API_BASE_URL`. |
 
 ---
 

@@ -55,6 +55,17 @@ Automated proof lives in `npm run test:browser` (real Chromium); this is the man
 - [ ] Open a markdown note again: Preview, Split, and Edit work as before and Source is gone.
 - [ ] Check the tab bar in light and dark OS themes: each active tab shows its accent bar, and a keyboard focus ring (Tab into the bar, then arrow keys) is distinct from the active indicator.
 
+### 6) Optional SPIFFE auth (shared vaults)
+
+Automated proof lives in `npm test` (`auth.test.ts`, `spiffeAuth.test.ts`, `mtls.test.ts`); this is the manual pass. Setup: [`distributed-auth.md`](distributed-auth.md).
+
+- [ ] On a vault with no `.fsbrain/auth.json`, open the shield icon: status is **Disabled**, and the web UI and local MCP server work as before.
+- [ ] Save a trust domain, a JWKS and one `readwrite` rule, test a token in the dialog, then enable auth. The web UI on the hub keeps working.
+- [ ] From another machine, a request without a token gets `401`. One with the token works, and a write shows its `spiffe://…` ID with the agent badge in **Activity**.
+- [ ] Change the rule to `read`: the same identity's next write gets `403`. The settings changes appear in **Activity**.
+- [ ] As that identity, try to approve a proposal: `403`.
+- [ ] Disable auth again: the vault behaves as it did at the start.
+
 ## Exit Criteria
 
 - All checklist items pass without data loss.

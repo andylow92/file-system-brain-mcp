@@ -19,10 +19,15 @@
  *
  * Security must never depend on layer 2.
  *
+ * A document with no styling whatsoever also gets default typography
+ * (`readerStyle.ts`); one with any design of its own is never restyled.
+ *
  * Coupling to know about: a `srcdoc` document inherits the embedding page's
  * CSP. The app sets none today; if it ever adds one, that policy must still
  * allow inline styles and `data:` images / fonts, or previews lose their design.
  */
+
+import { readerStyleFor } from './readerStyle';
 
 /** CSP for previewed HTML. No `base-uri`: it would also block our own `<base>`. */
 export const HTML_PREVIEW_CSP =
@@ -128,6 +133,13 @@ export function buildSandboxedSrcdoc(
 
   for (const element of collectElements(doc)) {
     sanitizeElement(element);
+  }
+
+  const readerCss = readerStyleFor(doc);
+  if (readerCss) {
+    const style = doc.createElement('style');
+    style.textContent = readerCss;
+    doc.head.prepend(style);
   }
 
   const csp = doc.createElement('meta');

@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { documentFormatForPath, type FileNode } from '@repo/shared';
 import type { LiveStatus } from '../hooks/useVaultEvents';
+import { AuthSettingsDialog } from './AuthSettingsDialog';
 import { FolderGallery } from './FolderGallery';
 import {
   IconAlert,
@@ -23,6 +24,7 @@ import {
   IconRename,
   IconSearch,
   IconSettings,
+  IconShield,
   IconSidebar,
   IconTrash,
 } from './icons';
@@ -169,6 +171,7 @@ export function GlobalLayout({
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [pendingDeletePath, setPendingDeletePath] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [authSettingsOpen, setAuthSettingsOpen] = useState(false);
   const draggedPathRef = useRef<string | null>(null);
   const mobileSidebarTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -811,6 +814,15 @@ export function GlobalLayout({
               </span>
             </span>
           ) : null}
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setAuthSettingsOpen(true)}
+            aria-label="Vault access settings"
+            title="Vault access (SPIFFE auth)"
+          >
+            <IconShield />
+          </button>
           {openFileIsHtml ? (
             <span className="topbar-status is-readonly" title={HTML_READ_ONLY}>
               Read-only
@@ -1175,6 +1187,8 @@ export function GlobalLayout({
           </div>
         ))}
       </div>
+
+      <AuthSettingsDialog open={authSettingsOpen} onClose={() => setAuthSettingsOpen(false)} />
 
       <ModalDialog
         open={Boolean(pendingDeleteNode)}

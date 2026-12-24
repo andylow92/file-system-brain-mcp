@@ -645,6 +645,17 @@ textarea {
   margin-inline: auto;
 }
 
+/* An HTML document brings its own layout, so give it the whole viewer: no prose
+   measure. Applies to every
+   tab of that document, so the tab bar never moves when switching. */
+.viewer-region--html {
+  max-width: none;
+}
+
+.viewer-region--html .tabs {
+  margin-bottom: var(--space-3);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Buttons                                                                    */
 /* --------------------------------------------------------------------------
@@ -2292,8 +2303,16 @@ select:focus-visible {
 /* -------------------------------------------------------------------------- */
 
 .html-pane {
-  /* Fill the viewer below the tab bar without scrolling the page. */
-  --html-pane-height: max(420px, var(--viewer-height));
+  /* Fill the viewer below the tab bar without scrolling the page: the fixed
+     chrome, then the right panel's fluid top padding, the tab bar's margin and a
+     gap below. */
+  --html-pane-height: max(
+    420px,
+    calc(
+      100vh - var(--topbar-height) - var(--tabs-height) - var(--space-fluid-5) - var(--space-3) -
+        var(--space-4)
+    )
+  );
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -2316,31 +2335,34 @@ select:focus-visible {
   padding: var(--space-3);
 }
 
-.html-pane--preview .html-pane__caption,
-.html-pane__controls {
+.html-pane--preview .html-pane__caption {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-1) var(--space-3);
 }
 
-.html-pane__controls[role='group'] {
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-}
-
-.html-pane__controls .toolbar-btn,
-.html-pane--preview .html-pane__caption > .toolbar-btn {
-  height: 28px;
-  min-height: 28px;
+.html-pane__actions .toolbar-btn,
+.html-pane__links .toolbar-btn {
   font-size: var(--type-caption);
   font-weight: 500;
 }
 
+/* Touch keeps the 44px targets set under Responsive. */
+@media (pointer: fine) {
+  .html-pane__actions .toolbar-btn,
+  .html-pane__links .toolbar-btn {
+    height: 28px;
+    min-height: 28px;
+  }
+}
+
+/* Title and isolation note share a line; the description gets the next one. */
 .html-pane__summary {
   display: grid;
+  grid-template-columns: fit-content(70%) minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--space-2);
   flex: 1 1 16rem;
   min-width: 0;
   border-inline-start: 3px solid transparent;
@@ -2358,9 +2380,61 @@ select:focus-visible {
   font-size: var(--type-label);
 }
 
-.html-pane__controls [aria-pressed='true'] {
+.html-pane__description {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+}
+
+/* Wraps below the title as one unit, never leaving a single button behind. */
+.html-pane__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+
+.html-pane__scale {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* One segmented control, so the widths read as alternatives and Full screen
+   as a separate action. */
+.html-pane__widths {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.html-pane__widths [aria-pressed='true'] {
   color: var(--color-text);
   background: var(--color-surface-strong);
+}
+
+.html-pane__blocked {
+  margin: 0;
+  /* Line up with the title, past the caption marker. */
+  padding-inline-start: calc(3px + var(--space-2));
+  color: var(--color-text-muted);
+  font-size: var(--type-label);
+}
+
+.html-pane__links {
+  padding-inline-start: calc(3px + var(--space-2));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  max-height: 6rem;
+  overflow: auto;
+  color: var(--color-text-dim);
+  font-size: var(--type-caption);
+}
+
+.html-pane__links .toolbar-btn {
+  color: var(--color-accent-text);
 }
 
 .html-pane__viewport {
@@ -2379,23 +2453,27 @@ select:focus-visible {
   font-size: var(--type-label);
 }
 
+.html-pane__frame {
+  height: 100%;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
 /* The document keeps its own design inside the frame, which fills the viewer
    and scrolls on its own. `Canvas` (a system colour, deliberately not a token)
    plus the inherited color-scheme make it look like the file opened in a
    browser tab: a plain document gets an opaque light canvas even in the dark
    theme, a dark-aware one follows the theme. Never force the document's colours. */
 .html-preview-frame {
-  /* Presets measure the document viewport. Keep both border pixels outside it. */
-  box-sizing: content-box;
   display: block;
-  margin-inline: auto;
-  width: calc(100% - 2px);
-  height: calc(100% - 2px);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  width: 100%;
+  height: 100%;
+  /* A preset wider than the pane is scaled down from this corner. */
+  transform-origin: top left;
+  border: 0;
   background: Canvas;
-  /* A translucent border is measured against the pane, not the document. */
-  background-clip: padding-box;
 }
 
 .html-source {
@@ -2571,6 +2649,90 @@ select:focus-visible {
 
 .settings-ok {
   color: var(--color-success);
+}
+
+.auth-settings {
+  width: min(100%, 560px);
+  max-height: min(88vh, 720px);
+  overflow-y: auto;
+}
+
+.settings-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.settings-toggle input {
+  width: auto;
+}
+
+.settings-field select,
+.settings-field textarea {
+  width: 100%;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.65rem;
+  font-family: var(--font-mono);
+  font-size: var(--type-label);
+}
+
+.settings-error {
+  color: var(--color-danger);
+}
+
+.auth-rule-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.auth-rule-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.auth-rule-id {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  background: var(--color-surface);
+  padding: 0.1em 0.35em;
+  border-radius: 3px;
+  border: 1px solid var(--color-border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.auth-rule-meta {
+  flex-shrink: 0;
+  font-size: var(--type-caption);
+  color: var(--color-text-dim);
+}
+
+.auth-rule-add {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.auth-rule-add input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.auth-rule-add select,
+.auth-rule-add button {
+  flex-shrink: 0;
 }
 
 .settings-form {
@@ -3480,7 +3642,9 @@ select:focus-visible {
 /* Responsive                                                                 */
 /* -------------------------------------------------------------------------- */
 
-/* Must come before the media query that shows them, or it can never win. */
+/* Small-screen drawer controls, hidden by default. Must stay after .icon-btn
+   (or the trigger shows on desktop) and before the 900px query that reveals
+   them: all three have the same specificity, so source order decides. */
 .mobile-sidebar-trigger,
 .sidebar-backdrop {
   display: none;
@@ -3605,9 +3769,11 @@ select:focus-visible {
 /* Only at genuinely tiny widths, where keeping the label would push the primary
    Save action off-screen, does the label collapse. The button keeps its border
    and full text contrast so it still reads as a control, and its accessible
-   name comes from aria-label rather than the hidden span. */
+   name comes from aria-label rather than the hidden span. Save drops its
+   keyboard hint for the same reason. */
 @media (max-width: 480px) {
-  .topbar-settings__label {
+  .topbar-settings__label,
+  .save-kbd {
     display: none;
   }
 
@@ -3659,6 +3825,46 @@ select:focus-visible {
 }
 
 @media (max-width: 720px) {
+  :root {
+    --topbar-height: 88px;
+  }
+
+  /* Two rows: menu, logo, and buttons above; breadcrumb and status below. */
+  .topbar {
+    align-content: center;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: var(--space-2);
+  }
+
+  .topbar-actions {
+    display: contents;
+  }
+
+  .topbar-actions > * {
+    justify-self: end;
+  }
+
+  .breadcrumbs,
+  .live-indicator,
+  .topbar-status {
+    grid-row: 2;
+  }
+
+  /* Under the two icon buttons, with the save status under Save. */
+  .live-indicator {
+    grid-column: 2 / span 2;
+  }
+
+  .topbar-status {
+    grid-column: 4;
+  }
+
+  /* Starts its own row, so nothing to divide it from. */
+  .breadcrumbs {
+    padding-left: 0;
+    border-left: 0;
+  }
+
   .fix-format-compare {
     grid-template-columns: 1fr;
   }

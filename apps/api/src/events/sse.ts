@@ -9,6 +9,11 @@ import type { EventBus } from './eventBus.js';
  *
  * No buffering or compression is applied to this route — events must flush to
  * the client the instant they are published.
+ *
+ * The stream outlives the request that opened it, so `isAuthorized` is asked
+ * again before every write. Once it says no, the stream ends and whatever was
+ * waiting is dropped. The heartbeat goes through the same check, so an idle
+ * stream closes too.
  */
 const HEARTBEAT_MS = 15000;
 
@@ -16,6 +21,7 @@ export function handleEventStream(
   req: http.IncomingMessage,
   res: http.ServerResponse,
   eventBus: EventBus,
+  isAuthorized: () => Promise<boolean>,
 ): void {
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -27,17 +33,41 @@ export function handleEventStream(
   // An initial comment opens the stream immediately.
   res.write(': connected\n\n');
 
+  let cleanedUp = false;
+  let pending: string[] = [];
+  let flushing = false;
+
+  // One flush at a time keeps frames in order. Frames queued during a check
+  // wait for the next one, so none is sent on an answer older than itself.
+  const send = async (frame: string) => {
+    pending.push(frame);
+    if (flushing) {
+      return;
+    }
+    flushing = true;
+    while (pending.length > 0 && !cleanedUp) {
+      const frames = pending;
+      pending = [];
+      const authorized = await isAuthorized().catch(() => false);
+      if (!authorized) {
+        cleanup();
+      } else if (!cleanedUp) {
+        res.write(frames.join(''));
+      }
+    }
+    flushing = false;
+  };
+
   const unsubscribe = eventBus.subscribe((event) => {
-    res.write(`data: ${JSON.stringify(event)}\n\n`);
+    void send(`data: ${JSON.stringify(event)}\n\n`);
   });
 
   const heartbeat = setInterval(() => {
-    res.write(': heartbeat\n\n');
+    void send(': heartbeat\n\n');
   }, HEARTBEAT_MS);
   // The heartbeat alone must not keep the process alive.
   heartbeat.unref?.();
 
-  let cleanedUp = false;
   const cleanup = () => {
     if (cleanedUp) {
       return;

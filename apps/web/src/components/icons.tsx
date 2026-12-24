@@ -59,6 +59,14 @@ export function IconSettings() {
   );
 }
 
+export function IconShield() {
+  return (
+    <Icon>
+      <path d="M8 1.75 13.25 3.6v3.6c0 3.3-2.2 5.8-5.25 7.05C4.95 13 2.75 10.5 2.75 7.2V3.6z" />
+    </Icon>
+  );
+}
+
 export function IconFile() {
   return (
     <Icon>

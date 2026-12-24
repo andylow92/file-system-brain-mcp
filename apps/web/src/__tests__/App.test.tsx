@@ -24,7 +24,7 @@ vi.mock('../api/files', async () => {
 
 function renderApp() {
   render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter>
       <App />
     </MemoryRouter>,
   );
@@ -95,7 +95,7 @@ describe('App', () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <App />
       </MemoryRouter>,
     );
@@ -186,7 +186,7 @@ describe('App', () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <App />
       </MemoryRouter>,
     );
@@ -252,7 +252,7 @@ describe('App', () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <App />
       </MemoryRouter>,
     );
@@ -276,6 +276,64 @@ describe('App', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps text typed while a save is in flight as an unsaved edit of the saved file', async () => {
+    const readme = (content: string, etag: string): RemoteFile => ({
+      path: 'README.md',
+      content,
+      encoding: 'utf-8',
+      lastModified: '2026-04-21T00:00:00.000Z',
+      etag,
+      format: 'markdown',
+      mimeType: 'text/markdown',
+    });
+    vi.mocked(filesApi.fetchTree).mockResolvedValue([
+      { name: 'README.md', path: 'README.md', isDirectory: false },
+    ]);
+    vi.mocked(filesApi.fetchFile).mockResolvedValue(readme('# Original', 'readme-v1'));
+    let finishSave!: (file: RemoteFile) => void;
+    vi.mocked(filesApi.updateFile).mockReturnValueOnce(
+      new Promise((resolve) => (finishSave = resolve)),
+    );
+
+    render(
+      <MemoryRouter>
+        <App />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('treeitem', { name: /README.md/ }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Edit' }));
+    const editor = await screen.findByRole('textbox', { name: 'Markdown source' });
+    await waitFor(() => expect(editor).toHaveValue('# Original'));
+
+    fireEvent.change(editor, { target: { value: '# First edit' } });
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    expect(filesApi.updateFile).toHaveBeenLastCalledWith(
+      expect.objectContaining({ content: '# First edit', etag: 'readme-v1' }),
+    );
+    fireEvent.change(editor, { target: { value: '# Second edit' } });
+
+    const saved = readme('# First edit', 'readme-v2');
+    vi.mocked(filesApi.fetchFile).mockResolvedValue(saved);
+    await act(async () => finishSave(saved));
+    // Let the refresh that follows a save finish: it must not drop the draft either.
+    await waitFor(() => expect(filesApi.fetchTree).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+
+    expect(editor).toHaveValue('# Second edit');
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+
+    // The kept draft saves on top of the version just written, and is then clean.
+    vi.mocked(filesApi.updateFile).mockResolvedValueOnce(readme('# Second edit', 'readme-v3'));
+    vi.mocked(filesApi.fetchFile).mockResolvedValue(readme('# Second edit', 'readme-v3'));
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+    expect(filesApi.updateFile).toHaveBeenLastCalledWith(
+      expect.objectContaining({ content: '# Second edit', etag: 'readme-v2' }),
+    );
+    expect(await screen.findByText('All changes saved')).toBeInTheDocument();
+    expect(editor).toHaveValue('# Second edit');
+  });
+
   it('surfaces an error dialog when the Cmd/Ctrl+S shortcut fails to save', async () => {
     vi.mocked(filesApi.fetchTree).mockResolvedValue([
       { name: 'README.md', path: 'README.md', isDirectory: false },
@@ -294,7 +352,7 @@ describe('App', () => {
     vi.mocked(filesApi.updateFile).mockRejectedValue(new Error('Network error'));
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <App />
       </MemoryRouter>,
     );

@@ -36,6 +36,12 @@ export function loadSynthesisConfig(): SynthesisConfig | null {
   return { apiKey, model };
 }
 
+/** Whether a `think` request opted in to a synthesized (paid) answer. */
+export function wantsSynthesis(params: URLSearchParams): boolean {
+  const value = (params.get('synthesize') ?? '').toLowerCase();
+  return value === '1' || value === 'true';
+}
+
 const SYSTEM_PROMPT = [
   'You answer questions strictly from the numbered source passages provided.',
   'Cite every claim with its source number in square brackets, e.g. [1] or [2][3].',
