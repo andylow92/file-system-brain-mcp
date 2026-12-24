@@ -1,5 +1,6 @@
 import { generateKeyPairSync, X509Certificate } from 'node:crypto';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { rootCertificates } from 'node:tls';
@@ -154,6 +155,32 @@ describe('optional SPIFFE auth', () => {
     ]) {
       expect(() => validateTlsMaterial({ ca })).toThrow(/incomplete/);
     }
+  });
+
+  it('survives malformed and abandoned requests', async () => {
+    /** Send raw bytes, optionally hang up without waiting, and return the status line. */
+    const sendRaw = (raw: string, hangUp = false) =>
+      new Promise<string>((resolve, reject) => {
+        const socket = net.connect(Number(new URL(baseUrl).port), '127.0.0.1');
+        let reply = '';
+        socket.on('connect', () => {
+          socket.write(raw);
+          if (hangUp) setTimeout(() => socket.destroy(), 50);
+        });
+        socket.on('data', (chunk) => (reply += chunk));
+        socket.on('error', reject);
+        socket.on('close', () => resolve(reply.split('\r\n')[0]));
+      });
+    const request = (line: string, host = 'localhost') =>
+      `${line} HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n`;
+
+    expect(await sendRaw(`${request('GET //')}\r\n`)).toContain('400');
+    expect(await sendRaw(`${request('GET /api/tree', '[')}\r\n`)).toContain('200');
+    // An unhandled rejection here would end the process (and fail this run).
+    for (const line of ['PUT /api/auth', 'POST /api/auth/test', 'POST /api/file']) {
+      await sendRaw(`${request(line)}Content-Length: 100\r\n\r\n{"`, true);
+    }
+    expect((await api('GET', '/health')).status).toBe(200);
   });
 
   it('is disabled by default: every route stays open, even for remote callers', async () => {

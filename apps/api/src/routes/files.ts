@@ -1941,7 +1941,7 @@ export async function handleFileRoutes(
     return { handled: false };
   }
 
-  const url = new URL(req.url, `http://${req.headers.host ?? 'localhost'}`);
+  const url = new URL(req.url, 'http://internal');
   const actor = dependencies.spiffeId?.slice(0, MAX_SPIFFE_ID_LENGTH) ?? readActor(req);
   const context: RequestContext = { req, res, url, actor, ...dependencies };
 

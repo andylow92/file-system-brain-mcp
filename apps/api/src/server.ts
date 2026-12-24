@@ -187,7 +187,16 @@ export function createServer(
     // The auth gate runs before every other route. With auth disabled (the
     // default) it allows everything and this server behaves exactly as it
     // always has; when enabled, it writes the 401/403 for denied requests.
-    const url = new URL(req.url, 'http://internal');
+    let url: URL;
+    try {
+      url = new URL(req.url, 'http://internal');
+    } catch {
+      sendJson(res, 400, {
+        success: false,
+        error: { code: 'bad_request', message: 'Invalid request URL.' },
+      });
+      return;
+    }
     let gate;
     try {
       gate = await authGuard.guard(req, res, url);
@@ -250,6 +259,21 @@ export function createServer(
     });
   };
 
+  // Node ends the process on an unhandled rejection, so one bad request (say, a
+  // client that disconnects mid-body) must never escape the handler.
+  const listener = (req: http.IncomingMessage, res: http.ServerResponse) => {
+    handler(req, res).catch(() => {
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      sendJson(res, 500, {
+        success: false,
+        error: { code: 'io_error', message: 'Failed to handle the request.' },
+      });
+    });
+  };
+
   // An https.Server exposes the full http.Server surface this codebase uses
   // (listen/close/address/events); the cast keeps every existing consumer —
   // the embedded MCP bootstrap included — compiling against plain HTTP.
@@ -266,9 +290,9 @@ export function createServer(
               }
             : {}),
         },
-        handler,
+        listener,
       ) as unknown as http.Server)
-    : http.createServer(handler);
+    : http.createServer(listener);
 
   // Tear down the watcher and the index (their bus subscriptions) when the
   // server closes so tests and short-lived embedded instances don't leak.

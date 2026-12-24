@@ -27,6 +27,8 @@ _Last updated: 2026-12-24 (optional SPIFFE auth)_
 > to the question log. The MCP server pins `undici` to 7.x: it is imported at
 > startup in every mode, and 8.x crashes on Node 22.0–22.14 even with auth off.
 > The built server's mTLS write was checked on Node 22.0, 22.14, 24 and 26.
+> The API answers a malformed URL with `400` and survives clients that disconnect
+> mid-body; either used to end the process.
 > Tests: `clientAuth.test.ts`, `mtls.test.ts` (`apps/mcp`),
 > `routes/auth.test.ts`, `authStore.test.ts`,
 > `spiffeAuth.test.ts` (`apps/api`), `ActivityPanel.test.tsx` (`apps/web`).
