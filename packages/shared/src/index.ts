@@ -37,7 +37,8 @@ export type ApiResponse<T> = ApiSuccess<T> | ApiError;
 
 export interface HealthResponse {
   status: 'ok';
-  contentRoot: string;
+  /** Omitted for remote callers when SPIFFE auth is enabled (server-path privacy). */
+  contentRoot?: string;
   timestamp: string;
 }
 
@@ -53,7 +54,7 @@ export interface Backlink {
   type?: string;
 }
 
-export type AuditAction = 'create' | 'update' | 'move' | 'delete' | 'create_dir';
+export type AuditAction = 'create' | 'update' | 'move' | 'delete' | 'create_dir' | 'auth_update';
 
 /** A single recorded change to the vault, for human-visible provenance. */
 export interface AuditEntry {
@@ -104,7 +105,8 @@ export type VaultEventType =
   | 'deleted'
   | 'dir_created'
   | 'proposal_created'
-  | 'proposal_resolved';
+  | 'proposal_resolved'
+  | 'auth_updated';
 
 export interface VaultEvent {
   type: VaultEventType;
@@ -156,6 +158,7 @@ export interface EditProposal {
   resolvedBy?: string;
 }
 
+export * from './auth.js';
 export * from './blocks.js';
 export * from './context.js';
 export * from './documents.js';
