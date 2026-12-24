@@ -376,9 +376,17 @@ unchanged.
 
 The preview caption shows the document’s `<title>` (or file name) and
 `<meta name="description">`. Choose **Fit** (the default), **Desktop 1280**,
-**Tablet 768**, or **Phone 390** to check media queries. Wider previews scroll
-horizontally. The app remembers the width until you reload it. Where supported,
-choose **Full screen** and press **Esc** to return.
+**Tablet 768**, or **Phone 390** to check media queries. A width that doesn't fit
+the pane is scaled down until it does, and the caption shows the scale; the
+document still lays out at the full width. The app remembers the width until you
+reload it. Where supported, choose **Full screen** and press **Esc** to return.
+
+A document with no styling at all, such as a plain export, gets readable default
+typography and keeps the browser's own colours. Any styling of its own, even a
+single `style` attribute, turns that off.
+
+If a document relies on scripts or on files from the web, a line above the
+preview says so, because the content they provide will be missing.
 
 A `<meta name="theme-color">` can tint the frame border and caption marker
 when it has at least 3:1 contrast against both the light and dark backgrounds.

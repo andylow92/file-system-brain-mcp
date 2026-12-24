@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FileNode } from '@repo/shared';
 import { inlineAssets } from '../html/assets';
+import { blockedContentNotice, findBlockedContent } from '../html/blocked';
 import { extractHtmlMeta, previewTint } from '../html/meta';
 import { HtmlLinksStrip } from './HtmlLinksStrip';
 import { buildSandboxedSrcdoc, HTML_PREVIEW_SANDBOX } from '../html/sandbox';
@@ -22,6 +23,9 @@ const WIDTHS = [
   { label: 'Tablet 768', width: 768 },
   { label: 'Phone 390', width: 390 },
 ];
+
+/** `.html-pane__frame` draws a 1px border on each side, outside the preset width. */
+const FRAME_BORDERS = 2;
 
 // The tab panel unmounts on a switch to Source. Keep the last choice for
 // newly opened previews without writing preferences into the vault or storage.
@@ -48,8 +52,16 @@ function buildPreview(source: string, assets?: Awaited<ReturnType<typeof inlineA
       doc.querySelectorAll('a, area'),
       (link) => link.getAttribute('href') ?? link.getAttribute('xlink:href') ?? '',
     );
+    const blocked = blockedContentNotice(findBlockedContent(doc));
     const srcdoc = buildSandboxedSrcdoc(source, { parseFromString: () => doc });
-    return { srcdoc, hrefs, meta, tint: previewTint(meta.themeColor), limited: assets?.limited };
+    return {
+      srcdoc,
+      hrefs,
+      meta,
+      blocked,
+      tint: previewTint(meta.themeColor),
+      limited: assets?.limited,
+    };
   } catch (error: unknown) {
     return { srcdoc: null, error: error instanceof Error ? error.message : 'Unknown error' };
   }
@@ -90,6 +102,23 @@ function usePreview(source: string | undefined, filePath: string | null) {
   return input.built ?? (ready?.input === input ? ready.built : null);
 }
 
+/** Shrink a preset wider than the pane until it fits, so no edge is ever cropped.
+ * Only the painting scales: the document still lays out at the preset's width. */
+function useFitScale(viewport: HTMLElement | null, width: number): number {
+  const [room, setRoom] = useState(Infinity);
+
+  // Measure before the first paint, then follow the pane (sidebar, full screen…).
+  useLayoutEffect(() => {
+    if (!viewport || typeof ResizeObserver === 'undefined') return;
+    setRoom(viewport.clientWidth);
+    const observer = new ResizeObserver(() => setRoom(viewport.clientWidth));
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [viewport]);
+
+  return width && room > FRAME_BORDERS ? Math.min(1, (room - FRAME_BORDERS) / width) : 1;
+}
+
 /**
  * Renders a read-only HTML document with its own design, isolated from the app
  * in a sandboxed, opaque-origin frame (see `html/sandbox.ts` for the security
@@ -100,6 +129,8 @@ function usePreview(source: string | undefined, filePath: string | null) {
 export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewProps) {
   const pane = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(() => lastWidth);
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
+  const scale = useFitScale(viewport, width);
   const [fullscreen, setFullscreen] = useState(false);
   const canFullscreen =
     document.fullscreenEnabled !== false &&
@@ -161,46 +192,74 @@ export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewP
     >
       <div className="html-pane__caption">
         <div className="html-pane__summary" style={{ borderInlineStartColor: built.tint }}>
-          <strong dir="auto">{title}</strong>
-          {built.meta.description && <span dir="auto">{built.meta.description}</span>}
+          <strong dir="auto" title={title}>
+            {title}
+          </strong>
           <span>HTML · read-only · scripts and network disabled</span>
+          {built.meta.description && (
+            <span className="html-pane__description" dir="auto" title={built.meta.description}>
+              {built.meta.description}
+            </span>
+          )}
         </div>
-        <div className="html-pane__controls" role="group" aria-label="Preview width">
-          {WIDTHS.map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              className="toolbar-btn"
-              aria-pressed={width === preset.width}
-              onClick={() => {
-                lastWidth = preset.width;
-                setWidth(preset.width);
-              }}
-            >
-              {preset.label}
+        <div className="html-pane__actions">
+          {scale < 1 && (
+            <span className="html-pane__scale">Scaled to {Math.round(scale * 100)}%</span>
+          )}
+          <div className="html-pane__widths" role="group" aria-label="Preview width">
+            {WIDTHS.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                className="toolbar-btn"
+                aria-pressed={width === preset.width}
+                onClick={() => {
+                  lastWidth = preset.width;
+                  setWidth(preset.width);
+                }}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          {canFullscreen && (
+            <button type="button" className="toolbar-btn" onClick={toggleFullscreen}>
+              {fullscreen ? 'Exit full screen' : 'Full screen'}
             </button>
-          ))}
+          )}
         </div>
-        {canFullscreen && (
-          <button type="button" className="toolbar-btn" onClick={toggleFullscreen}>
-            {fullscreen ? 'Exit full screen' : 'Full screen'}
-          </button>
-        )}
       </div>
+      {built.blocked && (
+        <p className="html-pane__blocked" role="status">
+          {built.blocked}
+        </p>
+      )}
       {built.limited && (
         <p className="html-pane__notice" role="status">
           Some assets were skipped because the preview reached its size or request limit.
         </p>
       )}
-      <div className="html-pane__viewport">
-        <iframe
-          className="html-preview-frame"
-          title={`${title} — HTML preview`}
-          style={{ width: width || undefined, borderColor: built.tint }}
-          sandbox={HTML_PREVIEW_SANDBOX}
-          srcDoc={built.srcdoc}
-          referrerPolicy="no-referrer"
-        />
+      <div className="html-pane__viewport" ref={setViewport}>
+        {/* The border sits on an unscaled box, so it stays crisp at any scale. */}
+        <div
+          className="html-pane__frame"
+          style={{
+            width: width && scale === 1 ? width + FRAME_BORDERS : undefined,
+            borderColor: built.tint,
+          }}
+        >
+          <iframe
+            className="html-preview-frame"
+            title={`${title} — HTML preview`}
+            style={{
+              width: width || undefined,
+              ...(scale < 1 && { height: `${100 / scale}%`, transform: `scale(${scale})` }),
+            }}
+            sandbox={HTML_PREVIEW_SANDBOX}
+            srcDoc={built.srcdoc}
+            referrerPolicy="no-referrer"
+          />
+        </div>
       </div>
       {tree && onNavigate && (
         <HtmlLinksStrip
