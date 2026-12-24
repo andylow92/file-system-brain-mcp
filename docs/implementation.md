@@ -563,6 +563,7 @@ Key facts an agent must know:
 | GitHub-style file tree + folders-first sort   |   ✅   | `FileTreeSidebar`, `GlobalLayout`                                                                           |
 | Create / rename / move / delete (docs + dirs) |   ✅   | `/api/file`, `/api/dir`, `/api/path`                                                                        |
 | Read / update with optimistic concurrency     |   ✅   | `etag` / `lastModified` in `handlePutFile`                                                                  |
+| Text typed during a save stays unsaved        |   ✅   | `saveCurrentFile` in `App.tsx`; kept draft saves with the new `etag` (`App.test.tsx`)                       |
 | Edit ↔ Preview tabs                           |   ✅   | `FileViewerTabs`; hard toggle (not live WYSIWYG); WAI-ARIA tabs, manual activation                          |
 | HTML documents and proposal previews (H2)     |   ✅   | `documents.ts`, `resolveDocumentPath`, `HtmlPreviewPane` + `html/sandbox.ts`; `list_documents` tool         |
 | Contextual tab accents (per-tab tokens)       |   ✅   | `--color-tab-*` in `styles.css` (both themes, ≥ 3:1), `data-tab`; guarded by `tabAccents.test.ts`           |
