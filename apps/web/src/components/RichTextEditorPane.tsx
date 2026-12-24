@@ -7,6 +7,15 @@ import {
   subscribeToOpenRouterSettings,
 } from '../openrouter/storage';
 import { FixFormatPreviewDialog } from './FixFormatPreviewDialog';
+import {
+  IconCodeBlock,
+  IconInlineCode,
+  IconLink,
+  IconList,
+  IconQuote,
+  IconSettings,
+  IconSparkle,
+} from './icons';
 import { SettingsDialog } from './SettingsDialog';
 
 interface RichTextEditorPaneProps {
@@ -330,12 +339,12 @@ export function RichTextEditorPane({
           </button>
           <button
             type="button"
-            className="toolbar-btn mono"
+            className="toolbar-btn"
             onClick={() => applyWrap('code')}
             title="Inline code (⌘E)"
             aria-label="Inline code"
           >
-            {'</>'}
+            <IconInlineCode />
           </button>
           <span className="toolbar-sep" aria-hidden="true" />
           <button
@@ -345,7 +354,7 @@ export function RichTextEditorPane({
             title="Bulleted list"
             aria-label="Bulleted list"
           >
-            List
+            <IconList />
           </button>
           <button
             type="button"
@@ -354,16 +363,16 @@ export function RichTextEditorPane({
             title="Quote"
             aria-label="Quote"
           >
-            Quote
+            <IconQuote />
           </button>
           <button
             type="button"
-            className="toolbar-btn mono"
+            className="toolbar-btn"
             onClick={() => applyBlock('codeblock')}
             title="Code block"
             aria-label="Code block"
           >
-            {'{ }'}
+            <IconCodeBlock />
           </button>
           <span className="toolbar-sep" aria-hidden="true" />
           <button
@@ -373,7 +382,7 @@ export function RichTextEditorPane({
             title="Link (⌘K)"
             aria-label="Link"
           >
-            ↗
+            <IconLink />
           </button>
           <span className="toolbar-spacer" aria-hidden="true" />
           <button
@@ -390,6 +399,7 @@ export function RichTextEditorPane({
             }
             aria-label="Fix format with OpenRouter"
           >
+            <IconSparkle />
             {isFixing ? 'Formatting…' : 'Fix format'}
           </button>
           <button
@@ -399,16 +409,7 @@ export function RichTextEditorPane({
             title="OpenRouter settings"
             aria-label="OpenRouter settings"
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true" width="14" height="14">
-              <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
-              <path
-                d="M8 1.5v1.7M8 12.8v1.7M1.5 8h1.7M12.8 8h1.7M3.4 3.4l1.2 1.2M11.4 11.4l1.2 1.2M3.4 12.6l1.2-1.2M11.4 4.6l1.2-1.2"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-                strokeLinecap="round"
-              />
-            </svg>
+            <IconSettings />
           </button>
         </div>
 

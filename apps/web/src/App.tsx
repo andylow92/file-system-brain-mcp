@@ -50,6 +50,8 @@ export function App() {
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
   // Browsing folders leaves the current file and its unsaved draft intact.
   const [galleryPath, setGalleryPath] = useState<string>();
+  // The file being fetched, so an unread note isn't reported as empty.
+  const [loadingPath, setLoadingPath] = useState<string | null>(null);
   const [savedFiles, setSavedFiles] = useState<Record<string, RemoteFile>>({});
   const [draftContents, setDraftContents] = useState<Record<string, string>>({});
   const [modalState, setModalState] = useState<AppModalState | null>(null);
@@ -57,6 +59,9 @@ export function App() {
   const [activityKey, setActivityKey] = useState(0);
   const [pendingProposals, setPendingProposals] = useState(0);
   const confirmResolverRef = useRef<((value: boolean) => void) | null>(null);
+  // The save in flight. Its own live event can beat the response, and must not
+  // be mistaken for someone else's change.
+  const pendingSaveRef = useRef<{ path: string; content: string } | null>(null);
 
   const bumpActivity = () => setActivityKey((value) => value + 1);
 
@@ -87,6 +92,8 @@ export function App() {
     (selectedFilePath ? documentFormatForPath(selectedFilePath) : null) ??
     'markdown';
   const isHtmlOpen = openFormat === 'html';
+  const isFirstRead =
+    selectedFilePath !== null && selectedFilePath === loadingPath && !currentSavedFile;
   const currentDraftMarkdown = selectedFilePath
     ? (draftContents[selectedFilePath] ?? currentSavedMarkdown)
     : '';
@@ -249,6 +256,7 @@ export function App() {
       setActiveTab('preview');
     }
     setSelectedFilePath(nextPath);
+    setLoadingPath(nextPath);
 
     try {
       const file = await fetchFile(nextPath);
@@ -256,6 +264,8 @@ export function App() {
     } catch (error: unknown) {
       setSelectedFilePath(previousPath);
       throw new Error(getErrorMessage(error));
+    } finally {
+      setLoadingPath((current) => (current === nextPath ? null : current));
     }
   }
 
@@ -273,22 +283,30 @@ export function App() {
     }
 
     const current = savedFiles[selectedFilePath];
-    const updated = await updateFile({
-      path: selectedFilePath,
-      content: currentDraftMarkdown,
-      etag: current?.etag,
-      lastModified: current?.lastModified,
-    });
+    const pendingSave = { path: selectedFilePath, content: currentDraftMarkdown };
+    pendingSaveRef.current = pendingSave;
 
-    setSavedFiles((files) => ({ ...files, [selectedFilePath]: updated }));
-    setDraftContents((currentDrafts) => {
-      const next = { ...currentDrafts };
-      delete next[selectedFilePath];
-      return next;
-    });
+    try {
+      const updated = await updateFile({
+        ...pendingSave,
+        etag: current?.etag,
+        lastModified: current?.lastModified,
+      });
 
-    await refreshTreeAndCurrentFile(selectedFilePath);
-    bumpActivity();
+      setSavedFiles((files) => ({ ...files, [selectedFilePath]: updated }));
+      setDraftContents((currentDrafts) => {
+        const next = { ...currentDrafts };
+        delete next[selectedFilePath];
+        return next;
+      });
+
+      await refreshTreeAndCurrentFile(selectedFilePath);
+      bumpActivity();
+    } finally {
+      if (pendingSaveRef.current === pendingSave) {
+        pendingSaveRef.current = null;
+      }
+    }
   }
 
   // Entry points that trigger a save without awaiting its result (keyboard
@@ -320,13 +338,15 @@ export function App() {
       return;
     }
 
+    const pendingSave = pendingSaveRef.current;
     let latest: RemoteFile;
     try {
       latest = await fetchFile(path);
     } catch {
       return; // can't compare — leave the draft untouched
     }
-    if (latest.content === base) {
+    const isOwnSave = pendingSave?.path === path && latest.content === pendingSave.content;
+    if (latest.content === base || isOwnSave) {
       return; // no real divergence (e.g. our own write echoed back over SSE)
     }
 
@@ -380,6 +400,7 @@ export function App() {
         isDirty={hasUnsavedChanges}
         onSelectFile={galleryPath ? navigateToFile : handleSelectFile}
         onSave={saveCurrentFile}
+        onOpenSearch={() => setSearchOpen(true)}
         onCreateFile={async (path) => {
           setSelectedFilePath(path);
 
@@ -487,8 +508,10 @@ export function App() {
                   tree={tree}
                   onNavigate={navigateToFile}
                 />
+              ) : isFirstRead ? (
+                <p className="empty-state is-loading">Loading preview…</p>
               ) : (
-                <Suspense fallback={<p className="empty-state">Loading preview…</p>}>
+                <Suspense fallback={<p className="empty-state is-loading">Loading preview…</p>}>
                   <MarkdownPreviewPane
                     filePath={selectedFilePath}
                     markdown={currentDraftMarkdown}

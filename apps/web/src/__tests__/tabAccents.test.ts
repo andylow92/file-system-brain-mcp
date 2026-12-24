@@ -55,6 +55,22 @@ function distance(a: string, b: string): number {
   return Math.hypot(pa[0] - pb[0], pa[1] - pb[1], pa[2] - pb[2]);
 }
 
+describe('text tokens', () => {
+  for (const [theme, themeTokens] of [
+    ['dark', darkTokens],
+    ['light', lightTokens],
+  ] as const) {
+    it(`stay readable (≥ 4.5:1) on every resting surface in the ${theme} theme`, () => {
+      for (const text of ['text', 'text-muted', 'text-dim', 'accent-text']) {
+        for (const surface of ['bg', 'bg-raised', 'surface']) {
+          const [fg, bg] = [themeTokens[`--color-${text}`], themeTokens[`--color-${surface}`]];
+          expect(contrast(fg, bg), `${text} ${fg} on ${surface} ${bg}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    });
+  }
+});
+
 describe('viewer tab accents', () => {
   it('sit on --color-bg: the layout paints it and nothing above it repaints', () => {
     expect(ruleBody('.layout')).toMatch(/background:\s*var\(--color-bg\)/);
@@ -105,7 +121,9 @@ describe('viewer tab accents', () => {
         new RegExp(`--tab-accent:\\s*var\\(--color-tab-${key}\\)`),
       );
     }
-    expect(ruleBody('.tab[data-tab].active')).toMatch(/border-bottom-color:\s*var\(--tab-accent/);
+    expect(ruleBody('.tab[data-tab].active::after')).toMatch(
+      /border-bottom-color:\s*var\(--tab-accent/,
+    );
     // Never label text or a surface: no `color:` / `background` takes an accent.
     expect(css).not.toMatch(/(^|[\s;{])color:\s*var\(--(tab-accent|color-tab-)/m);
     expect(css).not.toMatch(/background[a-z-]*:[^;]*var\(--(tab-accent|color-tab-)/);

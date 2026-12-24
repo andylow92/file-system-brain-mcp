@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { documentFormatForPath, type EditProposal } from '@repo/shared';
 import { HtmlPreviewPane } from './HtmlPreviewPane';
+import { IconCheck, IconClose } from './icons';
 import { fetchFile, fetchProposals, getErrorMessage, resolveProposal } from '../api/files';
 
 interface ReviewPanelProps {
@@ -23,30 +24,23 @@ const ACTION_VERB: Record<EditProposal['action'], string> = {
  * (attributed to the proposing agent in the audit log); rejecting discards it.
  */
 export function ReviewPanel({ refreshKey, onResolved, onSelectFile }: ReviewPanelProps) {
-  const [proposals, setProposals] = useState<EditProposal[]>([]);
-  const [loading, setLoading] = useState(true);
+  // `null` until the first load. A refresh keeps the current cards on screen.
+  const [proposals, setProposals] = useState<EditProposal[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-
     fetchProposals('pending')
       .then((result) => {
         if (!cancelled) {
           setProposals(result);
+          setError(null);
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
           setError(getErrorMessage(err));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
         }
       });
 
@@ -61,11 +55,11 @@ export function ReviewPanel({ refreshKey, onResolved, onSelectFile }: ReviewPane
     onResolved?.();
   }
 
-  if (loading) {
-    return <p className="empty-state">Loading proposals…</p>;
-  }
   if (error) {
     return <p className="empty-state">Could not load proposals: {error}</p>;
+  }
+  if (!proposals) {
+    return <p className="empty-state is-loading">Loading proposals…</p>;
   }
   if (proposals.length === 0) {
     return <p className="empty-state">No proposals awaiting review.</p>;
@@ -77,6 +71,7 @@ export function ReviewPanel({ refreshKey, onResolved, onSelectFile }: ReviewPane
         <ProposalCard
           key={proposal.id}
           proposal={proposal}
+          refreshKey={`${refreshKey}:${reloadKey}`}
           onResolve={handleResolve}
           onSelectFile={onSelectFile}
         />
@@ -87,11 +82,13 @@ export function ReviewPanel({ refreshKey, onResolved, onSelectFile }: ReviewPane
 
 interface ProposalCardProps {
   proposal: EditProposal;
+  /** Changing this re-reads the file, so "Current" never goes stale. */
+  refreshKey: string;
   onResolve: (id: string, decision: 'approve' | 'reject') => Promise<void>;
   onSelectFile: (path: string) => void;
 }
 
-function ProposalCard({ proposal, onResolve, onSelectFile }: ProposalCardProps) {
+function ProposalCard({ proposal, refreshKey, onResolve, onSelectFile }: ProposalCardProps) {
   const isHtml = documentFormatForPath(proposal.path) === 'html';
   const [current, setCurrent] = useState<string | null>();
   const [busy, setBusy] = useState(false);
@@ -117,7 +114,7 @@ function ProposalCard({ proposal, onResolve, onSelectFile }: ProposalCardProps) 
     return () => {
       cancelled = true;
     };
-  }, [proposal.path, proposal.action]);
+  }, [proposal.path, proposal.action, refreshKey]);
 
   async function resolve(decision: 'approve' | 'reject') {
     setBusy(true);
@@ -172,10 +169,11 @@ function ProposalCard({ proposal, onResolve, onSelectFile }: ProposalCardProps) 
       <div className="review-item__actions">
         <button
           type="button"
-          className="danger-btn"
+          className="danger-btn danger-btn--quiet"
           disabled={busy}
           onClick={() => void resolve('reject')}
         >
+          <IconClose />
           Reject
         </button>
         <button
@@ -184,6 +182,7 @@ function ProposalCard({ proposal, onResolve, onSelectFile }: ProposalCardProps) 
           disabled={busy}
           onClick={() => void resolve('approve')}
         >
+          <IconCheck />
           Approve
         </button>
       </div>

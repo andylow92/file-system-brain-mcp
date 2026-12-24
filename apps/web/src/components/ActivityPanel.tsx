@@ -33,29 +33,22 @@ function actorClass(actor: string): string {
  * distinguishing human edits from agent edits via the actor badge.
  */
 export function ActivityPanel({ refreshKey, onSelectFile }: ActivityPanelProps) {
-  const [entries, setEntries] = useState<AuditEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  // `null` until the first load. A refresh keeps the current list on screen.
+  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
-
     fetchAudit({ limit: 100 })
       .then((result) => {
         if (!cancelled) {
           setEntries(result);
+          setError(null);
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
           setError(getErrorMessage(err));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
         }
       });
 
@@ -64,12 +57,12 @@ export function ActivityPanel({ refreshKey, onSelectFile }: ActivityPanelProps) 
     };
   }, [refreshKey]);
 
-  if (loading) {
-    return <p className="empty-state">Loading activity…</p>;
-  }
-
   if (error) {
     return <p className="empty-state">Could not load activity: {error}</p>;
+  }
+
+  if (!entries) {
+    return <p className="empty-state is-loading">Loading activity…</p>;
   }
 
   if (entries.length === 0) {

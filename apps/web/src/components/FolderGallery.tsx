@@ -3,6 +3,7 @@ import { documentFormatForPath, type ApiResponse, type FileNode } from '@repo/sh
 import type { RemoteFile } from '../api/files';
 import { extractHtmlMeta, type HtmlMeta } from '../html/meta';
 import { buildSandboxedSrcdoc, HTML_PREVIEW_SANDBOX } from '../html/sandbox';
+import { IconArrowLeft } from './icons';
 
 const MAX_LIVE = 24;
 const MAX_FETCHES = 4;
@@ -138,6 +139,7 @@ export function FolderGallery({ folder, onOpen, onClose }: FolderGalleryProps) {
       <div className="folder-gallery__header">
         <h2 dir="auto">{folder.name}</h2>
         <button type="button" className="primary-btn" onClick={onClose}>
+          <IconArrowLeft />
           Back to viewer
         </button>
       </div>

@@ -6,10 +6,12 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { getPageType, type GraphData, type GraphNode } from '@repo/shared';
+import { IconFit, IconMinus, IconPlus } from './icons';
 import { colorForTag, computeAdjacency, computeGraphLayout, type Point } from './graphLayout';
 
-const VIEW_WIDTH = 1000;
-const VIEW_HEIGHT = 720;
+const WIDE_CANVAS = { width: 1000, height: 720 };
+/** On a phone the wide canvas would shrink its labels past reading. */
+const PHONE_CANVAS = { width: 420, height: 730 };
 const MIN_SCALE = 0.3;
 const MAX_SCALE = 3;
 const BASE_RADIUS = 6;
@@ -63,10 +65,11 @@ function edgePath(a: Point, b: Point): string {
  * the main bundle.
  */
 export function KnowledgeGraph({ graph, onSelectFile, selectedPath }: KnowledgeGraphProps) {
-  const positions = useMemo(
-    () => computeGraphLayout(graph, { width: VIEW_WIDTH, height: VIEW_HEIGHT }),
-    [graph],
+  // Chosen once: re-laying out on every resize would shuffle notes mid-read.
+  const [canvas] = useState(() =>
+    window.matchMedia?.('(max-width: 640px)')?.matches ? PHONE_CANVAS : WIDE_CANVAS,
   );
+  const positions = useMemo(() => computeGraphLayout(graph, canvas), [graph, canvas]);
   const adjacency = useMemo(() => computeAdjacency(graph), [graph]);
 
   // Node colour by id, so an edge can fade from its source's colour to its
@@ -161,12 +164,15 @@ export function KnowledgeGraph({ graph, onSelectFile, selectedPath }: KnowledgeG
       return;
     }
     const rect = svgRef.current?.getBoundingClientRect();
-    const unitsPerPxX = rect && rect.width > 0 ? VIEW_WIDTH / rect.width : 1;
-    const unitsPerPxY = rect && rect.height > 0 ? VIEW_HEIGHT / rect.height : 1;
+    // `meet` scales both axes by the tighter one, so one ratio serves both.
+    const unitsPerPx =
+      rect && rect.width > 0 && rect.height > 0
+        ? Math.max(canvas.width / rect.width, canvas.height / rect.height)
+        : 1;
     setView({
       scale: pan.origin.scale,
-      tx: pan.origin.tx + (event.clientX - pan.startX) * unitsPerPxX,
-      ty: pan.origin.ty + (event.clientY - pan.startY) * unitsPerPxY,
+      tx: pan.origin.tx + (event.clientX - pan.startX) * unitsPerPx,
+      ty: pan.origin.ty + (event.clientY - pan.startY) * unitsPerPx,
     });
   }
 
@@ -177,10 +183,13 @@ export function KnowledgeGraph({ graph, onSelectFile, selectedPath }: KnowledgeG
   }
 
   function adjustZoom(factor: number) {
-    setView((current) => ({
-      ...current,
-      scale: Math.min(MAX_SCALE, Math.max(MIN_SCALE, current.scale * factor)),
-    }));
+    setView((current) => {
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, current.scale * factor));
+      // Keep whatever is in the middle of the canvas in the middle.
+      const ratio = scale / current.scale;
+      const [cx, cy] = [canvas.width / 2, canvas.height / 2];
+      return { scale, tx: cx - (cx - current.tx) * ratio, ty: cy - (cy - current.ty) * ratio };
+    });
   }
 
   return (
@@ -191,30 +200,33 @@ export function KnowledgeGraph({ graph, onSelectFile, selectedPath }: KnowledgeG
           className="graph-control-btn"
           onClick={() => adjustZoom(1.2)}
           aria-label="Zoom in"
+          title="Zoom in"
         >
-          +
+          <IconPlus />
         </button>
         <button
           type="button"
           className="graph-control-btn"
           onClick={() => adjustZoom(1 / 1.2)}
           aria-label="Zoom out"
+          title="Zoom out"
         >
-          −
+          <IconMinus />
         </button>
         <button
           type="button"
           className="graph-control-btn"
           onClick={() => setView({ scale: 1, tx: 0, ty: 0 })}
           aria-label="Reset view"
+          title="Reset view"
         >
-          Reset
+          <IconFit />
         </button>
       </div>
       <svg
         ref={svgRef}
         className="graph-svg"
-        viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
+        viewBox={`0 0 ${canvas.width} ${canvas.height}`}
         preserveAspectRatio="xMidYMid meet"
         role="img"
         aria-label={`Knowledge graph with ${graph.nodes.length} nodes`}

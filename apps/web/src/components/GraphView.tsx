@@ -69,7 +69,7 @@ export function GraphView({ onSelectFile, refreshKey, selectedPath }: GraphViewP
   if (!graph) {
     return (
       <div className="graph-view">
-        <p className="empty-state" aria-live="polite">
+        <p className="empty-state is-loading" aria-live="polite">
           Building graph…
         </p>
       </div>
@@ -88,7 +88,7 @@ export function GraphView({ onSelectFile, refreshKey, selectedPath }: GraphViewP
 
   return (
     <div className="graph-view">
-      <Suspense fallback={<p className="empty-state">Loading graph…</p>}>
+      <Suspense fallback={<p className="empty-state is-loading">Loading graph…</p>}>
         <KnowledgeGraph graph={graph} onSelectFile={onSelectFile} selectedPath={selectedPath} />
       </Suspense>
     </div>

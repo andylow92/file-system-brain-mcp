@@ -132,7 +132,7 @@ export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewP
   }
 
   if (source === undefined || !built) {
-    return <p className="empty-state">Loading preview…</p>;
+    return <p className="empty-state is-loading">Loading preview…</p>;
   }
 
   if (!built.srcdoc) {
@@ -221,7 +221,7 @@ export function HtmlSourcePane({ filePath, source }: HtmlPaneProps) {
   }
 
   if (source === undefined) {
-    return <p className="empty-state">Loading source…</p>;
+    return <p className="empty-state is-loading">Loading source…</p>;
   }
 
   return (

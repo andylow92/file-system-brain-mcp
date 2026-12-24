@@ -971,3 +971,57 @@ describe('sandboxed HTML preview — presentation (real Chromium)', () => {
     });
   }
 });
+
+describe('app layout on a phone (real Chromium)', () => {
+  it('opens the files as a drawer over the page and never scrolls sideways', async () => {
+    const bundle = await bundleViewer(`
+      import { createRoot } from 'react-dom/client';
+      import { MemoryRouter } from 'react-router-dom';
+      import { App } from '../src/App';
+      createRoot(document.getElementById('root')).render(<MemoryRouter><App /></MemoryRouter>);
+    `);
+    // Without the web fonts: this test stays offline.
+    const css = readFileSync(path.resolve(__dirname, '../src/styles.css'), 'utf8').replace(
+      /^@import .*$/gm,
+      '',
+    );
+    parentHtml =
+      '<!DOCTYPE html><meta name="viewport" content="width=device-width">' +
+      '<link rel="icon" href="data:,"><div id="root"></div>';
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 780 },
+      reducedMotion: 'reduce',
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const note = { path: 'index.md', name: 'index.md', format: 'markdown', isDirectory: false };
+      await context.route('**/*', (route) => {
+        const { pathname } = new URL(route.request().url());
+        const data =
+          pathname === '/api/tree'
+            ? [note]
+            : pathname === '/api/file'
+              ? { ...note, content: '# Hello' }
+              : [];
+        return route.fulfill({ json: { success: true, data } });
+      });
+      await page.addStyleTag({ content: css });
+      await page.addScriptTag({ content: bundle });
+
+      const file = page.getByRole('treeitem', { name: /index\.md/ });
+      const trigger = page.getByRole('button', { name: 'Open sidebar' });
+      await trigger.waitFor();
+      expect(await file.count()).toBe(0); // closed: hidden from everyone, not just off-screen
+      await trigger.click();
+      await file.click();
+      await page.getByRole('heading', { name: 'Hello' }).waitFor();
+      await file.waitFor({ state: 'hidden' }); // picking a file closes the drawer
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0);
+    } finally {
+      await context.close();
+    }
+  });
+});

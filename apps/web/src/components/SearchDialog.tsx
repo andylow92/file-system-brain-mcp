@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { DocumentFormat } from '@repo/shared';
 import { getErrorMessage, hybridSearch, searchNotes, semanticSearch } from '../api/files';
+import { IconSearch } from './icons';
 
 interface SearchDialogProps {
   open: boolean;
@@ -46,7 +47,9 @@ export function SearchDialog({ open, onClose, onSelectFile }: SearchDialogProps)
       setItems([]);
       setActiveIndex(0);
       setError(null);
+      const opener = document.activeElement as HTMLElement | null;
       requestAnimationFrame(() => inputRef.current?.focus());
+      return () => opener?.focus();
     }
   }, [open]);
 
@@ -159,14 +162,17 @@ export function SearchDialog({ open, onClose, onSelectFile }: SearchDialogProps)
             Hybrid
           </button>
         </div>
-        <input
-          ref={inputRef}
-          type="text"
-          className="search-dialog__input"
-          placeholder={placeholder}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+        <div className="search-dialog__field">
+          <IconSearch />
+          <input
+            ref={inputRef}
+            type="text"
+            className="search-dialog__input"
+            placeholder={placeholder}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
         {error ? (
           <p className="search-dialog__empty">Search failed: {error}</p>
         ) : query.trim() && items.length === 0 ? (

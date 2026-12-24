@@ -142,8 +142,8 @@ describe('HtmlPreviewPane', () => {
     for (const color of [
       '#ffffff',
       '#000000',
-      '#17181b',
-      '#ececef',
+      '#141519',
+      '#fbfbfd',
       '#77777710',
       'bogus',
       'var(--x)',

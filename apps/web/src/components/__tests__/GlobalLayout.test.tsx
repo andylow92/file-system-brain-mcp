@@ -572,6 +572,22 @@ describe('GlobalLayout', () => {
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
   });
 
+  it('shows the files in the phone drawer even when the sidebar was left collapsed', () => {
+    localStorage.setItem('sidebarCollapsed', 'true');
+    renderLayout();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' }));
+    expect(screen.getByRole('tree')).toBeInTheDocument();
+
+    // The drawer's own button closes it, and leaves the saved preference alone.
+    fireEvent.click(screen.getByRole('button', { name: 'Close files' }));
+    expect(screen.getByRole('button', { name: 'Open sidebar' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(localStorage.getItem('sidebarCollapsed')).toBe('true');
+  });
+
   // -------------------------------------------------------------------------
   // Folder expand / collapse
   // -------------------------------------------------------------------------
