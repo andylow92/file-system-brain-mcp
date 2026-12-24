@@ -444,6 +444,14 @@ For `apps/api`:
   - Set `CONTENT_ROOT=./content` to keep an older clone's location.
 - `PORT`
   - API server port (default: `3001`).
+- `HOST`
+  - Bind address (default: `127.0.0.1`, this computer only). The API has no
+    login, so `HOST=0.0.0.0` lets anyone on your network read, edit, and delete
+    notes. Only set it on a network you trust.
+- `FSBRAIN_ALLOWED_HOSTS`
+  - Comma-separated hostnames the API may be reached by, for example
+    `brain.local,vault.example.com`. IP addresses, `localhost`, and the `HOST`
+    value always work. Needed when a hostname or a reverse proxy sits in front.
 - `FSBRAIN_EMBEDDINGS`
   - Opt-in switch for the **embedding** retrieval engine. Off by default
     (`1`/`true`/`on`/`yes` turns it on); when off, semantic search uses the
@@ -530,6 +538,12 @@ npm run format
 - Document writes accept `.md`, `.html`, and `.htm`. Block reads and patch
   operations require Markdown.
 - Storage resolution ensures requests remain within `CONTENT_ROOT`.
+- The API has no login. It listens on `127.0.0.1` by default, and refuses
+  requests from other websites or for unknown hostnames with `403` (see `HOST`
+  and `FSBRAIN_ALLOWED_HOSTS` under
+  [Environment variables](#environment-variables)).
+- `package-lock.json` pins every dependency. CI installs with `npm ci`; use it
+  too when you want exactly the pinned versions.
 - HTML documents render in a sandboxed, opaque-origin frame with a no-network
   CSP — no scripts, forms, popups, navigation, or access to the app (see
   [HTML documents](#html-documents)).

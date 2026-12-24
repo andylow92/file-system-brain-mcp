@@ -7,6 +7,7 @@ import { createEventBus } from './events/eventBus.js';
 import { handleEventStream } from './events/sse.js';
 import { createVaultWatcher } from './events/watcher.js';
 import { createVaultIndex } from './index/vaultIndex.js';
+import { createRequestGuard } from './requestGuard.js';
 import {
   handleFileRoutes,
   runFeedbackScan,
@@ -76,12 +77,20 @@ export function createServer(config = loadConfig()): http.Server {
     res.end(JSON.stringify(body));
   }
 
+  const rejectionFor = createRequestGuard(config);
+
   const server = http.createServer(async (req, res) => {
     if (!req.url || !req.method) {
       sendJson(res, 400, {
         success: false,
         error: { code: 'bad_request', message: 'Missing request URL or method.' },
       });
+      return;
+    }
+
+    const rejection = rejectionFor(req);
+    if (rejection) {
+      sendJson(res, 403, { success: false, error: { code: 'forbidden', message: rejection } });
       return;
     }
 
@@ -148,10 +157,6 @@ export function startServer(config = loadConfig()): http.Server {
     console.log(`CONTENT_ROOT resolved to: ${config.contentRoot}`);
   };
 
-  if (config.host) {
-    server.listen(config.port, config.host, listener);
-  } else {
-    server.listen(config.port, listener);
-  }
+  server.listen(config.port, config.host, listener);
   return server;
 }

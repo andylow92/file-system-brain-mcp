@@ -5,7 +5,19 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-24 (standalone favicon)_
+_Last updated: 2026-12-24 (API lockdown, dependency upgrades, lockfile)_
+
+> **Security check: API lockdown, dependency upgrades, lockfile.** The API has no
+> login and used to listen on every interface. It now binds to `127.0.0.1` unless
+> `HOST` is set, and `apps/api/src/requestGuard.ts` answers `403` to unknown
+> `Host` headers (DNS rebinding) and to requests from other sites (CSRF).
+> `FSBRAIN_ALLOWED_HOSTS` opts hostnames in. The Vite dev proxy keeps the
+> browser's `Host` so the guard can compare it with `Origin`. Upgraded for open
+> advisories: `vitest` 5, `zod` 4, `react-router-dom` 7, `jsdom` 31, `katex` 0.19,
+> `mermaid` 13. The root `overrides` entry holds the `katex` used by
+> `remark-math` / `rehype-katex` at the patched version; drop it once they ask
+> for `katex` ≥ 0.18.2 themselves. `package-lock.json` is now tracked and CI runs
+> `npm ci`. Tests: `apps/api` `__tests__/requestGuard.test.ts`.
 
 > **Standalone favicon** (#126). Browser tabs now use a square
 > `apps/web/public/favicon.svg`: only the two-tone brain from the logo, redrawn
@@ -543,6 +555,9 @@ Key facts an agent must know:
 
 - **Storage is sandboxed** to `CONTENT_ROOT`. `PathResolver` rejects traversal
   and absolute paths. Do not weaken this.
+- **The API has no login.** It binds to loopback by default and
+  `requestGuard.ts` refuses other websites and unknown hostnames. Do not weaken
+  this, and don't add CORS headers.
 - **Hidden dotfiles/dirs are excluded** from the tree. The audit log lives in
   `CONTENT_ROOT/.fsbrain/audit.jsonl`.
 - **`@repo/shared` is consumed as source** (`main: src/index.ts`); it has no
@@ -568,6 +583,7 @@ Key facts an agent must know:
 | Contextual tab accents (per-tab tokens)       |   ✅   | `--color-tab-*` in `styles.css` (both themes, ≥ 3:1), `data-tab`; guarded by `tabAccents.test.ts`           |
 | Browser-level HTML isolation tests            |   ✅   | `npm run test:browser` — Playwright 1.63.0 / real Chromium, `apps/web/browser/` (CI step)                   |
 | Path sandboxing inside `CONTENT_ROOT`         |   ✅   | `PathResolver`                                                                                              |
+| Loopback bind + cross-site request guard      |   ✅   | `config.ts` (`HOST`), `requestGuard.ts`; `FSBRAIN_ALLOWED_HOSTS` opts hostnames in                          |
 | Sidebar filter by **filename**                |   ✅   | `filterQuery` — name/path only, not file contents                                                           |
 | "Fix Format" via OpenRouter                   |   ✅   | Client-side only (`openrouter/`)                                                                            |
 | `[[wikilinks]]` (clickable) + resolution      |   ✅   | `markdown.ts`, `remarkWikilinks`                                                                            |
@@ -1079,7 +1095,7 @@ planned roadmap. The optional items above deepen it further.
 ## 7. Commands
 
 ```bash
-npm install          # install workspaces
+npm install          # install workspaces (npm ci = exactly package-lock.json, as CI does)
 npm run dev:api      # API   → http://localhost:3001
 npm run dev:web      # web   → http://localhost:5173
 npm run start:agent  # self-contained MCP server on stdio (fsbrain-mcp)

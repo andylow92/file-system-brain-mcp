@@ -409,6 +409,9 @@ docs/      # Agent + human knowledge base. Start at implementation.md.
   runner of its own — co-locate its unit tests in `apps/api` (node vitest).
 - The API is **markdown-focused** and sandboxed to `CONTENT_ROOT`; path handling
   rejects traversal and absolute paths. Keep those guarantees intact.
+- **The API has no login**, so it binds to `127.0.0.1` by default and
+  `requestGuard.ts` refuses other websites and unknown hostnames. Don't loosen
+  either, and don't add CORS headers.
 - **Provenance is a guarantee, not an option:** any new mutating path must read
   `X-Actor` and record an `AuditEntry`. Don't add writes that bypass the log.
 - **When the human should sign off on a change, propose it** (`propose_edit` /
@@ -497,7 +500,7 @@ docs/      # Agent + human knowledge base. Start at implementation.md.
 ## Project commands (do not invent new ones)
 
 ```bash
-npm install        # install workspaces
+npm install        # install workspaces (commit package-lock.json when it changes)
 npm run dev:api    # run API   (http://localhost:3001)
 npm run dev:web    # run web UI (http://localhost:5173)
 npm run start:agent  # launch the self-contained MCP server (`fsbrain-mcp`, stdio)

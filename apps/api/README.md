@@ -17,6 +17,24 @@ The API never sanitises or rewrites HTML — the web UI isolates it at render
 time (see the README's _HTML documents_ section). Folder moves and deletes stay
 format-agnostic, so a folder that contains HTML moves or deletes as a whole.
 
+## Access
+
+The API has no login, so it limits who can reach it:
+
+- It listens on `127.0.0.1` unless `HOST` is set. `HOST=0.0.0.0` opens it to
+  your whole network.
+- Every route returns `403 forbidden` when the `Host` header is not an IP
+  address, `localhost`, the `HOST` value, or listed in `FSBRAIN_ALLOWED_HOSTS`
+  (comma-separated). This stops DNS rebinding.
+- Every route returns `403 forbidden` when a browser says the request comes from
+  another site: an `Origin` that differs from `Host` and isn't an allowed host,
+  or `Sec-Fetch-Site: cross-site`.
+
+A reverse proxy should pass the original `Host` header through. Otherwise, list
+its public hostname in `FSBRAIN_ALLOWED_HOSTS`. Clients that aren't browsers
+(MCP, `curl`) only need a recognized `Host`. The guard is
+`src/requestGuard.ts`.
+
 ## Endpoints
 
 ### `GET /health`
