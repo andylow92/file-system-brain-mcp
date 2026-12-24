@@ -18,6 +18,16 @@ export interface LayoutOptions {
   iterations?: number;
 }
 
+/** Pull toward the centre. Unlinked notes have no edge to hold them, so they
+ * need far more of it or they'd drift off and shrink everything else. */
+const GRAVITY = 0.8;
+const UNLINKED_GRAVITY = 2.5;
+/** Room for labels (drawn below a node) and for the controls and legend. */
+const PADDING = { x: 72, top: 56, bottom: 76 };
+const MAX_EDGE_LENGTH = 220;
+/** Small graphs may grow a little to use the canvas, but never to fill it. */
+const MAX_FIT_SCALE = 1.4;
+
 /** Deterministic 32-bit FNV-1a hash of a string. */
 function hashString(value: string): number {
   let hash = 2166136261;
@@ -64,11 +74,16 @@ export function computeGraphLayout(
 
   const indexById = new Map(nodes.map((node, i) => [node.id, i]));
   const area = width * height;
-  const k = Math.sqrt(area / count); // ideal edge length
+  // Ideal edge length. Capped, so two linked notes don't sit at opposite edges.
+  const k = Math.min(Math.sqrt(area / count), MAX_EDGE_LENGTH);
   const iterations = options.iterations ?? 300;
   let temperature = width / 10;
   const cooling = temperature / (iterations + 1);
   const disp = nodes.map(() => ({ x: 0, y: 0 }));
+  const linked = new Set(edges.flatMap((edge) => [edge.source, edge.target]));
+  const gravity = nodes.map((node) => (linked.has(node.id) ? GRAVITY : UNLINKED_GRAVITY));
+  // Pull harder along the short side, so the shape suits a wide canvas.
+  const aspect = width / height;
 
   for (let iter = 0; iter < iterations; iter += 1) {
     for (let i = 0; i < count; i += 1) {
@@ -121,21 +136,42 @@ export function computeGraphLayout(
       disp[ti].y += fy;
     }
 
-    // Apply displacement, capped by the current temperature, kept in-bounds.
+    // Apply displacement, capped by the current temperature. Nothing is clamped
+    // here: that would pin outliers to the edges. The result is fitted below.
     for (let i = 0; i < count; i += 1) {
       const p = positions.get(nodes[i].id)!;
       const d = disp[i];
+      d.x -= (p.x - width / 2) * gravity[i];
+      d.y -= (p.y - height / 2) * gravity[i] * aspect;
       const len = Math.hypot(d.x, d.y) || 0.01;
       p.x += (d.x / len) * Math.min(len, temperature);
       p.y += (d.y / len) * Math.min(len, temperature);
-      p.x = Math.min(width - 24, Math.max(24, p.x));
-      p.y = Math.min(height - 24, Math.max(24, p.y));
     }
 
     temperature = Math.max(temperature - cooling, 1);
   }
 
+  fitToCanvas(positions, width, height);
   return positions;
+}
+
+/** Scale (evenly, so distances stay honest) and centre the layout in the canvas. */
+function fitToCanvas(positions: Map<string, Point>, width: number, height: number): void {
+  const points = [...positions.values()];
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const [minX, maxX] = [Math.min(...xs), Math.max(...xs)];
+  const [minY, maxY] = [Math.min(...ys), Math.max(...ys)];
+  const scale = Math.min(
+    (width - 2 * PADDING.x) / Math.max(maxX - minX, 1),
+    (height - PADDING.top - PADDING.bottom) / Math.max(maxY - minY, 1),
+    MAX_FIT_SCALE,
+  );
+  const centreY = (PADDING.top + height - PADDING.bottom) / 2;
+  for (const p of points) {
+    p.x = width / 2 + (p.x - (minX + maxX) / 2) * scale;
+    p.y = centreY + (p.y - (minY + maxY) / 2) * scale;
+  }
 }
 
 /** Map each node id to the set of node ids it is directly connected to. */

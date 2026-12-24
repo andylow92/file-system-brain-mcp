@@ -22,6 +22,46 @@ vi.mock('../api/files', async () => {
   };
 });
 
+function renderApp() {
+  render(
+    <MemoryRouter>
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+function readme(content: string): RemoteFile {
+  return {
+    path: 'README.md',
+    content,
+    encoding: 'utf-8',
+    lastModified: '2026-04-21T00:00:00.000Z',
+    etag: content,
+    format: 'markdown',
+    mimeType: 'text/markdown',
+  };
+}
+
+function stubEventSource() {
+  const sources: FakeEventSource[] = [];
+  class FakeEventSource {
+    onopen: (() => void) | null = null;
+    onmessage: ((message: { data: string }) => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() {
+      sources.push(this);
+    }
+    close() {}
+  }
+  vi.stubGlobal('EventSource', FakeEventSource as unknown as typeof EventSource);
+  return {
+    send(event: Pick<VaultEvent, 'type' | 'path' | 'source'>) {
+      const full: VaultEvent = { actor: 'human', ts: '2026-04-22T00:00:00.000Z', ...event };
+      sources.at(-1)?.onmessage?.({ data: JSON.stringify(full) });
+    },
+  };
+}
+
 describe('App', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -332,6 +372,78 @@ describe('App', () => {
     expect(screen.getByText('Network error')).toBeInTheDocument();
   });
 
+  it('never calls a note empty while it is still loading', async () => {
+    vi.mocked(filesApi.fetchTree).mockResolvedValue([
+      { name: 'README.md', path: 'README.md', isDirectory: false },
+    ]);
+    let finish!: (file: RemoteFile) => void;
+    vi.mocked(filesApi.fetchFile).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    renderApp();
+
+    fireEvent.click(await screen.findByRole('treeitem', { name: /README.md/ }));
+    expect(await screen.findByText('Loading preview…')).toBeInTheDocument();
+    expect(screen.queryByText('This file has no content yet.')).not.toBeInTheDocument();
+
+    finish(readme('# Loaded'));
+    expect(await screen.findByRole('heading', { name: 'Loaded' })).toBeInTheDocument();
+  });
+
+  it('opens search from the sidebar and returns focus to the button', async () => {
+    vi.mocked(filesApi.fetchTree).mockResolvedValue([]);
+    renderApp();
+
+    const button = await screen.findByRole('button', { name: 'Search notes' });
+    button.focus();
+    fireEvent.click(button);
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.keyDown(within(dialog).getByRole('textbox'), { key: 'Escape' });
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
+  });
+
+  describe('saving with the live layer on', () => {
+    /** Edits README.md, starts a save that hasn't answered, and echoes an event. */
+    async function saveWithEventFirst(onDisk: string) {
+      const events = stubEventSource();
+      vi.mocked(filesApi.fetchTree).mockResolvedValue([
+        { name: 'README.md', path: 'README.md', isDirectory: false },
+      ]);
+      vi.mocked(filesApi.fetchFile).mockResolvedValue(readme('# Original'));
+      let finishSave!: (file: RemoteFile) => void;
+      vi.mocked(filesApi.updateFile).mockReturnValue(
+        new Promise((resolve) => (finishSave = resolve)),
+      );
+      renderApp();
+
+      fireEvent.click(await screen.findByRole('treeitem', { name: /README.md/ }));
+      await screen.findByRole('heading', { name: 'Original' });
+      fireEvent.click(screen.getByRole('tab', { name: 'Edit' }));
+      fireEvent.change(await screen.findByRole('textbox', { name: 'Markdown source' }), {
+        target: { value: '# Mine' },
+      });
+      fireEvent.keyDown(window, { key: 's', ctrlKey: true });
+
+      vi.mocked(filesApi.fetchFile).mockClear().mockResolvedValue(readme(onDisk));
+      act(() => events.send({ type: 'updated', path: 'README.md', source: 'api' }));
+      await waitFor(() => expect(filesApi.fetchFile).toHaveBeenCalled());
+      await act(async () => finishSave(readme('# Mine')));
+    }
+
+    it("doesn't mistake the save's own event for a change by someone else", async () => {
+      await saveWithEventFirst('# Mine');
+      expect(await screen.findByText('All changes saved')).toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('still asks when the file really changed underneath', async () => {
+      await saveWithEventFirst('# Theirs');
+      expect(
+        await screen.findByRole('dialog', { name: 'File changed on disk' }),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe('html documents', () => {
     const REPORT_V1 =
       '<!DOCTYPE html><html><head><style>h1 { color: teal; }</style></head>' +
@@ -358,14 +470,6 @@ describe('App', () => {
         path === 'report.html'
           ? remote(path, htmlContent(), 'html')
           : remote(path, '# Loaded from API', 'markdown'),
-      );
-    }
-
-    function renderApp() {
-      render(
-        <MemoryRouter>
-          <App />
-        </MemoryRouter>,
       );
     }
 
@@ -584,18 +688,7 @@ describe('App', () => {
     });
 
     it('refreshes the open preview when the html file changes on disk', async () => {
-      class FakeEventSource {
-        static latest: FakeEventSource | undefined;
-        onopen: (() => void) | null = null;
-        onmessage: ((message: { data: string }) => void) | null = null;
-        onerror: (() => void) | null = null;
-        constructor(public url: string) {
-          FakeEventSource.latest = this;
-        }
-        close() {}
-      }
-      vi.stubGlobal('EventSource', FakeEventSource as unknown as typeof EventSource);
-
+      const events = stubEventSource();
       let html = REPORT_V1;
       mockVault(() => html);
       renderApp();
@@ -605,14 +698,7 @@ describe('App', () => {
       expect(frame.getAttribute('srcdoc')).toContain('Quarterly report');
 
       html = REPORT_V1.replace('Quarterly report', 'Revised report');
-      const update: VaultEvent = {
-        type: 'updated',
-        path: 'report.html',
-        actor: 'external',
-        ts: '2026-04-22T00:00:00.000Z',
-        source: 'watch',
-      };
-      act(() => FakeEventSource.latest?.onmessage?.({ data: JSON.stringify(update) }));
+      act(() => events.send({ type: 'updated', path: 'report.html', source: 'watch' }));
 
       await waitFor(() =>
         expect(screen.getByTitle('report.html — HTML preview').getAttribute('srcdoc')).toContain(

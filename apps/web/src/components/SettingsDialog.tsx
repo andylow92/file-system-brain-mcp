@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import type { OpenRouterSettings } from '../openrouter/storage';
+import { IconClose } from './icons';
 import { OpenRouterSettingsPanel } from './OpenRouterSettingsPanel';
 
 interface SettingsDialogProps {
@@ -88,11 +89,14 @@ export function SettingsDialog({ open, onClose, onOpenRouterSaved }: SettingsDia
           <OpenRouterSettingsPanel onSaved={onOpenRouterSaved} />
         </div>
 
-        <div className="modal-actions">
-          <button type="button" className="primary-btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
+        <button
+          type="button"
+          className="icon-btn dialog-close"
+          onClick={onClose}
+          aria-label="Close"
+        >
+          <IconClose />
+        </button>
       </div>
     </div>
   );

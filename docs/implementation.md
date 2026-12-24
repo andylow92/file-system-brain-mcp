@@ -5,7 +5,28 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-24 (HTML preview display)_
+_Last updated: 2026-12-24 (web UI refresh)_
+
+> **Web UI refresh** (#129). A new look across the web app, in both themes; no API or
+> MCP change. **Icons:** one hand-drawn set (`apps/web/src/components/icons.tsx`,
+> 16 × 16, same stroke) replaces the mixed glyphs in the header, tree, editor,
+> search, review and graph. **Look:** cooler, deeper graphite and near-white
+> palettes, upright Fraunces headings, a 68ch reading column, hairline tables, a
+> compact header with the brain mark and breadcrumbs, and quieter buttons.
+> `PANE_BACKGROUNDS` in `html/meta.ts` follows `--color-bg` (guarded by
+> `meta.test.ts`), and `tabAccents.test.ts` now also holds text tokens to 4.5:1.
+> **Motion:** short fades between files and tabs, an animated sidebar, and
+> loading text that only shows after 250 ms; all off under reduced motion.
+> **Smoothness:** Activity, Review and Backlinks keep their content while they
+> refresh, an unread note no longer flashes "no content yet", and a save's own
+> live event no longer raises "File changed on disk" (`pendingSaveRef` in
+> `App.tsx`). **Graph:** the layout spreads out and is fitted to the canvas
+> instead of pinned to its edges, zooms around the centre, and uses a portrait
+> canvas on phones. **Phones:** tabs stay on one scrolling row, and a
+> search button sits in the sidebar at every size. `--topbar-height` drives the
+> drawer and pane heights, so the two-row top bar below 720px sets it too. Tests: `liveRefresh`,
+> `graphLayout`, `App`, `GlobalLayout`, plus a real-Chromium phone check in
+> `npm run test:browser`.
 
 > **HTML previews use the room they have** (#128). An HTML document gets the full
 > viewer width (no 1100px cap) and a two-line caption, so the frame is larger on
@@ -69,8 +90,8 @@ _Last updated: 2026-12-24 (HTML preview display)_
 
 > **Standalone favicon** (#126). Browser tabs now use a square
 > `apps/web/public/favicon.svg`: only the two-tone brain from the logo, redrawn
-> to stay recognizable at 16 × 16 on light and dark tab bars. The full
-> `logo.svg` (name and tagline) stays in the app header and README.
+> to stay recognizable at 16 × 16 on light and dark tab bars. The app header
+> uses the same mark beside the name; the full `logo.svg` stays in the README.
 
 > **HTML documents + contextual tab accents** (#112). `.html` / `.htm` files
 > sit beside markdown as a presentation format. One extension→format map (`@repo/shared`

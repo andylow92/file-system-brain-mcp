@@ -1,4 +1,4 @@
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { DocumentFormat } from '@repo/shared';
 
 export type ViewerTabKey =
@@ -69,6 +69,17 @@ export function FileViewerTabs({
   const tabId = (key: ViewerTabKey) => `${baseId}-tab-${key}`;
   const panelId = (key: ViewerTabKey) => `${baseId}-panel-${key}`;
   const isDisabled = (key: ViewerTabKey) => isHtml && (key === 'edit' || key === 'split');
+
+  // On a phone the row scrolls: keep the open tab in sight. Sets the row's own
+  // scroll position, so the page never moves.
+  useEffect(() => {
+    const tab = tabRefs.current.get(shown);
+    const row = tab?.parentElement;
+    if (tab && row) {
+      const [tabBox, rowBox] = [tab.getBoundingClientRect(), row.getBoundingClientRect()];
+      row.scrollLeft += tabBox.left - rowBox.left - (rowBox.width - tabBox.width) / 2;
+    }
+  }, [shown, isHtml]);
 
   function activate(key: ViewerTabKey) {
     if (!isDisabled(key)) {
@@ -158,7 +169,9 @@ export function FileViewerTabs({
           {READ_ONLY_REASON}
         </span>
       ) : null}
+      {/* Keyed so each view fades in; the views never shared state across tabs. */}
       <div
+        key={shown}
         className="tab-content"
         id={panelId(shown)}
         role="tabpanel"

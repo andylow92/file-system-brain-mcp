@@ -51,6 +51,23 @@ describe('GraphView', () => {
     expect(onSelectFile).toHaveBeenCalledWith('reports/q3.htm');
   });
 
+  it('zooms around the middle of the canvas, not its corner', async () => {
+    vi.mocked(fetchGraph).mockResolvedValue(graph);
+    const { container } = render(<GraphView refreshKey={0} onSelectFile={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Zoom in' }));
+
+    const [, tx, ty, scale] = container
+      .querySelector('.graph-svg > g')!
+      .getAttribute('transform')!
+      .match(/translate\((\S+) (\S+)\) scale\((\S+)\)/)!
+      .map(Number);
+    expect(scale).toBeCloseTo(1.2);
+    // The 1000 × 720 canvas' centre maps onto itself.
+    expect(500 * scale + tx).toBeCloseTo(500);
+    expect(360 * scale + ty).toBeCloseTo(360);
+  });
+
   it('renders an unresolved link target as a non-clickable placeholder', async () => {
     vi.mocked(fetchGraph).mockResolvedValue(graph);
 

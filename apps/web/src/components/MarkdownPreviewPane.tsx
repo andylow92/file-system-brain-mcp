@@ -7,6 +7,7 @@ import hljs from 'highlight.js/lib/common';
 import { parseNote, resolveWikilink } from '@repo/shared';
 import { remarkWikilinks } from '../markdown/remarkWikilinks';
 import { BLOCK_ANCHOR_PREFIX, remarkBlockAnchors } from '../markdown/remarkBlockAnchors';
+import { IconFile } from './icons';
 import { MermaidDiagram } from './MermaidDiagram';
 import 'highlight.js/styles/github-dark.css';
 import 'katex/dist/katex.min.css';
@@ -255,7 +256,15 @@ export function MarkdownPreviewPane({
   );
 
   if (!filePath) {
-    return <p className="empty-state">Select a markdown file to preview.</p>;
+    return (
+      <div className="empty-state empty-state--start">
+        <IconFile />
+        <p>Select a markdown file to preview.</p>
+        <p className="empty-state__keys">
+          Press <kbd>Ctrl</kbd> or <kbd>⌘</kbd> with <kbd>K</kbd> to search.
+        </p>
+      </div>
+    );
   }
 
   if (!markdown.trim()) {
@@ -263,7 +272,8 @@ export function MarkdownPreviewPane({
   }
 
   return (
-    <article className="markdown-preview github-markdown">
+    // Keyed so opening another note fades it in; editing the same one never does.
+    <article key={filePath} className="markdown-preview github-markdown">
       <div className="markdown-preview__toolbar">
         <CopyContentButton value={markdown} />
       </div>

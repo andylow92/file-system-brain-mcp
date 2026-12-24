@@ -11,6 +11,23 @@ import { documentFormatForPath, type FileNode } from '@repo/shared';
 import type { LiveStatus } from '../hooks/useVaultEvents';
 import { AuthSettingsDialog } from './AuthSettingsDialog';
 import { FolderGallery } from './FolderGallery';
+import {
+  IconAlert,
+  IconCheck,
+  IconChevron,
+  IconFile,
+  IconFolder,
+  IconHtml,
+  IconMenu,
+  IconNewFile,
+  IconNewFolder,
+  IconRename,
+  IconSearch,
+  IconSettings,
+  IconShield,
+  IconSidebar,
+  IconTrash,
+} from './icons';
 import { ModalDialog } from './ModalDialog';
 import { SettingsDialog } from './SettingsDialog';
 
@@ -40,6 +57,8 @@ interface GlobalLayoutProps extends PropsWithChildren {
   onRenamePath: (fromPath: string, toPath: string) => Promise<void>;
   onDeletePath: (path: string, recursive?: boolean) => Promise<void>;
   onSave: () => Promise<void>;
+  /** Opens the search dialog. Without it, no search button is shown. */
+  onOpenSearch?: () => void;
 }
 
 type ActionMode = 'newFile' | 'newFolder' | 'rename' | null;
@@ -53,148 +72,6 @@ interface MoveValidation {
 interface FlatTreeNode {
   node: FileNode;
   depth: number;
-}
-
-function IconMenu() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d="M2 4h12M2 8h12M2 12h12" fill="none" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
-function IconShield() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        d="M8 1.75 13.25 3.6v3.6c0 3.3-2.2 5.8-5.25 7.05C4.95 13 2.75 10.5 2.75 7.2V3.6L8 1.75Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function IconNewFile() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        d="M3.25 2.25A1.25 1.25 0 0 1 4.5 1h4.79c.33 0 .65.13.88.37l2.96 2.96c.24.23.37.55.37.88v8.04A1.25 1.25 0 0 1 12.25 14.5h-7.5A1.25 1.25 0 0 1 3.5 13.25z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M9.5 1.25v3.25h3.25"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8 7.75v3.5M6.25 9.5h3.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function IconNewFolder() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        d="M1.75 4.25A1.25 1.25 0 0 1 3 3h2.59c.33 0 .65.13.88.37l1.06 1.06H13a1.25 1.25 0 0 1 1.25 1.25v6.07A1.25 1.25 0 0 1 13 13H3a1.25 1.25 0 0 1-1.25-1.25z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8 7.5v3M6.5 9h3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function IconRename() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        d="m10.6 2.4 2.6 2.6-7.55 7.55-3.15.55.55-3.15z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M9.4 3.6 12 6.2"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function IconGear() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        d="M8 5.2A2.8 2.8 0 1 0 8 10.8 2.8 2.8 0 0 0 8 5.2Zm6.2 3.6-1.3-.7a5 5 0 0 0 0-.2l1.3-.7a.5.5 0 0 0 .2-.6l-.9-1.6a.5.5 0 0 0-.6-.2l-1.4.5a5 5 0 0 0-.2-.1l-.2-1.5a.5.5 0 0 0-.5-.4H8.9a.5.5 0 0 0-.5.4l-.2 1.5a5 5 0 0 0-.2.1l-1.4-.5a.5.5 0 0 0-.6.2l-.9 1.6a.5.5 0 0 0 .2.6l1.3.7a5 5 0 0 0 0 .2l-1.3.7a.5.5 0 0 0-.2.6l.9 1.6a.5.5 0 0 0 .6.2l1.4-.5a5 5 0 0 0 .2.1l.2 1.5a.5.5 0 0 0 .5.4h1.8a.5.5 0 0 0 .5-.4l.2-1.5a5 5 0 0 0 .2-.1l1.4.5a.5.5 0 0 0 .6-.2l.9-1.6a.5.5 0 0 0-.2-.6Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.1"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function IconTrash() {
-  return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path
-        d="M2.75 4.25h10.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinecap="round"
-      />
-      <path
-        d="M6.25 4.25V3a.75.75 0 0 1 .75-.75h2a.75.75 0 0 1 .75.75v1.25"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="m3.75 4.25.7 9.05a1.25 1.25 0 0 0 1.25 1.15h4.6a1.25 1.25 0 0 0 1.25-1.15l.7-9.05"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M6.75 7v4.5M9.25 7v4.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-        opacity="0.55"
-      />
-    </svg>
-  );
 }
 
 function flattenTree(nodes: FileNode[], depth = 1): FlatTreeNode[] {
@@ -275,6 +152,7 @@ export function GlobalLayout({
   onRenamePath,
   onDeletePath,
   onSave,
+  onOpenSearch,
 }: GlobalLayoutProps) {
   const [selectedPath, setSelectedPath] = useState(selectedFilePath ?? tree[0]?.path ?? '');
   const [mode, setMode] = useState<ActionMode>(null);
@@ -863,6 +741,13 @@ export function GlobalLayout({
   }
 
   const hasSelection = !!selectedPath;
+  // The phone drawer always shows the files, even if the desktop rail is collapsed.
+  const showSidebarContents = !sidebarCollapsed || isMobileSidebarOpen;
+  const sidebarToggleLabel = isMobileSidebarOpen
+    ? 'Close files'
+    : sidebarCollapsed
+      ? 'Expand sidebar'
+      : 'Collapse sidebar';
   const openFileIsHtml = selectedFilePath
     ? documentFormatForPath(selectedFilePath) === 'html'
     : false;
@@ -883,10 +768,15 @@ export function GlobalLayout({
             <IconMenu />
           </button>
           <div className="brand">
-            <img src="/logo.svg" alt="fsbrain" className="brand-logo" />
+            <img src="/favicon.svg" alt="" className="brand-mark" />
+            <span className="brand-wordmark">fsbrain</span>
           </div>
         </div>
-        <nav className="breadcrumbs" aria-label={gallery ? 'Current folder' : 'Current file'}>
+        <nav
+          className="breadcrumbs"
+          aria-label={gallery ? 'Current folder' : 'Current file'}
+          title={displayedPath}
+        >
           {breadcrumbs.length === 0 ? (
             <span className="breadcrumb-empty">No file selected</span>
           ) : (
@@ -897,7 +787,7 @@ export function GlobalLayout({
                   <span className={isLast ? 'breadcrumb current' : 'breadcrumb'}>{segment}</span>
                   {!isLast ? (
                     <span className="breadcrumb-sep" aria-hidden="true">
-                      /
+                      <IconChevron />
                     </span>
                   ) : null}
                 </span>
@@ -919,7 +809,9 @@ export function GlobalLayout({
               aria-live="polite"
             >
               <span className="live-indicator__dot" aria-hidden="true" />
-              {liveStatus === 'reconnecting' ? 'Reconnecting' : 'Live'}
+              <span className="live-indicator__label">
+                {liveStatus === 'reconnecting' ? 'Reconnecting' : 'Live'}
+              </span>
             </span>
           ) : null}
           <button
@@ -951,12 +843,12 @@ export function GlobalLayout({
             aria-haspopup="dialog"
             aria-expanded={showSettings}
           >
-            <IconGear />
+            <IconSettings />
             <span className="topbar-settings__label">Settings</span>
           </button>
           <button
             type="button"
-            className="save-button topbar-save"
+            className="save-button"
             onClick={() => void handleTopSave()}
             disabled={!isDirty || openFileIsHtml}
             title={openFileIsHtml ? HTML_READ_ONLY : 'Save (⌘S)'}
@@ -982,28 +874,33 @@ export function GlobalLayout({
             .trim()}
         >
           <div className="sidebar-head">
-            {!sidebarCollapsed && <h2>Files</h2>}
+            {showSidebarContents && <h2>Files</h2>}
+            {onOpenSearch ? (
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => {
+                  setIsMobileSidebarOpen(false);
+                  onOpenSearch();
+                }}
+                title="Search notes (Ctrl/⌘ K)"
+                aria-label="Search notes"
+              >
+                <IconSearch />
+              </button>
+            ) : null}
             <button
               type="button"
               className="icon-btn sidebar-collapse-btn"
-              onClick={toggleSidebar}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              onClick={isMobileSidebarOpen ? closeMobileSidebar : toggleSidebar}
+              title={sidebarToggleLabel}
+              aria-label={sidebarToggleLabel}
             >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d={sidebarCollapsed ? 'M6 3l5 5-5 5' : 'M10 3 5 8l5 5'}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <IconSidebar />
             </button>
           </div>
 
-          {!sidebarCollapsed && (
+          {showSidebarContents && (
             <div className="sidebar-quick-actions" role="toolbar" aria-label="File actions">
               <button
                 type="button"
@@ -1046,11 +943,11 @@ export function GlobalLayout({
             </div>
           )}
 
-          {!sidebarCollapsed && (
+          {showSidebarContents && (
             <>
               <div className="filter-wrapper">
                 <span className="filter-icon" aria-hidden="true">
-                  ⌕
+                  <IconSearch />
                 </span>
                 <input
                   type="search"
@@ -1090,11 +987,16 @@ export function GlobalLayout({
                   />
                   {validationMessage ? <p className="validation-msg">{validationMessage}</p> : null}
                   <div className="inline-form-actions">
-                    <button type="button" onClick={() => void submitCurrentMode()}>
+                    <button
+                      type="button"
+                      className="save-button"
+                      onClick={() => void submitCurrentMode()}
+                    >
                       Confirm
                     </button>
                     <button
                       type="button"
+                      className="primary-btn"
                       onClick={() => {
                         setMode(null);
                         setInputValue('');
@@ -1108,7 +1010,7 @@ export function GlobalLayout({
               ) : null}
 
               {treeLoading ? (
-                <p className="loading-text" aria-live="polite">
+                <p className="loading-text is-loading" aria-live="polite">
                   Loading files...
                 </p>
               ) : !tree.length ? (
@@ -1168,31 +1070,7 @@ export function GlobalLayout({
                         const isExpanded = node.isDirectory && !collapsedFolders.has(node.path);
                         const isHtml = isHtmlFile(node);
 
-                        const icon = node.isDirectory ? (
-                          <span className="tree-icon tree-icon-folder" aria-hidden="true">
-                            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-                              <path d="M1.75 3A1.75 1.75 0 0 0 0 4.75v6.5C0 12.216.784 13 1.75 13h12.5A1.75 1.75 0 0 0 16 11.25V5.75A1.75 1.75 0 0 0 14.25 4H8.5L7.057 2.557A1.5 1.5 0 0 0 5.997 2H1.75A1.75 1.75 0 0 0 0 3.75v.31C.495 3.388 1.083 3 1.75 3z" />
-                            </svg>
-                          </span>
-                        ) : isHtml ? (
-                          <span className="tree-icon tree-icon-html" aria-hidden="true">
-                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-                              <path
-                                d="M5.25 4.5 1.75 8l3.5 3.5M10.75 4.5l3.5 3.5-3.5 3.5M9.25 2.75l-2.5 10.5"
-                                stroke="currentColor"
-                                strokeWidth="1.4"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </svg>
-                          </span>
-                        ) : (
-                          <span className="tree-icon tree-icon-file" aria-hidden="true">
-                            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
-                              <path d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0 1 13.25 16h-9.5A1.75 1.75 0 0 1 2 14.25zm10.5 1.06L11.19 1.5H10.5v2.25c0 .138.112.25.25.25H13v-.69zM3.5 1.75v12.5c0 .138.112.25.25.25h9.5a.25.25 0 0 0 .25-.25V5h-2.5A1.75 1.75 0 0 1 9.25 3.25V1.5h-5.5a.25.25 0 0 0-.25.25z" />
-                            </svg>
-                          </span>
-                        );
+                        const kind = node.isDirectory ? 'folder' : isHtml ? 'html' : 'file';
 
                         return (
                           <li key={node.path} className={classes.join(' ')}>
@@ -1203,7 +1081,7 @@ export function GlobalLayout({
                               aria-expanded={node.isDirectory ? isExpanded : undefined}
                               tabIndex={selectedPath === node.path ? 0 : -1}
                               className="tree-item-row"
-                              style={{ paddingLeft: `${depth * 14 + 6}px` }}
+                              style={{ paddingLeft: `${(depth - 1) * 16 + 12}px` }}
                               draggable
                               onDragStart={(event) => handleItemDragStart(event, node.path)}
                               onDragEnd={handleItemDragEnd}
@@ -1237,21 +1115,20 @@ export function GlobalLayout({
                                   <circle cx="10" cy="12" r="1" fill="currentColor" />
                                 </svg>
                               </span>
-                              {node.isDirectory && (
-                                <span className="tree-chevron" aria-hidden="true">
-                                  <svg viewBox="0 0 16 16">
-                                    <path
-                                      d={isExpanded ? 'M4 6l4 4 4-4' : 'M6 4l4 4-4 4'}
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeWidth="1.8"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                </span>
-                              )}
-                              {icon}
+                              {/* Files keep the empty slot, so siblings line up and children
+                                  always sit to the right of their folder. */}
+                              <span className="tree-chevron" aria-hidden="true">
+                                {node.isDirectory ? <IconChevron /> : null}
+                              </span>
+                              <span className={`tree-icon tree-icon-${kind}`} aria-hidden="true">
+                                {node.isDirectory ? (
+                                  <IconFolder />
+                                ) : isHtml ? (
+                                  <IconHtml />
+                                ) : (
+                                  <IconFile />
+                                )}
+                              </span>
                               <span className="tree-label">{node.name}</span>
                               {isHtml ? (
                                 <span className="tree-badge" title="HTML document">
@@ -1304,28 +1181,7 @@ export function GlobalLayout({
             }
           >
             <span className="toast-icon" aria-hidden="true">
-              {toast.type === 'success' ? (
-                <svg viewBox="0 0 16 16">
-                  <path
-                    d="M3.5 8.5 6.5 11.5 12.5 5.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 16 16">
-                  <path
-                    d="M8 4v4.2M8 11.7h.01"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              )}
+              {toast.type === 'success' ? <IconCheck /> : <IconAlert />}
             </span>
             <span>{toast.message}</span>
           </div>

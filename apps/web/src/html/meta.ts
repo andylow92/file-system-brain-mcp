@@ -40,7 +40,7 @@ export function extractHtmlMeta(source: string | Document): HtmlMeta {
 }
 
 // --color-bg in styles.css, guarded by meta.test.ts.
-export const PANE_BACKGROUNDS = ['#17181b', '#ececef'] as const;
+export const PANE_BACKGROUNDS = ['#141519', '#fbfbfd'] as const;
 
 /** Resolve supported CSS colours to a fixed sRGB sample before measuring or
  * painting them. No author-provided CSS is ever applied to the app. */

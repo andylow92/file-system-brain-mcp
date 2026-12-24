@@ -9,36 +9,33 @@ interface BacklinksPanelProps {
   onSelectFile: (path: string) => void;
 }
 
+interface BacklinksResult {
+  filePath: string;
+  backlinks: Backlink[];
+  error?: string;
+}
+
 export function BacklinksPanel({ filePath, refreshKey, onSelectFile }: BacklinksPanelProps) {
-  const [backlinks, setBacklinks] = useState<Backlink[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // Tagged with its file: a refresh keeps the list on screen, while another
+  // file's links are never shown for this one.
+  const [result, setResult] = useState<BacklinksResult | null>(null);
 
   useEffect(() => {
     if (!filePath) {
-      setBacklinks([]);
-      setError(null);
       return;
     }
 
     let cancelled = false;
-    setLoading(true);
-    setError(null);
 
     fetchBacklinks(filePath)
-      .then((result) => {
+      .then((backlinks) => {
         if (!cancelled) {
-          setBacklinks(result);
+          setResult({ filePath, backlinks });
         }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(getErrorMessage(err));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
+          setResult({ filePath, backlinks: [], error: getErrorMessage(err) });
         }
       });
 
@@ -51,15 +48,18 @@ export function BacklinksPanel({ filePath, refreshKey, onSelectFile }: Backlinks
     return null;
   }
 
+  const loaded = result?.filePath === filePath ? result : null;
+  const backlinks = loaded?.backlinks ?? [];
+
   return (
     <section className="backlinks-panel" aria-label="Backlinks">
       <h2 className="backlinks-panel__title">
         Backlinks{backlinks.length > 0 ? ` (${backlinks.length})` : ''}
       </h2>
-      {loading ? (
-        <p className="backlinks-panel__empty">Loading backlinks…</p>
-      ) : error ? (
-        <p className="backlinks-panel__empty">Could not load backlinks: {error}</p>
+      {!loaded ? (
+        <p className="backlinks-panel__empty is-loading">Loading backlinks…</p>
+      ) : loaded.error ? (
+        <p className="backlinks-panel__empty">Could not load backlinks: {loaded.error}</p>
       ) : backlinks.length === 0 ? (
         <p className="backlinks-panel__empty">No notes link here yet.</p>
       ) : (
