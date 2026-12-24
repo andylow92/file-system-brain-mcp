@@ -55,7 +55,7 @@ describe('App', () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <App />
       </MemoryRouter>,
     );
@@ -146,7 +146,7 @@ describe('App', () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <App />
       </MemoryRouter>,
     );
@@ -212,7 +212,7 @@ describe('App', () => {
     });
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <App />
       </MemoryRouter>,
     );
@@ -254,7 +254,7 @@ describe('App', () => {
     vi.mocked(filesApi.updateFile).mockRejectedValue(new Error('Network error'));
 
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <App />
       </MemoryRouter>,
     );
@@ -305,7 +305,7 @@ describe('App', () => {
 
     function renderApp() {
       render(
-        <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <MemoryRouter>
           <App />
         </MemoryRouter>,
       );
