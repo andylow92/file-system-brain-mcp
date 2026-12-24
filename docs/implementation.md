@@ -5,7 +5,12 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-22 (HTML reports, H0–H7)_
+_Last updated: 2026-12-24 (standalone favicon)_
+
+> **Standalone favicon** (#126). Browser tabs now use a square
+> `apps/web/public/favicon.svg`: only the two-tone brain from the logo, redrawn
+> to stay recognizable at 16 × 16 on light and dark tab bars. The full
+> `logo.svg` (name and tagline) stays in the app header and README.
 
 > **HTML documents + contextual tab accents** (#112). `.html` / `.htm` files
 > sit beside markdown as a presentation format. One extension→format map (`@repo/shared`
