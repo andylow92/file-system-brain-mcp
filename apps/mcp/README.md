@@ -42,7 +42,7 @@ See [distributed auth](../../docs/distributed-auth.md) for deployment details.
 | `update_note`       | Replace Markdown or HTML (pass `etag` for safe writes).                                  |
 | `patch_note`        | Markdown-only append/prepend/replace_section/replace_block/ensure_id, etag + dry-run.    |
 | `search_notes`      | Full-text and/or tag search.                                                             |
-| `semantic_search`   | Relevance-ranked retrieval (TF-IDF) for RAG.                                             |
+| `semantic_search`   | Relevance-ranked retrieval for RAG (TF-IDF, or embeddings if enabled).                   |
 | `hybrid_search`     | Fuses keyword + semantic ranking via Reciprocal Rank Fusion.                             |
 | `get_context`       | Token-budgeted RAG context bundle (matches + focus-note neighbors).                      |
 | `think`             | Cited answer kit (citations + passages) + offline gap analysis.                          |

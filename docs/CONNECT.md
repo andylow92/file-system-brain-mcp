@@ -14,8 +14,8 @@ attributed via `X-Actor` (default `agent:mcp`, overridable with `MCP_ACTOR`).
 ## Quickstart (5 lines)
 
 ```bash
-git clone https://github.com/andylow92/file-system-like-github.git
-cd file-system-like-github
+git clone https://github.com/andylow92/file-system-brain-mcp.git
+cd file-system-brain-mcp
 npm install
 npm run build            # produces apps/mcp/dist/server.js (the bin)
 npm run start:agent      # launches fsbrain-mcp on stdio (Ctrl-C to stop)
@@ -62,7 +62,7 @@ block (key is nested `mcp.servers`, not flat `mcpServers`):
     "servers": {
       "fsbrain-vault": {
         "command": "node",
-        "args": ["/ABS/PATH/TO/file-system-like-github/apps/mcp/dist/server.js"],
+        "args": ["/ABS/PATH/TO/file-system-brain-mcp/apps/mcp/dist/server.js"],
         "env": {
           "CONTENT_ROOT": "/ABS/PATH/TO/your/vault",
           "MCP_ACTOR": "agent:openclaw"
@@ -78,7 +78,7 @@ Or use the CLI (each `--arg`/`--env` is repeatable):
 ```bash
 openclaw mcp add fsbrain-vault \
   --command node \
-  --arg /ABS/PATH/TO/file-system-like-github/apps/mcp/dist/server.js \
+  --arg /ABS/PATH/TO/file-system-brain-mcp/apps/mcp/dist/server.js \
   --env CONTENT_ROOT=/ABS/PATH/TO/your/vault \
   --env MCP_ACTOR=agent:openclaw
 ```
@@ -102,7 +102,7 @@ Edit `claude_desktop_config.json` (location is host-OS dependent — see the
   "mcpServers": {
     "fsbrain-vault": {
       "command": "node",
-      "args": ["/ABS/PATH/TO/file-system-like-github/apps/mcp/dist/server.js"],
+      "args": ["/ABS/PATH/TO/file-system-brain-mcp/apps/mcp/dist/server.js"],
       "env": {
         "CONTENT_ROOT": "/ABS/PATH/TO/your/vault",
         "MCP_ACTOR": "agent:claude-desktop"
@@ -124,7 +124,7 @@ claude mcp add fsbrain-vault \
   --scope user \
   -e CONTENT_ROOT=/ABS/PATH/TO/your/vault \
   -e MCP_ACTOR=agent:claude-code \
-  -- node /ABS/PATH/TO/file-system-like-github/apps/mcp/dist/server.js
+  -- node /ABS/PATH/TO/file-system-brain-mcp/apps/mcp/dist/server.js
 ```
 
 `--scope project` writes a `.mcp.json` in the current project (committable).
@@ -141,7 +141,7 @@ Edit `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` in your project
   "mcpServers": {
     "fsbrain-vault": {
       "command": "node",
-      "args": ["/ABS/PATH/TO/file-system-like-github/apps/mcp/dist/server.js"],
+      "args": ["/ABS/PATH/TO/file-system-brain-mcp/apps/mcp/dist/server.js"],
       "env": {
         "CONTENT_ROOT": "/ABS/PATH/TO/your/vault",
         "MCP_ACTOR": "agent:cursor"
@@ -165,7 +165,7 @@ proxies that hub and ignores `CONTENT_ROOT`:
 ```json
 {
   "command": "node",
-  "args": ["/ABS/PATH/TO/file-system-like-github/apps/mcp/dist/server.js"],
+  "args": ["/ABS/PATH/TO/file-system-brain-mcp/apps/mcp/dist/server.js"],
   "env": {
     "API_BASE_URL": "https://vault.example.com",
     "FSBRAIN_API_TOKEN_FILE": "/run/spiffe/svid.jwt"
@@ -192,7 +192,7 @@ If you can't run `npm run build` (no esbuild for some reason), launch the
 TypeScript entry directly with `tsx`:
 
 ```bash
-npx tsx /ABS/PATH/TO/file-system-like-github/apps/mcp/src/server.ts
+npx tsx /ABS/PATH/TO/file-system-brain-mcp/apps/mcp/src/server.ts
 ```
 
 In a host config, that's:
@@ -200,7 +200,7 @@ In a host config, that's:
 ```json
 {
   "command": "npx",
-  "args": ["tsx", "/ABS/PATH/TO/file-system-like-github/apps/mcp/src/server.ts"]
+  "args": ["tsx", "/ABS/PATH/TO/file-system-brain-mcp/apps/mcp/src/server.ts"]
 }
 ```
 

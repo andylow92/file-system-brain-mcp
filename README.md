@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="apps/web/public/logo.svg" alt="fsbrain — AI-native markdown vault" width="520" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg" />
+    <img src="apps/web/public/logo.svg" alt="fsbrain — AI-native markdown vault" width="520" />
+  </picture>
 </p>
 
 <p align="center">
@@ -21,7 +24,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](#)
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=000)](#)
 [![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?logo=node.js&logoColor=white)](#)
-[![Vite](https://img.shields.io/badge/Vite-5.x-646CFF?logo=vite&logoColor=white)](#)
+[![Vite](https://img.shields.io/badge/Vite-6.x-646CFF?logo=vite&logoColor=white)](#)
 
 ---
 
@@ -54,7 +57,7 @@ Try the [June deliveries template](docs/skills/html-report.md) in your own vault
 <details>
 <summary><b>Preview</b>: rendered markdown with tables, <code>[[wikilinks]]</code>, <code>#tags</code>, and backlinks</summary>
 <br />
-<img src="docs/assets/screenshots/preview.jpg" alt="Preview tab showing a rendered note with tag chips, a table, and wikilinks" width="100%" />
+<img src="docs/assets/screenshots/preview.jpg" alt="Preview tab showing a rendered note with tag chips, a table, wikilinks and its backlinks" width="100%" />
 </details>
 
 <details>
@@ -66,7 +69,7 @@ Try the [June deliveries template](docs/skills/html-report.md) in your own vault
 <details>
 <summary><b>Graph</b>: the vault's wikilink graph, nodes coloured by note <code>type:</code></summary>
 <br />
-<img src="docs/assets/screenshots/graph.jpg" alt="Force-directed knowledge graph with project, person, meeting and idea nodes and an unresolved link" width="100%" />
+<img src="docs/assets/screenshots/graph.jpg" alt="Force-directed knowledge graph with project, person, meeting, idea and skill nodes, a linked HTML report and an unresolved link" width="100%" />
 </details>
 
 <details>
@@ -92,7 +95,7 @@ release. Every PR runs tests, lint, build, and format checks in CI
 
 | Area                                                                           | Status                  | Notes                                                                                                      |
 | ------------------------------------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Markdown workspace: tree, Preview / Split / Edit, wikilinks, Mermaid           | ✅ Shipped              | Web UI at `localhost:5173`; live-refreshes on any vault change (SSE + file watcher)                        |
+| Markdown workspace: tree, Preview / Split / Edit, wikilinks, Mermaid           | ✅ Shipped              | Web UI at `localhost:5173`, light or dark with your system; live-refreshes on any vault change             |
 | HTML documents and review                                                      | ✅ Shipped              | Sandboxed preview and read-only source for `.html` / `.htm` reports with optional vault assets             |
 | Search & retrieval: full-text, semantic, hybrid, RAG context, `think`          | ✅ Shipped              | Fully offline by default (TF-IDF); recall is pinned by an eval suite in `npm test`                         |
 | Real embeddings                                                                | ✅ Shipped, **opt-in**  | `FSBRAIN_EMBEDDINGS=on` + a key; falls back to TF-IDF if the provider fails                                |
@@ -102,7 +105,7 @@ release. Every PR runs tests, lint, build, and format checks in CI
 | Self-improvement loops                                                         | ✅ Shipped              | Maintenance scan, outreach feedback loop, skill notes, question log, review-queue learning                 |
 | Skill curator                                                                  | 🟡 Phase 1, report-only | Flags incomplete, duplicate, and stale skills. Phases 2–3 are designed in `docs/skill-curator-proposal.md` |
 | Integrations                                                                   | 🧩 Optional             | OpenRouter for "Fix Format" and optional `think` synthesis                                                 |
-| Human user accounts, Git sync / history, attachments, real-time collab, mobile | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                         |
+| Human accounts, Git sync / history, attachments, real-time collab, mobile apps | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                         |
 
 **What's next** (all optional, tracked in [`docs/implementation.md`](docs/implementation.md)):
 implicit relevance feedback, retrieval boosting by note `type:`, skill-curator Phase 2
@@ -145,7 +148,8 @@ This repo bridges both worlds:
 - Create, rename/move, and delete files and folders
 - Save with optimistic concurrency metadata (`etag` / `lastModified`)
 - Keep your content under a configurable `CONTENT_ROOT` (the "vault")
-- Search across notes — **full-text**, **semantic**, and **hybrid** (Ctrl/Cmd-K)
+- Search across notes — **full-text**, **semantic**, and **hybrid** (Ctrl/Cmd-K, or the
+  search button in the sidebar)
 - Link notes with `[[wikilinks]]`, browse **backlinks**, and explore an
   interactive **knowledge graph**
 - Open **HTML reports** next to your notes — rendered with their
@@ -273,9 +277,13 @@ packages/
   shared/   # Shared types/contracts + pure helpers
 docs/
   implementation.md         # Source of truth for project state
+  agent-roadmap.md          # Task board for agents
   CONNECT.md                # Connect an MCP host (OpenClaw / Claude / Cursor)
+  distributed-auth.md       # Share one vault across machines (optional SPIFFE auth)
   integration-test-plan.md  # Manual integration checks
+  skills/html-report.md     # Skill note: write an HTML report for a vault
 AGENTS.md   # Start here if you are an AI agent working in this repo
+PRODUCT.md  # Design principles for the web UI
 ```
 
 ---
@@ -534,6 +542,12 @@ FSBRAIN_EMBEDDINGS=on EMBEDDINGS_API_KEY=sk-... npm run dev:api
 
 - `GET /api/search` · `GET /api/semantic-search` · `GET /api/hybrid-search`
 - `GET /api/context` (RAG bundle) · `GET /api/think` (cited answer kit)
+- `GET /api/questions` (question log + recurring knowledge gaps)
+
+**Typed notes & skills**
+
+- `GET /api/schema` (canonical note types + relations)
+- `GET /api/skills` · `GET /api/skills/curator` (report-only skill-library curator)
 
 **Provenance, review & maintenance**
 
@@ -541,7 +555,6 @@ FSBRAIN_EMBEDDINGS=on EMBEDDINGS_API_KEY=sk-... npm run dev:api
 - `GET /api/proposals` · `POST /api/proposals` · `POST /api/proposals/resolve` (human-only)
 - `GET /api/proposals/stats` (review-queue approval rates + threshold nudges)
 - `GET /api/maintenance` · `POST /api/maintenance/scan`
-- `GET /api/skills/curator` (report-only skill-library curator)
 - `GET /api/feedback` · `POST /api/feedback/scan`
 
 **Live**
@@ -562,7 +575,7 @@ Agents typically reach these via the MCP tools — see [`apps/mcp/README.md`](ap
 
 ```bash
 npm test
-npm run test:browser   # real-Chromium security tests for the HTML preview
+npm run test:browser   # real-Chromium tests: HTML preview isolation, phone layout
 npm run lint
 npm run build
 npm run format
@@ -599,7 +612,15 @@ This helps protect the host filesystem while still enabling file-based workflows
 
 For persistent content in production, mount a host volume and point `CONTENT_ROOT` to it.
 
-See the full deployment examples in this README’s history and backend docs.
+To serve the built web UI and the API from one local port, without the two dev servers:
+
+```bash
+npm run build
+CONTENT_ROOT=/absolute/path/to/vault node serve-2800.mjs   # http://localhost:2800
+```
+
+It listens on this computer only. To share a vault with other machines, follow
+[`docs/distributed-auth.md`](docs/distributed-auth.md).
 
 ---
 
@@ -631,10 +652,13 @@ PRs are welcome. If you want to contribute:
 - **AI agents start here:** [`AGENTS.md`](AGENTS.md) — repo entry point + a
   tool/endpoint quick-reference
 - Project state / roadmap (source of truth): [`docs/implementation.md`](docs/implementation.md)
+- Task board for agents: [`docs/agent-roadmap.md`](docs/agent-roadmap.md)
 - Backend API details: [`apps/api/README.md`](apps/api/README.md)
 - Agent tools (MCP) + write attribution: [`apps/mcp/README.md`](apps/mcp/README.md)
 - Connect an MCP host (OpenClaw / Claude / Cursor): [`docs/CONNECT.md`](docs/CONNECT.md)
 - Share one vault across machines + SPIFFE auth: [`docs/distributed-auth.md`](docs/distributed-auth.md)
+- Write an HTML report for a vault: [`docs/skills/html-report.md`](docs/skills/html-report.md)
+- Design principles for the web UI: [`PRODUCT.md`](PRODUCT.md)
 - Manual integration validation: [`docs/integration-test-plan.md`](docs/integration-test-plan.md)
 
 ---

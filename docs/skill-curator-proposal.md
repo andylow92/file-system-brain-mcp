@@ -1,6 +1,11 @@
 # Design proposal — a "skill curator": usage-aware skill lifecycle
 
-> **Status: proposal (no code yet), for maintainer review.**
+> **Status: Phase 1 shipped; Phases 2–3 are still a proposal.** Phase 1 is
+> `@repo/shared` `skillCurator.ts`, `GET /api/skills/curator` and the
+> `curate_skills` MCP tool, including the `pinned: true` exemption. The rest of this
+> document is the original design, so its "today" and "missing" describe the vault
+> before Phase 1.
+>
 > Captured 2026-07. Complements the self-improvement brainstorm in
 > [`improvement-ideas.md`](improvement-ideas.md) (this is item **#6**) and the
 > backlog in [`implementation.md`](implementation.md). Inspired by the

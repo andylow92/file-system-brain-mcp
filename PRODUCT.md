@@ -24,7 +24,7 @@ nothing competing with the prose.
 
 Calm, precise, editorial. A native Mac citizen — graphite window chrome, a
 translucent sidebar, system blue spent only when it means something (the
-primary action, links, live state). Serif prose keeps the editorial voice.
+primary action, links, live state). Serif headings keep the editorial voice.
 
 ## Anti-references
 

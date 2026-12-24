@@ -30,6 +30,8 @@ Always orient yourself using these documents before acting:
 | Agent tools (MCP) + how writes are attributed        | [`apps/mcp/README.md`](apps/mcp/README.md)                       |
 | Connect an MCP host (OpenClaw / Claude / Cursor)     | [`docs/CONNECT.md`](docs/CONNECT.md)                             |
 | Share a vault across machines (optional SPIFFE auth) | [`docs/distributed-auth.md`](docs/distributed-auth.md)           |
+| Write an HTML report for a vault                     | [`docs/skills/html-report.md`](docs/skills/html-report.md)       |
+| Design principles, before changing how the UI looks  | [`PRODUCT.md`](PRODUCT.md)                                       |
 | Project overview / human-facing pitch                | [`README.md`](README.md)                                         |
 
 `docs/implementation.md` is the **source of truth for project state**. When you
@@ -70,12 +72,12 @@ the in-process API. Pick the tool that matches your intent:
 | I want to…                                             | MCP tool            | HTTP endpoint                |
 | ------------------------------------------------------ | ------------------- | ---------------------------- |
 | List notes (optionally under a subtree)                | `list_notes`        | `GET /api/tree`              |
-| List every document (markdown + read-only HTML)        | `list_documents`    | `GET /api/tree`              |
+| List every document (markdown + HTML)                  | `list_documents`    | `GET /api/tree`              |
 | Read a note (by `path` **or** `id`) or an HTML doc     | `read_note`         | `GET /api/file`              |
 | Read one `^block` (+ surrounding context)              | `read_block`        | `GET /api/block`             |
 | List a note's `^block` anchors                         | `get_block_anchors` | `GET /api/block-anchors`     |
-| Create a note                                          | `create_note`       | `POST /api/file`             |
-| Overwrite a note (pass `etag`)                         | `update_note`       | `PUT /api/file`              |
+| Create a note or HTML document                         | `create_note`       | `POST /api/file`             |
+| Overwrite a note or HTML document (pass `etag`)        | `update_note`       | `PUT /api/file`              |
 | Surgical edit (append/replace section/block, `dryRun`) | `patch_note`        | `PATCH /api/file`            |
 | Full-text / `#tag` search                              | `search_notes`      | `GET /api/search`            |
 | Semantic search (TF-IDF, or embeddings if enabled)     | `semantic_search`   | `GET /api/semantic-search`   |
@@ -88,8 +90,8 @@ the in-process API. Pick the tool that matches your intent:
 | Recent provenance / audit trail                        | `recent_activity`   | `GET /api/audit`             |
 | Question log + recurring knowledge gaps                | `recent_questions`  | `GET /api/questions`         |
 | Create a folder                                        | `create_folder`     | `POST /api/dir`              |
-| Move / rename a note or folder                         | `move_path`         | `PATCH /api/path`            |
-| Delete a note or folder                                | `delete_path`       | `DELETE /api/path`           |
+| Move / rename a note, HTML document or folder          | `move_path`         | `PATCH /api/path`            |
+| Delete a note, HTML document or folder                 | `delete_path`       | `DELETE /api/path`           |
 | Propose a create/update/delete for human review        | `propose_edit`      | `POST /api/proposals`        |
 | List proposals + their status                          | `list_proposals`    | `GET /api/proposals`         |
 | Review-queue approval rates + threshold nudges         | `proposal_stats`    | `GET /api/proposals/stats`   |
@@ -103,6 +105,7 @@ the in-process API. Pick the tool that matches your intent:
 **Preview maintenance without filing:** `GET /api/maintenance`.
 **Preview the skill curator (report-only):** `GET /api/skills/curator`.
 **Preview the feedback loop without filing:** `GET /api/feedback`.
+**Images, fonts and stylesheets for HTML previews:** `GET /api/asset` (used by the web UI).
 **Vault access settings (no MCP tool, auth is off by default):** `GET` / `PUT /api/auth`,
 `POST /api/auth/test`.
 
@@ -123,21 +126,36 @@ Done and on `main`-track (details + status tables in `docs/implementation.md`):
 - **Files & tree** — GitHub-style tree, CRUD for `.md` files and folders,
   optimistic-concurrency writes (`etag` / `lastModified`), `CONTENT_ROOT`
   sandboxing. Hidden dotfiles/dirs (e.g. `.fsbrain/`) are excluded from the tree.
-- **HTML documents (read-only)** — `.html` / `.htm` files are listed in the
-  tree (`FileNode.format: "html"`, a file-type badge in the UI) and read
-  verbatim by `GET /api/file` (`format` + `mimeType` on every read) or the
-  `list_documents` / `read_note` MCP tools. Markdown stays the knowledge format:
-  every write path rejects HTML (`400`), and HTML never enters frontmatter,
-  wikilinks, backlinks, the graph, search/RAG, maintenance, skills, or feedback
-  (both `flattenMarkdownPaths` filter by `format`). The single
-  extension→format map is `@repo/shared` `documents.ts`
-  (`documentFormatForPath`). The web UI renders HTML in an
-  `<iframe sandbox="" srcdoc>` behind a no-network CSP
-  (`apps/web/src/html/sandbox.ts`, `HtmlPreviewPane`) — opaque origin, no
-  scripts / forms / popups / navigation / network — with a read-only Source
-  tab; the watcher emits HTML events, so on-disk edits refresh the preview.
-  Real-Chromium proof: `npm run test:browser`. Don't loosen the sandbox or the
-  CSP, and keep internal tree consumers markdown-only.
+- **HTML documents** — `.html` / `.htm` files live beside notes as a
+  presentation format (`FileNode.format: "html"`, a badge in the UI). The single
+  extension→format map is `@repo/shared` `documents.ts` (`documentFormatForPath`).
+  - **Reads and writes:** reads return the source verbatim, with `format` +
+    `mimeType`. Create, replace, move, delete and `propose_edit` take whole files
+    of up to 5 MiB. `PATCH /api/file` and block reads are Markdown-only (`400`),
+    and the web UI shows HTML in Preview and Source tabs without an editor.
+    **Propose a report that a human will read**, following the
+    [HTML report skill](docs/skills/html-report.md).
+  - **Retrieval and links:** extracted titles, headings and text feed search,
+    `get_context` and `think`. Notes link to a report with `[[reports/q3.html]]`
+    (extension required), and linked reports appear in backlinks and as graph
+    leaves. HTML supplies no ids, frontmatter, tags or outgoing links, and
+    maintenance only checks links that point to it. For Markdown-only data use
+    `VaultIndex.getDocuments()`; `getSearchDocuments()` adds HTML.
+  - **Isolation:** the web UI renders HTML in an `<iframe sandbox="" srcdoc>`
+    behind a no-network CSP (`apps/web/src/html/sandbox.ts`, `HtmlPreviewPane`):
+    opaque origin, no scripts / forms / popups / navigation / network. The app,
+    never the frame, fetches relative vault assets (`GET /api/asset`) and inlines
+    them. Real-Chromium proof: `npm run test:browser`. **Don't loosen the sandbox
+    or the CSP.**
+- **Web UI conventions** — [`PRODUCT.md`](PRODUCT.md) sets the look. Icons come
+  from one set (`apps/web/src/components/icons.tsx`, 16 × 16, `currentColor`).
+  Colours, type, motion and layout sizes come from the tokens at the top of
+  `apps/web/src/styles.css`, in both themes. Tests hold text to ≥ 4.5:1
+  (`tabAccents.test.ts`) and `PANE_BACKGROUNDS` to `--color-bg`
+  (`meta.test.ts`). `--topbar-height` also sets the sidebar and pane heights. Up
+  to 900px wide the file list is a drawer; up to 720px the top bar has two rows.
+  When the UI visibly changes, refresh the README visuals (see
+  [`docs/implementation.md`](docs/implementation.md) → _Conventions_).
 - **Contextual tab accents** — each viewer tab (`data-tab`) maps to an
   application-owned `--color-tab-*` token (both themes, ≥ 3:1 on the tab bar,
   guarded by `apps/web/src/__tests__/tabAccents.test.ts`), spent only on the
@@ -159,11 +177,11 @@ Done and on `main`-track (details + status tables in `docs/implementation.md`):
   notes; `semantic.ts`), and **hybrid retrieval** (`GET /api/hybrid-search`)
   that fuses the two by Reciprocal Rank Fusion (`hybrid.ts`,
   `reciprocalRankFusion`) so neither exact keyword nor conceptual matches are
-  missed. The Ctrl/Cmd-K quick-switcher has a Text|Semantic|Hybrid toggle
-  (prefix `#` for tags in Text mode). All three run offline, no API key, on the
-  TF-IDF ranker by default; the ranking engine is swappable for **real
-  embeddings** (opt-in `FSBRAIN_EMBEDDINGS`, see the _Real embeddings_ entry
-  below) behind the same `documents → ranked` contract, so nothing downstream
+  missed. The quick-switcher (Ctrl/Cmd-K, or the search button in the sidebar) has
+  a Text|Semantic|Hybrid toggle (prefix `#` for tags in Text mode). All three run
+  offline, no API key, on the TF-IDF ranker by default; the ranking engine is
+  swappable for **real embeddings** (opt-in `FSBRAIN_EMBEDDINGS`, see the _Real
+  embeddings_ entry below) behind the same `documents → ranked` contract, so nothing downstream
   changes.
 - **Provenance** — mutations read an `X-Actor` header (default `human`) and are
   appended to an audit log (`CONTENT_ROOT/.fsbrain/audit.jsonl`), exposed via
@@ -210,7 +228,7 @@ Done and on `main`-track (details + status tables in `docs/implementation.md`):
   the note, hover to highlight its neighbors, unresolved link targets shown as
   distinct placeholders, live-refreshed on vault changes) and exposed for agent
   traversal at `GET /api/graph` (and the `get_graph` MCP tool) as `GraphData`
-  (`{ nodes: { id, label, tags, unresolved? }, edges: { source, target, type? } }`).
+  (`{ nodes: { id, label, tags, type?, format?, unresolved? }, edges: { source, target, type? } }`).
   It is built from the same link extraction as backlinks, served from the cached
   index, and excludes `.fsbrain/`. Edges **self-wire from frontmatter**: any
   field whose value holds a `[[link]]` (e.g. `related: [[Foo]]`) becomes a typed
@@ -417,8 +435,8 @@ person`). `GET /api/schema` (and the `schema_pack` MCP tool) returns
 
 **Not yet built (next):** see the roadmap in `docs/implementation.md` — the
 core retrieval and self-improvement surface (search, embeddings, RAG, `think`,
-maintenance, feedback) is now in place. Active agent work (the HTML documents
-track, `H0`–`H8`) is on the task board in
+maintenance, feedback) is now in place. So is the HTML documents track
+(`H0`–`H7`); `H8` is parked. New agent work goes on the task board in
 [`docs/agent-roadmap.md`](docs/agent-roadmap.md).
 
 ---
@@ -430,13 +448,15 @@ apps/
   api/   # Node HTTP server + filesystem storage (CONTENT_ROOT). Endpoints under /api/*.
          # events/ (live SSE), index/ (cached retrieval VaultIndex behind search/context),
          # auth/ (optional SPIFFE request guard, off by default).
-  web/   # React + Vite UI: file tree, editor/preview/activity tabs, Ctrl/Cmd-K search.
+  web/   # React + Vite UI: file tree, preview/editor/activity/review/graph tabs, search.
+         # html/ (sandboxed preview, metadata, assets), components/icons.tsx (the icon set).
   mcp/   # MCP stdio server exposing the vault as agent tools. Embeds the API in-process
          # by default; bundled to a single bin (`apps/mcp/dist/server.js`, npm `fsbrain-mcp`).
 packages/
   shared/  # Shared TS contracts + pure utilities: markdown.ts, search.ts, semantic.ts,
            # context.ts (token-budgeted bundle packing), graph.ts (wikilink graph).
-docs/      # Agent + human knowledge base. Start at implementation.md.
+docs/      # Agent + human knowledge base. Start at implementation.md. README visuals: assets/.
+serve-2800.mjs  # Serves the built UI and the API on one local port (127.0.0.1).
 ```
 
 - `@repo/shared` is consumed **as source** (`main: src/index.ts`). It has no test
@@ -543,13 +563,14 @@ npm run dev:web    # run web UI (http://localhost:5173)
 npm run start:agent  # launch the self-contained MCP server (`fsbrain-mcp`, stdio)
 npm run doctor     # preflight: Node version + vault writable
 npm test           # run all workspace tests (vitest), incl. fresh-clone MCP e2e
-npm run test:browser  # real-Chromium security tests for the sandboxed HTML preview
+npm run test:browser  # real-Chromium tests: sandboxed HTML preview, phone layout
 npm run lint       # eslint
 npm run build      # tsc/vite/esbuild build across workspaces (produces the MCP bin)
 npm run format     # prettier --check
 ```
 
-When you finish a change: run `npm run build`, `npm test`, and `npm run lint`
-(build first, because the MCP stdio and mTLS tests run the built bundle), plus
-`npm run test:browser` if you touched HTML preview isolation. Then
-update `docs/implementation.md` to reflect the new state.
+When you finish a change: run `npm run build`, `npm test`, `npm run lint` and
+`npm run format` (build first, because the MCP stdio and mTLS tests run the built
+bundle), plus `npm run test:browser` if you touched HTML preview isolation or the
+phone layout. CI runs all of them. Then update `docs/implementation.md` to reflect
+the new state.
