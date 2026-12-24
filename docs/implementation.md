@@ -5,7 +5,17 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-24 (standalone favicon)_
+_Last updated: 2026-12-24 (small-screen sidebar + top bar)_
+
+> **Small-screen sidebar + top bar.** At widths up to 900px the menu button that
+> opens the file drawer is visible again. An unconditional `display: none` sat
+> after the 900px media query in `apps/web/src/styles.css` and won by source
+> order; it now sits at the start of the _Responsive_ section. It must stay after
+> `.icon-btn` (or the button shows on desktop) and before that query. At widths
+> up to 720px the top bar uses two rows (menu, logo, Settings, Save / breadcrumb,
+> live and save status), so they no longer overlap, and long breadcrumbs are cut
+> with an ellipsis. Nothing changes above 900px. CSS only. Checked by hand in
+> Chromium; no automated test covers it.
 
 > **Standalone favicon** (#126). Browser tabs now use a square
 > `apps/web/public/favicon.svg`: only the two-tone brain from the logo, redrawn
