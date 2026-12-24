@@ -7,8 +7,8 @@
 
 _Last updated: 2026-12-24 (API lockdown, dependency upgrades, lockfile)_
 
-> **Security check: API lockdown, dependency upgrades, lockfile.** The API has no
-> login and used to listen on every interface. It now binds to `127.0.0.1` unless
+> **Security check: API lockdown, dependency upgrades, lockfile** (#132). The API has no
+> login by default and used to listen on every interface. It now binds to `127.0.0.1` unless
 > `HOST` is set, and `apps/api/src/requestGuard.ts` answers `403` to unknown
 > `Host` headers (DNS rebinding) and to requests from other sites (CSRF).
 > `FSBRAIN_ALLOWED_HOSTS` opts hostnames in. The Vite dev proxy keeps the
@@ -18,6 +18,42 @@ _Last updated: 2026-12-24 (API lockdown, dependency upgrades, lockfile)_
 > `remark-math` / `rehype-katex` at the patched version; drop it once they ask
 > for `katex` ≥ 0.18.2 themselves. `package-lock.json` is now tracked and CI runs
 > `npm ci`. Tests: `apps/api` `__tests__/requestGuard.test.ts`.
+
+> **Optional SPIFFE auth** (#116). [Shared-vault auth](distributed-auth.md) supports
+> JWT-SVIDs and mTLS with per-request access rules. Unmatched identities
+> default to no access. Verified workloads retain their full audit identity
+> and cannot resolve proposals, including admins. Disabling loopback requires
+> a reachable admin rule and a verification source. The settings dialog
+> preserves drafts across toggles. Embedded MCP ignores proxy credentials.
+> CI builds before testing and requires the built stdio entry point, which
+> loads `undici` externally. The stdio tests cover direct and symlinked
+> launch, shutdown on stdin EOF and a real mTLS write to a temporary vault.
+> **Review hardening:** the loopback exemption also requires a loopback `Host`
+> and `Origin` (`isLocalOwnerRequest`, against DNS rebinding); an `auth.json`
+> that exists but can't be used fails closed and is logged; open `/api/events`
+> streams are re-authorized before every frame; settings changes write an
+> `auth_update` audit entry and publish `auth_updated`; `isAgentActor`
+> (`@repo/shared`) gives `spiffe://` actors the agent badge in Activity; PEM
+> bundles may carry comments and `Bag Attributes`, but not truncated blocks;
+> `think?synthesize=1` needs `readwrite`, and read-only identities don't write
+> to the question log. The MCP server pins `undici` to 7.x: it is imported at
+> startup in every mode, and 8.x crashes on Node 22.0–22.14 even with auth off.
+> The built server's mTLS write was checked on Node 22.0, 22.14, 24 and 26.
+> The API answers a malformed URL with `400` and survives clients that disconnect
+> mid-body; either used to end the process.
+> Tests: `clientAuth.test.ts`, `mtls.test.ts` (`apps/mcp`),
+> `routes/auth.test.ts`, `authStore.test.ts`,
+> `spiffeAuth.test.ts` (`apps/api`), `ActivityPanel.test.tsx` (`apps/web`).
+
+> **Small-screen sidebar + top bar.** At widths up to 900px the menu button that
+> opens the file drawer is visible again. An unconditional `display: none` sat
+> after the 900px media query in `apps/web/src/styles.css` and won by source
+> order; it now sits at the start of the _Responsive_ section. It must stay after
+> `.icon-btn` (or the button shows on desktop) and before that query. At widths
+> up to 720px the top bar uses two rows (menu, logo, Vault access, Settings, Save / breadcrumb,
+> live and save status), so they no longer overlap, and long breadcrumbs are cut
+> with an ellipsis. Nothing changes above 900px. CSS only. Checked by hand in
+> Chromium; no automated test covers it.
 
 > **Standalone favicon** (#126). Browser tabs now use a square
 > `apps/web/public/favicon.svg`: only the two-tone brain from the logo, redrawn
@@ -555,7 +591,7 @@ Key facts an agent must know:
 
 - **Storage is sandboxed** to `CONTENT_ROOT`. `PathResolver` rejects traversal
   and absolute paths. Do not weaken this.
-- **The API has no login.** It binds to loopback by default and
+- **The API has no login by default.** It binds to loopback by default and
   `requestGuard.ts` refuses other websites and unknown hostnames. Do not weaken
   this, and don't add CORS headers.
 - **Hidden dotfiles/dirs are excluded** from the tree. The audit log lives in
@@ -565,7 +601,11 @@ Key facts an agent must know:
 - **Optimistic concurrency** exists on writes via `etag` + `lastModified`
   (see `handlePutFile`). Reuse it for any new write path.
 - **Provenance:** mutations read the `X-Actor` header (default `human`) and
-  append an `AuditEntry`. Keep new write paths recording audit.
+  append an `AuditEntry`. Keep new write paths recording audit. With the
+  optional SPIFFE auth on, a verified identity replaces that header.
+- **Auth is optional and off by default.** The guard in `apps/api/src/auth/`
+  runs before every `/api/*` route and allows everything until the owner enables
+  it. See [`distributed-auth.md`](distributed-auth.md).
 - API/MCP relative imports use explicit `.js` extensions (NodeNext). Match that.
   `npm run build` is green across all workspaces — keep it that way.
 
@@ -578,6 +618,7 @@ Key facts an agent must know:
 | GitHub-style file tree + folders-first sort   |   ✅   | `FileTreeSidebar`, `GlobalLayout`                                                                           |
 | Create / rename / move / delete (docs + dirs) |   ✅   | `/api/file`, `/api/dir`, `/api/path`                                                                        |
 | Read / update with optimistic concurrency     |   ✅   | `etag` / `lastModified` in `handlePutFile`                                                                  |
+| Text typed during a save stays unsaved        |   ✅   | `saveCurrentFile` in `App.tsx`; kept draft saves with the new `etag` (`App.test.tsx`)                       |
 | Edit ↔ Preview tabs                           |   ✅   | `FileViewerTabs`; hard toggle (not live WYSIWYG); WAI-ARIA tabs, manual activation                          |
 | HTML documents and proposal previews (H2)     |   ✅   | `documents.ts`, `resolveDocumentPath`, `HtmlPreviewPane` + `html/sandbox.ts`; `list_documents` tool         |
 | Contextual tab accents (per-tab tokens)       |   ✅   | `--color-tab-*` in `styles.css` (both themes, ≥ 3:1), `data-tab`; guarded by `tabAccents.test.ts`           |
@@ -614,7 +655,8 @@ Key facts an agent must know:
 | Context bundles (token-budgeted RAG)          |   ✅   | `GET /api/context`, `get_context` tool, `context.ts` (pure packing)                                         |
 | `npm run build` green (all workspaces)        |   ✅   | NodeNext `.js` imports + shared `rootDir`                                                                   |
 | Retrieval eval harness (recall floors)        |   ✅   | `retrievalEval.ts`, fixture + `routes/retrievalEval.test.ts` (in `npm test`)                                |
-| CI (test + lint + build + format on PRs)      |   ✅   | `.github/workflows/ci.yml` — mirrors the local quality gate                                                 |
+| Optional SPIFFE auth                          |   ✅   | [Shared vault setup](distributed-auth.md), JWT-SVID and mTLS, human-only proposal resolution                |
+| CI (build + test + lint + format on PRs)      |   ✅   | `.github/workflows/ci.yml` — builds before testing the MCP bundle                                           |
 | Skill notes (procedural memory)               |   ✅   | `skills.ts`, `GET /api/skills`, `list_skills` tool; writes via proposals                                    |
 | Skill curator (report-only, Phase 1)          |   ✅   | `skillCurator.ts` (`curateSkills`), `GET /api/skills/curator`, `curate_skills` tool; shared `similarity.ts` |
 | Question log (demand-driven gaps)             |   ✅   | `questions.ts`, `questions.jsonl`, `GET /api/questions`, `recent_questions`                                 |
@@ -704,7 +746,8 @@ including **Mermaid diagrams** (fenced ` ```mermaid ` blocks render as SVG).
 | Live state (SSE/WebSocket + file watcher)            |    P2    |   ✅   |
 | Cached search index (chunks+IDF, write-invalidated)  |    P2    |   ✅   |
 | Context-bundle retrieval endpoint (token-budgeted)   |    P2    |   ✅   |
-| Auth, per-agent scopes, path-level permissions       |    P2    |   ⬜   |
+| Optional auth + per-agent access levels (SPIFFE)     |    P2    |   ✅   |
+| Path-level permissions                               |    P2    |   ⬜   |
 
 ‡ chunking + TF-IDF cosine ranking shipped (`semantic.ts`, no API key, runs
 offline); swapping in real vector embeddings via a provider is the follow-up.
@@ -788,9 +831,10 @@ next.
 ### Prioritization
 
 This is a **local, single-user tool optimized for agent interaction on the
-owner's machine** — not a multi-user / externally-exposed service. So the
+owner's machine** — not a multi-user / externally-exposed service. Sharing one
+vault with agents on other machines is opt-in ([SPIFFE auth](distributed-auth.md)). So the
 priorities are **agent depth** plus a **visual graph** for the human. Multi-user
-concerns (authn/z, per-agent scopes, rate limiting), CI, attachments, editor
+concerns (human accounts, path-level permissions, rate limiting), CI, attachments, editor
 polish, mobile, and multi-device sync are **explicitly deprioritized** for now.
 
 10. **Slice 9 — Live layer.** ✅ Done.
@@ -1062,8 +1106,8 @@ scoring) lives in [`improvement-ideas.md`](improvement-ideas.md) — skill notes
 (#1), the question log (#3), review-queue tuning (#2), and freshness scoring
 (#5) have shipped; implicit relevance feedback (#4) remains.
 
-Deferred (not a priority for the local/agent focus): authn/z + per-agent scopes,
-non-markdown attachments beyond HTML, editor ergonomics (palette/outline/daily
+Deferred (not a priority for the local/agent focus): human accounts, path-level
+permissions, non-markdown attachments beyond HTML, editor ergonomics (palette/outline/daily
 notes/WYSIWYG), version history/Git sync, plugins/themes/mobile/sync. Proposal
 follow-ups also deferred: settled-proposal retention/pruning, a computed
 line-level diff in the Review UI, and closing the no-`baseEtag` update TOCTOU.

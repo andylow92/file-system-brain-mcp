@@ -19,7 +19,7 @@ format-agnostic, so a folder that contains HTML moves or deletes as a whole.
 
 ## Access
 
-The API has no login, so it limits who can reach it:
+The API has no login by default, so it limits who can reach it:
 
 - It listens on `127.0.0.1` unless `HOST` is set. `HOST=0.0.0.0` opens it to
   your whole network.
@@ -33,13 +33,31 @@ The API has no login, so it limits who can reach it:
 A reverse proxy should pass the original `Host` header through. Otherwise, list
 its public hostname in `FSBRAIN_ALLOWED_HOSTS`. Clients that aren't browsers
 (MCP, `curl`) only need a recognized `Host`. The guard is
-`src/requestGuard.ts`.
+`src/requestGuard.ts`. It runs on every route, before the optional SPIFFE auth.
 
 ## Endpoints
 
 ### `GET /health`
 
-Simple service health check.
+Credential-free liveness check. While auth is enabled, only exempt loopback
+requests receive `contentRoot`. Turning off the loopback exemption always
+redacts the path.
+
+### Optional SPIFFE authentication
+
+Auth starts disabled. `GET /api/auth` returns status and caller information.
+Only exempt loopback callers and verified admins see `agents` or can submit
+partial settings changes with `PUT /api/auth`. `POST /api/auth/test` accepts
+`{ "token": "…" }` for a dry run against the saved configuration.
+
+When enabled, non-exempt callers need a JWT-SVID or verified client certificate.
+Unmatched identities get no access by default. Verified identities replace
+`X-Actor` for attribution and cannot resolve proposals, even with admin access.
+The loopback exemption applies only when `Host` (and `Origin`, if sent) also
+name loopback. Saved settings changes are audited as `auth_update`. An
+`auth.json` that exists but can't be used fails closed.
+See [distributed auth](../../docs/distributed-auth.md) for key sources, TLS,
+reverse proxies and recovery.
 
 ### `GET /api/tree?path=...`
 
@@ -566,7 +584,8 @@ cached index — no extra vault read.
   an OpenRouter key is configured **server-side** (`OPENROUTER_API_KEY`; model via
   `OPENROUTER_MODEL`, default `anthropic/claude-3.5-sonnet`). With no key, this
   flag is ignored and the request never fails; the agent calling the MCP tool is
-  itself the LLM and composes the final cited answer from the kit.
+  itself the LLM and composes the final cited answer from the kit. With SPIFFE
+  auth enabled, this flag needs `readwrite` access.
 
 Returns an `AnswerKit` (from `@repo/shared`), optionally with `answer`:
 
@@ -633,7 +652,8 @@ limit 50) and the recurring `KnowledgeGap[]` distilled from the **whole** log �
 terms left uncovered by at least `minCount` questions (default 2), sorted by
 frequency (`{ term, count, queries, lastTs }`). A recurring gap is a
 demand-driven prompt for what note to write next. Logging is best-effort and
-never fails the `think` call itself.
+never fails the `think` call itself. Questions from identities with `read`
+access are answered but not logged.
 
 ```bash
 curl "http://localhost:3001/api/questions"
@@ -654,7 +674,7 @@ data: {"type":"created","path":"notes/idea.md","actor":"agent:mcp","ts":"2026-06
 The payload is a `VaultEvent` (from `@repo/shared`):
 
 - `type` — `created` | `updated` | `moved` | `deleted` | `dir_created` |
-  `proposal_created` | `proposal_resolved`.
+  `proposal_created` | `proposal_resolved` | `auth_updated`.
 - `path` — logical path affected (source path for moves).
 - `toPath` — destination path, for `moved` events.
 - `actor` — who caused it (`human`, `agent:mcp`, …); `external` for out-of-band
@@ -676,10 +696,12 @@ Implementation notes:
   against API-originated writes so a single change does not double-fire.
 - The stream sends periodic heartbeat comments to keep the connection alive and
   cleans up on client disconnect. The route is never buffered or compressed.
+- Access is checked again before every frame, heartbeats included. The stream
+  ends once its caller would no longer be admitted.
 - No CORS headers are set, matching the rest of the API. The web client reaches
   it same-origin via the Vite dev proxy; a cross-origin deployment would need
-  CORS (and, like the rest of the API, auth — out of scope for this local,
-  single-user tool).
+  CORS. The web UI doesn't send SPIFFE credentials, so with auth enabled use it on
+  the hub itself.
 
 ```bash
 curl -N "http://localhost:3001/api/events"
@@ -710,8 +732,9 @@ path, content?, baseEtag?, note?, category? }`. `content` is required for create
   `delete`) honor `baseEtag` and return `409 stale_write` if the file changed since the
   proposal was made. **Resolution is the human's action**; the resolver is taken from
   `X-Actor` (default `human`) and requests with an `agent:` actor are rejected `403`.
-  This is convention-level (`X-Actor` is unauthenticated, so it is not airtight — the
-  MCP server also omits a resolve tool); true enforcement needs authn/z. Proposals are
+  With auth off (the default) this is convention-level, because `X-Actor` is
+  unauthenticated; the MCP server also omits a resolve tool. With SPIFFE auth on, every
+  verified identity is rejected `403`, admins included. Proposals are
   stored under `CONTENT_ROOT/.fsbrain/proposals/`.
 
 ```bash
@@ -850,6 +873,9 @@ identifying who is making the change (e.g. `human`, `agent:mcp`). It defaults to
 `human`. Each successful mutation is appended to an append-only audit log at
 `CONTENT_ROOT/.fsbrain/audit.jsonl` and surfaced via `GET /api/audit` and the
 web **Activity** tab.
+
+The header is self-declared. With the optional SPIFFE auth enabled, a verified
+identity replaces it, so the entry carries the caller's `spiffe://…` ID.
 
 ```bash
 curl -X POST "http://localhost:3001/api/file" \
