@@ -7,7 +7,7 @@ import { URL } from 'node:url';
 
 import type { ApiResponse, HealthResponse } from '@repo/shared';
 
-import { createAuthGuard, createSvidVerifier, isLoopbackAddress } from './auth/verifier.js';
+import { createAuthGuard, createSvidVerifier, isLocalOwnerRequest } from './auth/verifier.js';
 import { ensureContentRoot, loadConfig } from './config.js';
 import { createEventBus } from './events/eventBus.js';
 import { handleEventStream } from './events/sse.js';
@@ -39,10 +39,16 @@ export interface TlsMaterial {
   clientCa?: string;
 }
 
+/**
+ * Text around the blocks is fine: CA bundles carry `#` comments, and openssl
+ * prints `Bag Attributes` and `subject=` lines. A leftover certificate marker
+ * is not, because it means a truncated file. Node accepts one of those in a CA
+ * bundle without complaint and just drops the certificate.
+ */
 function parseCertificateBundle(pem: string): X509Certificate[] {
   const pattern = /-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----/g;
   const blocks = pem.match(pattern);
-  if (!blocks || pem.replace(pattern, '').trim()) {
+  if (!blocks || /-----(?:BEGIN|END) CERTIFICATE-----/.test(pem.replace(pattern, ''))) {
     throw new Error('Invalid or incomplete PEM certificate bundle.');
   }
   return blocks.map((block) => new X509Certificate(block));
@@ -101,14 +107,9 @@ export function createServer(
     mtls: secureOptions?.ca !== undefined,
   });
   const svidVerifier = createSvidVerifier();
-  const isLoopbackRequest =
-    options.authIsLoopback ??
-    ((req: http.IncomingMessage) => isLoopbackAddress(req.socket.remoteAddress));
-  const authGuard = createAuthGuard({
-    authStore,
-    verifier: svidVerifier,
-    isLoopback: isLoopbackRequest,
-  });
+  const isLocalOwner = (req: http.IncomingMessage) =>
+    isLocalOwnerRequest(req, options.authIsLoopback);
+  const authGuard = createAuthGuard({ authStore, verifier: svidVerifier, isLocalOwner });
   const patchIdempotency = createIdempotencyCache<PatchFileResponse>();
   const eventBus = createEventBus();
   // Surface out-of-band edits (direct file writes, git, another process) so the
@@ -169,7 +170,7 @@ export function createServer(
       let showRoot = false;
       try {
         const settings = await authStore.getAuth();
-        showRoot = settings.allowLoopback && (!settings.enabled || isLoopbackRequest(req));
+        showRoot = settings.allowLoopback && (!settings.enabled || isLocalOwner(req));
       } catch {
         // Keep liveness up and redact when settings cannot be read.
       }
@@ -189,21 +190,30 @@ export function createServer(
     const url = new URL(req.url, 'http://internal');
     let gate;
     try {
-      gate = await authGuard(req, res, url.pathname);
+      gate = await authGuard.guard(req, res, url);
     } catch {
-      // A real I/O fault reading auth settings must fail closed, not open.
+      // Unreadable or corrupt auth settings must fail closed, not open.
       sendJson(res, 500, {
         success: false,
-        error: { code: 'io_error', message: 'Failed to load auth settings.' },
+        error: {
+          code: 'io_error',
+          message:
+            'Failed to load the vault access settings. Repair .fsbrain/auth.json on the server; its log has the details.',
+        },
       });
       return;
     }
-    if (!gate.allowed) {
+    if (!gate) {
       return;
     }
 
     if (req.method === 'GET' && req.url.startsWith('/api/events')) {
-      handleEventStream(req, res, eventBus);
+      handleEventStream(req, res, eventBus, () =>
+        authGuard.authorize(req, url).then(
+          () => true,
+          () => false,
+        ),
+      );
       return;
     }
 
@@ -211,6 +221,8 @@ export function createServer(
       authStore,
       verifier: svidVerifier,
       gate,
+      auditLog,
+      eventBus,
     });
     if (authResult.handled) {
       return;
@@ -218,6 +230,7 @@ export function createServer(
 
     const routeResult = await handleFileRoutes(req, res, {
       ...(gate.spiffeId ? { spiffeId: gate.spiffeId } : {}),
+      readOnly: gate.access === 'read',
       repository,
       pathResolver,
       auditLog,

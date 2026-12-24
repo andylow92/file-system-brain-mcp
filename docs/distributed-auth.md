@@ -73,18 +73,28 @@ curl -X PUT http://127.0.0.1:3001/api/auth \
 
 The behavior contract:
 
-| Situation                           | Behavior                                                                                                                                                     |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Auth **disabled** (default)         | Vault operations are open. Anonymous remote callers cannot view rules or change settings.                                                                    |
-| Enabled, request from loopback      | Exempt while `allowLoopback` is on (default) — the local web UI and embedded MCP keep working with zero setup. Loopback acts as the owner (`admin`).         |
-| Enabled, remote request             | Must present a SPIFFE identity: an `Authorization: Bearer <JWT-SVID>` or an mTLS client certificate (X.509-SVID). Verified id → access level via your rules. |
-| Verified write                      | The audit log, live events, and proposals record the **SPIFFE ID** as the actor; a client-sent `X-Actor` is ignored.                                         |
-| `GET /health`                       | Credential-free. Hides `contentRoot` remotely when enabled and everywhere when the loopback exemption is off.                                                |
-| Changing settings (`PUT /api/auth`) | Exempt loopback or a verified admin. With the exemption off, admin authentication remains available even when vault auth is disabled.                        |
-| Settings storage                    | `<CONTENT_ROOT>/.fsbrain/auth.json` (owner-only `0600`, atomic writes). No secrets — a trust domain, public keys/locations, rules.                           |
+| Situation                           | Behavior                                                                                                                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Auth **disabled** (default)         | Vault operations are open. Anonymous remote callers cannot view rules or change settings.                                                                                                                    |
+| Enabled, request from loopback      | Exempt while `allowLoopback` is on (default) — the local web UI and embedded MCP keep working with zero setup. Loopback acts as the owner (`admin`). `Host` and `Origin` must name loopback too (see below). |
+| Enabled, remote request             | Must present a SPIFFE identity: an `Authorization: Bearer <JWT-SVID>` or an mTLS client certificate (X.509-SVID). Verified id → access level via your rules.                                                 |
+| Verified write                      | The audit log, live events, and proposals record the **SPIFFE ID** as the actor; a client-sent `X-Actor` is ignored.                                                                                         |
+| `GET /health`                       | Credential-free. Hides `contentRoot` remotely when enabled and everywhere when the loopback exemption is off.                                                                                                |
+| Changing settings (`PUT /api/auth`) | Exempt loopback or a verified admin. With the exemption off, admin authentication remains available even when vault auth is disabled. Every saved change is audited as `auth_update`.                        |
+| Settings storage                    | `<CONTENT_ROOT>/.fsbrain/auth.json` (owner-only `0600`, atomic writes). No secrets — a trust domain, public keys/locations, rules. A file that can't be used fails closed (see _Recovery_).                  |
 
-`read` permits reads and token dry runs. `readwrite` adds vault mutations and
-proposals. `admin` also permits settings changes. **Only humans can resolve
+The loopback exemption needs more than a loopback socket. The `Host` header, and
+`Origin` when the browser sends one, must be `localhost`, `127.x.x.x` or
+`[::1]`. Otherwise a web page open on the hub could rebind its own domain to
+`127.0.0.1` and act as the owner. Any other request counts as remote, so open
+the local web UI by one of those names. This guards the owner exemption only:
+while auth is disabled, vault operations stay open to anyone who can reach the
+API.
+
+`read` permits reads and token dry runs. A read-only identity can call
+`GET /api/think`, but its questions are not added to the question log.
+`readwrite` adds vault mutations, proposals, and `think?synthesize=1`, which
+spends the hub's provider key. `admin` also permits settings changes. **Only humans can resolve
 proposals.** Every verified SPIFFE workload, including an admin, is denied
 approval and rejection. Local `agent:` actors are also denied by convention.
 
@@ -93,7 +103,9 @@ stored values. Explicit `read` and `readwrite` settings survive upgrades.
 Exact rules win, followed by the longest matching prefix, then configured
 order for ties. A prefix ending in `/team` matches `/team` and `/team/a`,
 but excludes `/teamwork`. A trailing `/team/` selects descendants only.
-Settings changes take effect on the next request.
+Settings changes take effect on the next request. An open `/api/events` stream is
+checked again before each event and heartbeat (every 15 seconds), and closes
+once its caller loses access or its token expires. Reconnect with a fresh token.
 
 ## Identity option A — JWT-SVIDs without any infrastructure
 
@@ -180,7 +192,8 @@ and configure the client CA on the API itself.
 Both server and client validate PEM material before swapping TLS contexts
 or dispatchers. An empty or malformed CA bundle or mismatched certificate
 and key leaves the previous configuration active during rotation. Invalid
-startup material fails startup. If a reverse proxy terminates TLS, use
+startup material fails startup. Text around the certificate blocks, such as
+`#` comments or `Bag Attributes`, is ignored. If a reverse proxy terminates TLS, use
 bearer authentication unless the API directly verifies the client certificate.
 
 ## Connecting an agent
@@ -224,7 +237,7 @@ Denial codes: `unauthorized` (no credential), `invalid_token` (signature/
 expiry/audience), `not_spiffe_subject`, `wrong_trust_domain`,
 `not_authorized` (verified, no access), `read_only`, `admin_required`,
 `local_only` (auth settings from remote while disabled), and
-`auth_misconfigured` (503 — the hub's JWKS can't be loaded).
+`auth_misconfigured` (503 — the hub has no usable JWKS or trust domain).
 
 ## Operational notes
 
@@ -241,6 +254,12 @@ expiry/audience), `not_spiffe_subject`, `wrong_trust_domain`,
   disconnect the proxy and restrict network access before restoring
   `allowLoopback` in `<CONTENT_ROOT>/.fsbrain/auth.json`. Settings are read
   per request. Recheck the admin credential before reconnecting the proxy.
+- **Broken `auth.json`.** A file that isn't a valid JSON object denies every
+  request with a 500, local ones included, because it may have turned the
+  loopback exemption off. If it parses but `enabled` is on without a valid
+  trust domain, only exempt loopback gets in. Both are logged on the server's
+  stderr. Repair the file to recover; no restart is needed. Deleting it
+  restores the defaults, which leave auth **off**.
 - **What this is not:** rate limiting, request quotas, or DoS protection —
   put a reverse proxy in front for those. And remember the review queue is
   still your write-gate of last resort: agents can be given `readwrite` yet

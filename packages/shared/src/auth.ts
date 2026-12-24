@@ -70,6 +70,14 @@ export function parseSpiffeId(value: string): SpiffeId | null {
   return { trustDomain, path, id: `spiffe://${trustDomain}${path}` };
 }
 
+/**
+ * True when an audit actor is a workload rather than a person: a self-declared
+ * `agent:` label or a verified SPIFFE identity.
+ */
+export function isAgentActor(actor: string): boolean {
+  return /^(?:agent\b|spiffe:\/\/)/i.test(actor);
+}
+
 /** Validate a bare trust-domain name (what the settings store). */
 export function isValidTrustDomain(value: string): boolean {
   return typeof value === 'string' && TRUST_DOMAIN_PATTERN.test(value) && !value.includes(':');
@@ -139,8 +147,10 @@ export interface AuthSettings {
   audience: string;
   /**
    * Keep loopback (127.0.0.0/8, ::1) requests exempt while auth is enabled, so
-   * the local web UI and embedded MCP keep working with zero setup. Turn off
-   * when a reverse proxy on the same host makes remote traffic look local.
+   * the local web UI and embedded MCP keep working with zero setup. Applies
+   * only when the request's `Host` (and `Origin`, if sent) also name loopback.
+   * Turn off when a reverse proxy on the same host makes remote traffic look
+   * local.
    */
   allowLoopback: boolean;
   jwks?: AuthJwksSource;

@@ -3,6 +3,7 @@ import type http from 'node:http';
 import { describe, expect, it } from 'vitest';
 import {
   accessAllows,
+  isAgentActor,
   parseSpiffeId,
   resolveAgentAccess,
   DEFAULT_AUTH_SETTINGS,
@@ -11,6 +12,7 @@ import {
 
 import {
   createSvidVerifier,
+  isLocalOwnerRequest,
   isLoopbackAddress,
   peerSpiffeId,
   requiredAccess,
@@ -116,20 +118,94 @@ describe('JWT-SVID verification', () => {
     await expect(
       createSvidVerifier().verifyBearer('invalid', {
         ...DEFAULT_AUTH_SETTINGS,
+        trustDomain: 'example.org',
         jwks: { url: 'http://example.invalid/keys' },
       }),
     ).rejects.toMatchObject({ code: 'auth_misconfigured', status: 503 });
   });
+
+  it('cannot verify anyone without a trust domain', async () => {
+    await expect(
+      createSvidVerifier().verifyBearer('invalid', {
+        ...DEFAULT_AUTH_SETTINGS,
+        enabled: true,
+        jwks: { inline: JSON.stringify({ keys: [] }) },
+      }),
+    ).rejects.toMatchObject({
+      code: 'auth_misconfigured',
+      status: 503,
+      message: expect.stringMatching(/trust domain/),
+    });
+  });
 });
 
 describe('requiredAccess', () => {
+  const needed = (method: string, target: string) =>
+    requiredAccess(method, new URL(target, 'http://internal'));
+
   it('maps reads to read, writes to readwrite, auth changes to admin', () => {
-    expect(requiredAccess('GET', '/api/tree')).toBe('read');
-    expect(requiredAccess('POST', '/api/file')).toBe('readwrite');
-    expect(requiredAccess('DELETE', '/api/path')).toBe('readwrite');
-    expect(requiredAccess('PUT', '/api/auth')).toBe('admin');
-    expect(requiredAccess('GET', '/api/auth')).toBe('read');
-    expect(requiredAccess('POST', '/api/auth/test')).toBe('read');
+    expect(needed('GET', '/api/tree')).toBe('read');
+    expect(needed('POST', '/api/file')).toBe('readwrite');
+    expect(needed('DELETE', '/api/path')).toBe('readwrite');
+    expect(needed('PUT', '/api/auth')).toBe('admin');
+    expect(needed('GET', '/api/auth')).toBe('read');
+    expect(needed('POST', '/api/auth/test')).toBe('read');
+  });
+
+  it('treats a synthesized answer as more than a read, because it costs money', () => {
+    expect(needed('GET', '/api/think?q=x')).toBe('read');
+    expect(needed('GET', '/api/think?q=x&synthesize=0')).toBe('read');
+    expect(needed('GET', '/api/think?q=x&synthesize=1')).toBe('readwrite');
+    expect(needed('GET', '/api/think?q=x&synthesize=TRUE')).toBe('readwrite');
+  });
+});
+
+describe('isAgentActor', () => {
+  it('recognizes agent labels and SPIFFE identities, not people', () => {
+    for (const actor of ['agent:mcp', 'Agent:mcp', 'agent', 'spiffe://example.org/agent/a']) {
+      expect(isAgentActor(actor), actor).toBe(true);
+    }
+    for (const actor of ['human', 'agentina', 'external', 'my-agent:x', '']) {
+      expect(isAgentActor(actor), actor).toBe(false);
+    }
+  });
+});
+
+describe('isLocalOwnerRequest', () => {
+  function request(
+    headers: http.IncomingHttpHeaders,
+    remoteAddress = '127.0.0.1',
+  ): http.IncomingMessage {
+    return { headers, socket: { remoteAddress } } as unknown as http.IncomingMessage;
+  }
+
+  it.each([
+    { host: 'localhost:3001' },
+    { host: 'LOCALHOST' },
+    { host: '127.0.0.1:3001' },
+    { host: '[::1]:3001' },
+    { host: 'localhost:3001', origin: 'http://localhost:5173' },
+    { host: '127.0.0.1:2800', origin: 'https://[::1]:2800' },
+  ])('accepts a local caller with %o', (headers) => {
+    expect(isLocalOwnerRequest(request(headers))).toBe(true);
+  });
+
+  it.each([
+    {},
+    { host: 'evil.example:3001' },
+    { host: 'localhost.evil.example' },
+    { host: '127.evil.example' },
+    { host: '127.0.0.1.evil.example' },
+    { host: 'localhost@evil.example' },
+    { host: 'localhost:3001', origin: 'http://evil.example' },
+    { host: 'localhost:3001', origin: 'http://localhost.evil.example' },
+    { host: 'localhost:3001', origin: 'null' },
+  ])('rejects a rebound or cross-site caller with %o', (headers) => {
+    expect(isLocalOwnerRequest(request(headers))).toBe(false);
+  });
+
+  it('never trusts local-looking headers from another machine', () => {
+    expect(isLocalOwnerRequest(request({ host: 'localhost:3001' }, '10.0.0.9'))).toBe(false);
   });
 });
 

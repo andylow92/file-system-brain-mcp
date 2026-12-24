@@ -9,7 +9,16 @@ import {
 } from '@repo/shared';
 
 import { AuthVerifyError, type AuthGate, type SvidVerifier } from '../auth/verifier.js';
-import { AuthConfigError, type AuthSettingsPatch, type AuthStore } from '../storage/authStore.js';
+import type { EventBus } from '../events/eventBus.js';
+import type { AuditLog } from '../storage/auditLog.js';
+import {
+  AUTH_DIR,
+  AUTH_FILE,
+  AuthConfigError,
+  type AuthSettingsPatch,
+  type AuthStore,
+} from '../storage/authStore.js';
+import { readActor } from './files.js';
 
 /**
  * Settings routes for the optional SPIFFE auth layer, mirroring the
@@ -28,6 +37,8 @@ import { AuthConfigError, type AuthSettingsPatch, type AuthStore } from '../stor
  * lock the owner out.
  */
 
+const AUTH_PATH = `${AUTH_DIR}/${AUTH_FILE}`;
+
 interface RouteResult {
   handled: boolean;
 }
@@ -36,6 +47,28 @@ export interface AuthRouteDependencies {
   authStore: AuthStore;
   verifier: SvidVerifier;
   gate: AuthGate;
+  auditLog: AuditLog;
+  eventBus: EventBus;
+}
+
+/** Record who changed vault access, then tell open streams (which re-check). */
+async function recordAuthUpdate(
+  { gate, auditLog, eventBus }: AuthRouteDependencies,
+  req: http.IncomingMessage,
+): Promise<void> {
+  const actor = gate.spiffeId ?? readActor(req);
+  try {
+    await auditLog.record({ actor, action: 'auth_update', path: AUTH_PATH });
+  } catch {
+    // Best-effort, like every other audit write: the change is already saved.
+  }
+  eventBus.publish({
+    type: 'auth_updated',
+    path: AUTH_PATH,
+    actor,
+    ts: new Date().toISOString(),
+    source: 'api',
+  });
 }
 
 function sendJson<T>(res: http.ServerResponse, statusCode: number, body: ApiResponse<T>) {
@@ -129,6 +162,7 @@ export async function handleAuthRoutes(
     }
     try {
       const next = await authStore.setAuth(body);
+      await recordAuthUpdate(deps, req);
       sendJson(res, 200, { success: true, data: toStatus(next, gate) });
     } catch (error) {
       if (error instanceof AuthConfigError) {

@@ -54,7 +54,7 @@ export interface Backlink {
   type?: string;
 }
 
-export type AuditAction = 'create' | 'update' | 'move' | 'delete' | 'create_dir';
+export type AuditAction = 'create' | 'update' | 'move' | 'delete' | 'create_dir' | 'auth_update';
 
 /** A single recorded change to the vault, for human-visible provenance. */
 export interface AuditEntry {
@@ -105,7 +105,8 @@ export type VaultEventType =
   | 'deleted'
   | 'dir_created'
   | 'proposal_created'
-  | 'proposal_resolved';
+  | 'proposal_resolved'
+  | 'auth_updated';
 
 export interface VaultEvent {
   type: VaultEventType;

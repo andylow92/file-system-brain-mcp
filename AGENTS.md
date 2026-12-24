@@ -389,7 +389,8 @@ person`). `GET /api/schema` (and the `schema_pack` MCP tool) returns
   access_, or `PUT /api/auth`; settings persist to `.fsbrain/auth.json` with
   owner-only perms, changeable only from loopback or by an `admin` identity —
   even while disabled, remote callers cannot touch them). When enabled,
-  loopback stays exempt (`allowLoopback`, default on) so the local web UI and
+  loopback stays exempt (`allowLoopback`, default on, and only when `Host` /
+  `Origin` also name loopback, against DNS rebinding) so the local web UI and
   the **embedded** MCP keep working; remote requests must present a verified
   **SPIFFE identity** — a JWT-SVID bearer (verified via jose against an
   inline/file/URL JWKS, rotation-aware) or an mTLS X.509-SVID (server TLS via
@@ -397,7 +398,9 @@ person`). `GET /api/schema` (and the `schema_pack` MCP tool) returns
   **replaces `X-Actor`**, so audit/events/proposals attribute to a
   cryptographic identity, and access rules (`exact`/`prefix` →
   `read`/`readwrite`/`admin`, plus `defaultAccess`) gate reads vs. writes per
-  request. The proxied MCP client sends credentials via `FSBRAIN_API_TOKEN` /
+  request, and again before each frame of an open `/api/events` stream.
+  Settings changes are audited (`auth_update`), and an unusable `auth.json`
+  fails closed; keep both guarantees. The proxied MCP client sends credentials via `FSBRAIN_API_TOKEN` /
   `FSBRAIN_API_TOKEN_FILE` (mtime-refreshed) and `FSBRAIN_CLIENT_TLS_*`
   (`apps/mcp/src/clientAuth.ts`). Setup recipes (plain keypair, SPIRE, mTLS):
   `docs/distributed-auth.md`.

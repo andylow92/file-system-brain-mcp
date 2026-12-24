@@ -14,6 +14,7 @@ import {
 } from '@repo/shared';
 
 import type { AuthStore } from '../storage/authStore.js';
+import { wantsSynthesis } from '../think/synthesize.js';
 
 /**
  * Request-time enforcement for the optional SPIFFE auth layer.
@@ -22,10 +23,10 @@ import type { AuthStore } from '../storage/authStore.js';
  * - Auth disabled (default): vault requests pass untouched. With the loopback
  *   exemption off, an admin can still authenticate to manage auth settings.
  * - Auth enabled: loopback requests stay exempt while `allowLoopback` is on
- *   (the local web UI and the embedded MCP keep working with zero setup);
- *   every other request must present a verifiable SPIFFE identity — an mTLS
- *   client certificate (X.509-SVID) or a `Bearer` JWT-SVID — in the
- *   configured trust domain.
+ *   (the local web UI and the embedded MCP keep working with zero setup), as
+ *   long as their `Host` and `Origin` also name loopback; every other request
+ *   must present a verifiable SPIFFE identity — an mTLS client certificate
+ *   (X.509-SVID) or a `Bearer` JWT-SVID — in the configured trust domain.
  * - On success the verified SPIFFE ID *replaces* the self-declared `X-Actor`
  *   header, so the audit log, live events, and proposals attribute the write
  *   to a cryptographic identity that cannot be spoofed by a remote client.
@@ -75,6 +76,24 @@ export function isLoopbackAddress(address: string | undefined): boolean {
   if (!address) return false;
   const bare = address.startsWith('::ffff:') ? address.slice('::ffff:'.length) : address;
   return bare === '::1' || bare.startsWith('127.');
+}
+
+const LOOPBACK_AUTHORITY = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d{1,5})?$/i;
+
+/**
+ * Whether a request qualifies for the local owner exemption. A loopback socket
+ * is not enough: a page open in the owner's browser can rebind its own domain
+ * to 127.0.0.1 and reach this server from there. The browser still sends that
+ * page's name in `Host` and `Origin`, so both must name loopback too.
+ */
+export function isLocalOwnerRequest(
+  req: http.IncomingMessage,
+  isLoopback = (request: http.IncomingMessage) => isLoopbackAddress(request.socket.remoteAddress),
+): boolean {
+  if (!isLoopback(req)) return false;
+  const { host, origin } = req.headers;
+  if (!host || !LOOPBACK_AUTHORITY.test(host)) return false;
+  return origin === undefined || LOOPBACK_AUTHORITY.test(origin.replace(/^https?:\/\//i, ''));
 }
 
 export interface SvidVerifier {
@@ -145,6 +164,13 @@ export function createSvidVerifier(): SvidVerifier {
   }
 
   async function verifyBearer(token: string, settings: AuthSettings): Promise<string> {
+    if (!settings.trustDomain) {
+      throw new AuthVerifyError(
+        'No valid trust domain is configured for this vault — check the auth settings on the server.',
+        'auth_misconfigured',
+        503,
+      );
+    }
     const keySet = await resolveKeySet(settings);
     let subject: string | undefined;
     try {
@@ -211,9 +237,8 @@ export function peerSpiffeId(
   return parsed && parsed.trustDomain === settings.trustDomain ? parsed.id : undefined;
 }
 
-/** Outcome of the per-request gate. When `allowed` is false, a response was sent. */
+/** How an admitted request got in, and what it may do. */
 export interface AuthGate {
-  allowed: boolean;
   /** Whether auth is currently enabled (routes use this for redaction rules). */
   enabled: boolean;
   /** Whether the request qualifies for the local owner exemption. */
@@ -227,33 +252,38 @@ export interface AuthGate {
 export interface AuthGuardOptions {
   authStore: AuthStore;
   verifier: SvidVerifier;
-  /** Injectable for tests that need to simulate a non-loopback caller. */
-  isLoopback?: (req: http.IncomingMessage) => boolean;
+  /** Decides the local owner exemption; see `isLocalOwnerRequest`. */
+  isLocalOwner: (req: http.IncomingMessage) => boolean;
 }
 
 /**
  * The access level a request needs. Reads (GET/HEAD — every read in this API
  * uses GET) need `read`; anything else needs `readwrite`; changing the auth
- * config itself needs `admin`. `POST /api/auth/test` is a dry-run verification
- * with read semantics despite its method.
+ * config itself needs `admin`. Two routes don't follow their method:
+ * `POST /api/auth/test` is a dry-run verification with read semantics, and a
+ * synthesized `think` answer spends the hub's provider key, so it needs
+ * `readwrite`.
  */
-export function requiredAccess(method: string, pathname: string): AuthAccess {
+export function requiredAccess(method: string, url: URL): AuthAccess {
+  const { pathname, searchParams } = url;
   if (pathname === '/api/auth' && method !== 'GET' && method !== 'HEAD') return 'admin';
   if (pathname === '/api/auth/test') return 'read';
+  if (pathname === '/api/think' && wantsSynthesis(searchParams)) return 'readwrite';
   return method === 'GET' || method === 'HEAD' ? 'read' : 'readwrite';
 }
 
-export type AuthGuard = (
-  req: http.IncomingMessage,
-  res: http.ServerResponse,
-  pathname: string,
-) => Promise<AuthGate>;
+export interface AuthGuard {
+  /**
+   * Check a request against the current settings. Throws `AuthVerifyError` when
+   * access is denied; any other error means the settings could not be loaded.
+   */
+  authorize(req: http.IncomingMessage, url: URL): Promise<AuthGate>;
+  /** `authorize`, answering a denied request itself and returning `null`. */
+  guard(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<AuthGate | null>;
+}
 
 export function createAuthGuard(options: AuthGuardOptions): AuthGuard {
-  const { authStore, verifier } = options;
-  const isLoopback =
-    options.isLoopback ??
-    ((req: http.IncomingMessage) => isLoopbackAddress(req.socket.remoteAddress));
+  const { authStore, verifier, isLocalOwner } = options;
 
   function deny(res: http.ServerResponse, error: AuthVerifyError): void {
     const headers: Record<string, string> = { 'Content-Type': 'application/json; charset=utf-8' };
@@ -268,20 +298,20 @@ export function createAuthGuard(options: AuthGuardOptions): AuthGuard {
     res.end(JSON.stringify(body));
   }
 
-  return async function guard(req, res, pathname): Promise<AuthGate> {
+  async function authorize(req: http.IncomingMessage, url: URL): Promise<AuthGate> {
     const settings = await authStore.getAuth();
-    const loopback = settings.allowLoopback && isLoopback(req);
+    const loopback = settings.allowLoopback && isLocalOwner(req);
 
     if (loopback) {
-      return { allowed: true, enabled: settings.enabled, loopback, access: 'admin' };
+      return { enabled: settings.enabled, loopback, access: 'admin' };
     }
 
     // Keep an authenticated recovery path when an admin disables enforcement
     // behind a same-host proxy. Never implicitly restore the loopback exemption.
     const manageWhileDisabled =
-      !settings.enabled && !settings.allowLoopback && pathname === '/api/auth';
+      !settings.enabled && !settings.allowLoopback && url.pathname === '/api/auth';
     if (!settings.enabled && !manageWhileDisabled) {
-      return { allowed: true, enabled: false, loopback, access: 'readwrite' };
+      return { enabled: false, loopback, access: 'readwrite' };
     }
 
     let spiffeId: string | undefined;
@@ -296,7 +326,7 @@ export function createAuthGuard(options: AuthGuardOptions): AuthGuard {
         if (!token) {
           if (manageWhileDisabled) {
             // Anonymous status stays public. The settings route rejects anonymous PUTs.
-            return { allowed: true, enabled: false, loopback, access: 'readwrite' };
+            return { enabled: false, loopback, access: 'readwrite' };
           }
           throw new AuthVerifyError(
             'This vault requires a SPIFFE identity: send a JWT-SVID as `Authorization: Bearer …` or connect with an mTLS client certificate.',
@@ -315,7 +345,7 @@ export function createAuthGuard(options: AuthGuardOptions): AuthGuard {
           403,
         );
       }
-      const needed = requiredAccess(req.method ?? 'GET', pathname);
+      const needed = requiredAccess(req.method ?? 'GET', url);
       if (!accessAllows(access, needed)) {
         throw new AuthVerifyError(
           needed === 'admin'
@@ -330,14 +360,24 @@ export function createAuthGuard(options: AuthGuardOptions): AuthGuard {
       // (audit log, live events, proposals) — a remote client's self-declared
       // X-Actor is discarded rather than trusted.
       req.headers['x-actor'] = spiffeId;
-      return { allowed: true, enabled: settings.enabled, loopback, spiffeId, access };
+      return { enabled: settings.enabled, loopback, spiffeId, access };
     } catch (error) {
-      const verifyError =
-        error instanceof AuthVerifyError
-          ? error
-          : new AuthVerifyError('Authentication failed.', 'unauthorized', 401);
-      deny(res, verifyError);
-      return { allowed: false, enabled: settings.enabled, loopback, access: 'read' };
+      throw error instanceof AuthVerifyError
+        ? error
+        : new AuthVerifyError('Authentication failed.', 'unauthorized', 401);
     }
+  }
+
+  return {
+    authorize,
+    async guard(req, res, url) {
+      try {
+        return await authorize(req, url);
+      } catch (error) {
+        if (!(error instanceof AuthVerifyError)) throw error;
+        deny(res, error);
+        return null;
+      }
+    },
   };
 }

@@ -127,10 +127,11 @@ it.skipIf(localWithoutFixtures)(
       });
       expect(result.isError).not.toBe(true);
       expect(read('vault/example.md')).toContain('# Verified');
-      expect(JSON.parse(read('vault/.fsbrain/audit.jsonl').trim())).toMatchObject({
-        actor: identity,
-        path: 'example.md',
-      });
+      const audit = read('vault/.fsbrain/audit.jsonl').trim().split('\n');
+      expect(audit.map((line) => JSON.parse(line))).toMatchObject([
+        { actor: 'human', action: 'auth_update' },
+        { actor: identity, action: 'create', path: 'example.md' },
+      ]);
     } finally {
       await client.close().catch(() => undefined);
       if (server?.listening) await new Promise<void>((resolve) => server?.close(() => resolve()));

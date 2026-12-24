@@ -1,8 +1,8 @@
 import os from 'node:os';
 import path from 'node:path';
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MAX_SPIFFE_ID_LENGTH, type AuthAgentRule } from '@repo/shared';
 
 import { AuthConfigError, createAuthStore } from '../authStore.js';
@@ -21,7 +21,14 @@ describe('authStore', () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'auth-store-'));
   });
 
+  /** Simulate an owner's hand edit. */
+  async function writeRaw(raw: string): Promise<void> {
+    await mkdir(path.join(root, '.fsbrain'), { recursive: true });
+    await writeFile(path.join(root, '.fsbrain', 'auth.json'), raw, 'utf8');
+  }
+
   afterEach(async () => {
+    vi.restoreAllMocks();
     await rm(root, { recursive: true, force: true });
   });
 
@@ -205,23 +212,53 @@ describe('authStore', () => {
     expect(entries.filter((name) => name.endsWith('.tmp'))).toEqual([]);
   });
 
-  it('treats a corrupt file as defaults instead of locking the vault', async () => {
-    const store = createAuthStore(root);
-    await store.setAuth({ trustDomain: 'example.org', enabled: true });
-    await writeFile(path.join(root, '.fsbrain', 'auth.json'), '{corrupt', 'utf8');
-    const settings = await store.getAuth();
-    expect(settings.enabled).toBe(false);
-  });
+  it.each(['{"enabled": true,}', '', 'null', '[]', '"enabled"'])(
+    'fails closed on an unusable file (%j) and reads it again once repaired',
+    async (raw) => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const store = createAuthStore(root);
+      const saved = await store.setAuth({ trustDomain: 'example.org', enabled: true });
+      await writeRaw(raw);
+      await expect(store.getAuth()).rejects.toThrow();
+      await expect(store.getAuth()).rejects.toThrow();
+      await expect(store.setAuth({ enabled: false })).rejects.toThrow();
+      // Loud, but once per problem: settings are read on every request.
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls[0][0]).toContain(path.join(root, '.fsbrain', 'auth.json'));
 
-  it('sanitizes an on-disk enabled flag that lacks a trust domain to disabled', async () => {
-    await writeFile(path.join(root, 'auth-seed.json'), JSON.stringify({ enabled: true }), 'utf8');
+      await writeRaw(JSON.stringify(saved));
+      expect(await store.getAuth()).toEqual(saved);
+      await writeRaw(raw);
+      await expect(store.getAuth()).rejects.toThrow();
+      expect(log).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each([undefined, 'Not A Domain!'])(
+    'stays enabled when a hand edit leaves trust domain %j',
+    async (trustDomain) => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      await writeRaw(JSON.stringify({ enabled: true, trustDomain }));
+      const settings = await createAuthStore(root).getAuth();
+      expect(settings.enabled).toBe(true);
+      expect(settings.trustDomain).toBeUndefined();
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(log.mock.calls[0][0]).toMatch(/trustDomain/);
+    },
+  );
+
+  it('keeps the loopback exemption only for a missing or literal true flag', async () => {
     const store = createAuthStore(root);
-    // Simulate a hand-edited file: enabled but no trust domain.
-    const { mkdir, rename } = await import('node:fs/promises');
-    await mkdir(path.join(root, '.fsbrain'), { recursive: true });
-    await rename(path.join(root, 'auth-seed.json'), path.join(root, '.fsbrain', 'auth.json'));
-    const settings = await store.getAuth();
-    expect(settings.enabled).toBe(false);
+    for (const [stored, expected] of [
+      [undefined, true],
+      [true, true],
+      [false, false],
+      ['false', false],
+      [null, false],
+    ]) {
+      await writeRaw(JSON.stringify({ allowLoopback: stored }));
+      expect((await store.getAuth()).allowLoopback, String(stored)).toBe(expected);
+    }
   });
 
   it('serializes concurrent updates so neither clobbers the other', async () => {

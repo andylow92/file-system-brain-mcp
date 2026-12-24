@@ -48,6 +48,7 @@ import {
   findKnowledgeGaps,
   findNoteId,
   findTextMatch,
+  isAgentActor,
   listSkills,
   mimeTypeForFormat,
   DEFAULT_DUPLICATE_THRESHOLD,
@@ -71,7 +72,7 @@ import type { PathResolver } from '../storage/pathResolver.js';
 import { StoragePathError } from '../storage/pathResolver.js';
 import type { ProposalStore } from '../storage/proposalStore.js';
 import type { QuestionLog } from '../storage/questionLog.js';
-import { loadSynthesisConfig, synthesizeAnswer } from '../think/synthesize.js';
+import { loadSynthesisConfig, synthesizeAnswer, wantsSynthesis } from '../think/synthesize.js';
 import { routeAsset } from './assets.js';
 
 interface RouteResult {
@@ -94,6 +95,8 @@ interface RequestContext {
   actor: string;
   /** Set by the request guard only, never inferred from a client header. */
   spiffeId?: string;
+  /** The guard admitted this caller with `read` access only. */
+  readOnly?: boolean;
 }
 
 type ErrorCode =
@@ -132,6 +135,7 @@ export interface PatchFileResponse extends FileResponse {
 
 export interface FileRouteDependencies {
   spiffeId?: string;
+  readOnly?: boolean;
   repository: FileRepository;
   pathResolver: PathResolver;
   auditLog: AuditLog;
@@ -145,7 +149,7 @@ export interface FileRouteDependencies {
 // Preserve the existing bound on self-declared local actor labels.
 const MAX_ACTOR_LENGTH = 64;
 
-function readActor(req: http.IncomingMessage): string {
+export function readActor(req: http.IncomingMessage): string {
   const header = req.headers['x-actor'];
   const value = Array.isArray(header) ? header[0] : header;
   const trimmed = value?.trim();
@@ -1337,22 +1341,24 @@ async function handleThink(context: RequestContext): Promise<void> {
 
   // Persist the question + its gap signal to the question log so recurring
   // unanswerable questions become visible (`GET /api/questions`). Best-effort:
-  // a logging failure must never fail the answer.
-  try {
-    await questionLog.record({
-      actor,
-      query,
-      weakCoverage: kit.gaps.weakCoverage,
-      uncoveredTerms: kit.gaps.uncoveredTerms,
-    });
-  } catch {
-    // Ignore — the kit is the deliverable, the log is telemetry.
+  // a logging failure must never fail the answer. The log steers what agents
+  // write next, so a read-only identity gets its answer without adding to it.
+  if (!context.readOnly) {
+    try {
+      await questionLog.record({
+        actor,
+        query,
+        weakCoverage: kit.gaps.weakCoverage,
+        uncoveredTerms: kit.gaps.uncoveredTerms,
+      });
+    } catch {
+      // Ignore — the kit is the deliverable, the log is telemetry.
+    }
   }
 
   // Optional, opt-in, offline-by-default synthesis (only with a server-side key).
   let answer: string | undefined;
-  const synthesizeParam = (url.searchParams.get('synthesize') ?? '').toLowerCase();
-  if (synthesizeParam === '1' || synthesizeParam === 'true') {
+  if (wantsSynthesis(url.searchParams)) {
     const config = loadSynthesisConfig();
     if (config) {
       try {
@@ -1545,7 +1551,7 @@ async function handleResolveProposal(context: RequestContext): Promise<void> {
 
   // SPIFFE principals are workloads, including settings admins. Local agents
   // continue to identify themselves by convention via the agent: prefix.
-  if (context.spiffeId || /^agent:/i.test(actor)) {
+  if (context.spiffeId || isAgentActor(actor)) {
     sendError(res, 403, { code: 'forbidden', message: 'Only a human can resolve proposals.' });
     return;
   }

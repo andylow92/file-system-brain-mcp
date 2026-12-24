@@ -5,9 +5,9 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-24 (standalone favicon)_
+_Last updated: 2026-12-24 (optional SPIFFE auth)_
 
-> **Latest change.** [Optional SPIFFE auth](distributed-auth.md) supports
+> **Optional SPIFFE auth** (#116). [Shared-vault auth](distributed-auth.md) supports
 > JWT-SVIDs and mTLS with per-request access rules. Unmatched identities
 > default to no access. Verified workloads retain their full audit identity
 > and cannot resolve proposals, including admins. Disabling loopback requires
@@ -16,9 +16,16 @@ _Last updated: 2026-12-24 (standalone favicon)_
 > CI builds before testing and requires the built stdio entry point, which
 > loads `undici` externally. The stdio tests cover direct and symlinked
 > launch, shutdown on stdin EOF and a real mTLS write to a temporary vault.
-> Local build, lint, formatting and tests passed (496 passed, one opt-in
-> live embedding evaluation skipped). Loopback checks also verified HTTPS
-> JWKS, bearer rotation and hot reload of server and client certificates.
+> **Review hardening:** the loopback exemption also requires a loopback `Host`
+> and `Origin` (`isLocalOwnerRequest`, against DNS rebinding); an `auth.json`
+> that exists but can't be used fails closed and is logged; open `/api/events`
+> streams are re-authorized before every frame; settings changes write an
+> `auth_update` audit entry and publish `auth_updated`; `isAgentActor`
+> (`@repo/shared`) gives `spiffe://` actors the agent badge in Activity; PEM
+> bundles may carry comments and `Bag Attributes`, but not truncated blocks;
+> `think?synthesize=1` needs `readwrite`, and read-only identities don't write
+> to the question log. Tests: `routes/auth.test.ts`, `authStore.test.ts`,
+> `spiffeAuth.test.ts` (`apps/api`), `ActivityPanel.test.tsx` (`apps/web`).
 
 > **Standalone favicon** (#126). Browser tabs now use a square
 > `apps/web/public/favicon.svg`: only the two-tone brain from the logo, redrawn

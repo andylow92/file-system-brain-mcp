@@ -3,7 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { rootCertificates } from 'node:tls';
-import { mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,7 @@ import {
   type AuthStatusResponse,
   type AuthTestResponse,
   type EditProposal,
+  type QuestionEntry,
 } from '@repo/shared';
 
 interface ApiResponse<T> {
@@ -96,7 +97,16 @@ describe('optional SPIFFE auth', () => {
     jwksInline = JSON.stringify({ keys: [{ ...jwk, alg: 'RS256', kid: 'test-key' }] });
 
     const { createServer } = await import('../server.js');
-    const created = createServer(undefined, { authIsLoopback: () => simulateLoopback });
+    // Like a real socket address, a request keeps the origin it arrived with,
+    // even when an open stream is checked again later.
+    const arrivedFrom = new WeakMap<http.IncomingMessage, boolean>();
+    const created = createServer(undefined, {
+      authIsLoopback: (req) => {
+        const loopback = arrivedFrom.get(req) ?? simulateLoopback;
+        arrivedFrom.set(req, loopback);
+        return loopback;
+      },
+    });
     server = created;
     await new Promise<void>((resolve) => created.listen(0, () => resolve()));
     const address = created.address();
@@ -124,6 +134,26 @@ describe('optional SPIFFE auth', () => {
     expect(() => createServer(undefined, { tls: { cert, key } })).toThrow(/do not match/);
     const partial = `${cert}\n-----BEGIN CERTIFICATE-----`;
     expect(() => createServer(undefined, { tls: { cert: partial, key } })).toThrow(/incomplete/);
+  });
+
+  it('accepts text around PEM certificates but not a truncated one', async () => {
+    const { validateTlsMaterial } = await import('../server.js');
+    const [first, second] = rootCertificates;
+    for (const ca of [
+      `# Example Root CA\n${first}`,
+      `Bag Attributes\n    localKeyID: 36 A7\nsubject=CN = a\nissuer=CN = a\n${first}\n# next\n${second}\n`,
+    ]) {
+      expect(() => validateTlsMaterial({ ca })).not.toThrow();
+    }
+    for (const ca of [
+      '',
+      '# only a comment',
+      `${first}\n${second.slice(0, 200)}`,
+      `${first.slice(0, 200)}\n${second}`,
+      first.slice(first.indexOf('\n')),
+    ]) {
+      expect(() => validateTlsMaterial({ ca })).toThrow(/incomplete/);
+    }
   });
 
   it('is disabled by default: every route stays open, even for remote callers', async () => {
@@ -167,6 +197,118 @@ describe('optional SPIFFE auth', () => {
     });
     expect(allowed.status).toBe(200);
     expect(allowed.body.data?.trustDomain).toBe(TRUST_DOMAIN);
+  });
+
+  it('denies the owner exemption to rebound and cross-site browser requests', async () => {
+    /** `fetch` won't send a forged Host, so speak HTTP directly. */
+    function send(method: string, pathname: string, headers: Record<string, string>) {
+      return new Promise<{ status?: number; body: ApiResponse<{ contentRoot?: string }> }>(
+        (resolve, reject) => {
+          const req = http.request(`${baseUrl}${pathname}`, { method, headers }, (res) => {
+            let raw = '';
+            res.setEncoding('utf8');
+            res.on('data', (chunk: string) => (raw += chunk));
+            res.on('end', () => resolve({ status: res.statusCode, body: JSON.parse(raw) }));
+          });
+          req.on('error', reject);
+          req.end(method === 'PUT' ? JSON.stringify({ audience: 'changed' }) : undefined);
+        },
+      );
+    }
+
+    const hostile: Record<string, string>[] = [
+      { Host: 'evil.example:3001' },
+      { Host: 'evil.example:3001', Origin: 'http://evil.example:3001' },
+      { Origin: 'http://evil.example' },
+      { Origin: 'null' },
+    ];
+    for (const headers of hostile) {
+      const denied = await send('PUT', '/api/auth', headers);
+      expect(denied.status).toBe(403);
+      expect(denied.body.error?.code).toBe('local_only');
+    }
+    expect((await send('PUT', '/api/auth', { Origin: 'http://localhost:5173' })).status).toBe(200);
+
+    await enableAuth();
+    for (const headers of hostile) {
+      expect((await send('GET', '/api/tree', headers)).status).toBe(401);
+      expect((await send('PUT', '/api/auth', headers)).status).toBe(401);
+      expect((await send('GET', '/health', headers)).body.data?.contentRoot).toBeUndefined();
+    }
+    expect((await send('GET', '/api/tree', { Host: 'localhost:3001' })).status).toBe(200);
+  });
+
+  it('denies every caller while auth.json is corrupt, and recovers once repaired', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await enableAuth();
+    const file = path.join(contentRoot, '.fsbrain', 'auth.json');
+    const saved = await readFile(file, 'utf8');
+    await writeFile(file, saved.replace(/\}\s*$/, ',}'));
+    for (const loopback of [false, true]) {
+      simulateLoopback = loopback;
+      for (const [method, target] of [
+        ['GET', '/api/tree'],
+        ['PUT', '/api/auth'],
+      ]) {
+        const denied = await api(method, target, { body: method === 'PUT' ? {} : undefined });
+        expect(denied.status).toBe(500);
+        expect(denied.body.error?.message).toContain('auth.json');
+      }
+    }
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+
+    await writeFile(file, saved);
+    expect((await api('GET', '/api/tree')).status).toBe(200);
+    simulateLoopback = false;
+    expect((await api('GET', '/api/tree')).status).toBe(401);
+  });
+
+  it('keeps denying remote callers when a hand edit breaks the trust domain', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await enableAuth({ defaultAccess: 'readwrite' });
+    const file = path.join(contentRoot, '.fsbrain', 'auth.json');
+    const saved = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
+    await writeFile(file, JSON.stringify({ ...saved, trustDomain: 'Not A Domain!' }));
+    simulateLoopback = false;
+    expect((await api('GET', '/api/tree')).status).toBe(401);
+    const token = await mint(`spiffe://${TRUST_DOMAIN}/agent/a`);
+    const bearer = await api('GET', '/api/tree', { token });
+    expect(bearer.status).toBe(503);
+    expect(bearer.body.error?.code).toBe('auth_misconfigured');
+    expect(log).toHaveBeenCalled();
+    log.mockRestore();
+
+    // The local owner still gets in to repair it.
+    simulateLoopback = true;
+    await enableAuth();
+    simulateLoopback = false;
+    expect((await api('GET', '/api/tree', { token })).status).toBe(200);
+  });
+
+  it('records who changed auth settings, and only when the change was saved', async () => {
+    const admin = `spiffe://${TRUST_DOMAIN}/agent/operator`;
+    await enableAuth({ agents: [{ id: admin, match: 'exact', access: 'admin' }] });
+    const local = await api('PUT', '/api/auth', { actor: 'agent:local', body: { audience: 'a' } });
+    expect(local.status).toBe(200);
+    expect((await api('PUT', '/api/auth', { body: { audience: '' } })).status).toBe(400);
+
+    simulateLoopback = false;
+    expect((await api('PUT', '/api/auth', { body: { enabled: false } })).status).toBe(401);
+    const remote = await api('PUT', '/api/auth', {
+      token: await mint(admin, { aud: 'a' }),
+      actor: 'human',
+      body: { defaultAccess: 'read' },
+    });
+    expect(remote.status).toBe(200);
+
+    simulateLoopback = true;
+    const audit = await api<AuditEntry[]>('GET', '/api/audit');
+    expect(audit.body.data?.map(({ actor, action, path: file }) => [actor, action, file])).toEqual([
+      [admin, 'auth_update', '.fsbrain/auth.json'],
+      ['agent:local', 'auth_update', '.fsbrain/auth.json'],
+      ['human', 'auth_update', '.fsbrain/auth.json'],
+    ]);
   });
 
   it('keeps loopback exempt by default once enabled (local UI and embedded MCP)', async () => {
@@ -420,6 +562,91 @@ describe('optional SPIFFE auth', () => {
     expect(allowed.status).toBe(200);
     expect(allowed.headers.get('content-type')).toContain('text/event-stream');
     await allowed.body?.cancel();
+  });
+
+  describe('open event streams', () => {
+    /** Read a stream to its end. Fails the test if the server never ends it. */
+    async function openStream(token?: string): Promise<{ ended: Promise<string> }> {
+      const response = await fetch(`${baseUrl}/api/events`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        signal: AbortSignal.timeout(4000),
+      });
+      expect(response.status).toBe(200);
+      return { ended: response.text() };
+    }
+
+    async function asOwner(action: () => Promise<unknown>): Promise<void> {
+      simulateLoopback = true;
+      await action();
+      simulateLoopback = false;
+    }
+
+    it('end when auth is enabled, without delivering anything further', async () => {
+      simulateLoopback = false;
+      const { ended } = await openStream();
+      await api('POST', '/api/file', { body: { path: 'before.md', content: 'x' } });
+      // Give the frame time to go out before access changes.
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await enableAuth();
+      await asOwner(() => api('POST', '/api/file', { body: { path: 'after.md', content: 'x' } }));
+      const received = await ended;
+      expect(received).toContain('before.md');
+      expect(received).not.toContain('auth.json');
+      expect(received).not.toContain('after.md');
+    });
+
+    it('end when the rule is revoked, and stay open for callers who keep access', async () => {
+      const revoked = `spiffe://${TRUST_DOMAIN}/agent/revoked`;
+      const kept = `spiffe://${TRUST_DOMAIN}/agent/kept`;
+      const rule = (id: string) => ({ id, match: 'exact', access: 'read' });
+      await enableAuth({ agents: [rule(revoked), rule(kept)] });
+      simulateLoopback = false;
+      const revokedStream = await openStream(await mint(revoked));
+      const keptStream = await openStream(await mint(kept));
+      await enableAuth({ agents: [rule(kept)] });
+      expect(await revokedStream.ended).not.toContain('auth.json');
+
+      await asOwner(() => api('POST', '/api/file', { body: { path: 'after.md', content: 'x' } }));
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      await enableAuth({ agents: [] });
+      expect(await keptStream.ended).toContain('after.md');
+    });
+
+    it('end at the next event after auth.json is edited by hand', async () => {
+      await enableAuth({ defaultAccess: 'read' });
+      simulateLoopback = false;
+      const { ended } = await openStream(await mint(`spiffe://${TRUST_DOMAIN}/agent/a`));
+      const file = path.join(contentRoot, '.fsbrain', 'auth.json');
+      const saved = JSON.parse(await readFile(file, 'utf8')) as Record<string, unknown>;
+      await writeFile(file, JSON.stringify({ ...saved, defaultAccess: 'none' }));
+      await asOwner(() => api('POST', '/api/file', { body: { path: 'after.md', content: 'x' } }));
+      expect(await ended).not.toContain('after.md');
+    });
+  });
+
+  it('lets read-only identities think without logging questions or spending the key', async () => {
+    const reader = `spiffe://${TRUST_DOMAIN}/agent/reader`;
+    const writer = `spiffe://${TRUST_DOMAIN}/agent/writer`;
+    await enableAuth({
+      agents: [
+        { id: reader, match: 'exact', access: 'read' },
+        { id: writer, match: 'exact', access: 'readwrite' },
+      ],
+    });
+    simulateLoopback = false;
+    const token = await mint(reader);
+    expect((await api('GET', '/api/think?q=reader', { token })).status).toBe(200);
+    const paid = await api('GET', '/api/think?q=reader&synthesize=1', { token });
+    expect(paid.status).toBe(403);
+    expect(paid.body.error?.code).toBe('read_only');
+    const writerToken = await mint(writer);
+    expect((await api('GET', '/api/think?q=writer', { token: writerToken })).status).toBe(200);
+
+    simulateLoopback = true;
+    const log = await api<{ entries: QuestionEntry[] }>('GET', '/api/questions');
+    expect(log.body.data?.entries.map(({ actor, query }) => [actor, query])).toEqual([
+      [writer, 'writer'],
+    ]);
   });
 
   it('supports a JWKS file source and picks up rotation without a restart', async () => {

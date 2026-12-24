@@ -25,7 +25,9 @@ import {
  * internal state.
  *
  * Defaults to `enabled: false`: a vault that never turns auth on behaves
- * exactly as before this file existed.
+ * exactly as before this file existed. Only a missing file means defaults. One
+ * that exists but can't be used fails closed: the owner may have been relying
+ * on it to protect an exposed vault.
  */
 
 export const AUTH_DIR = '.fsbrain';
@@ -82,7 +84,9 @@ function sanitizeRules(value: unknown): AuthAgentRule[] {
 
 /** Normalize whatever is on disk into a well-formed settings object. */
 function sanitizeSettings(raw: unknown): AuthSettings {
-  if (!raw || typeof raw !== 'object') return { ...DEFAULT_AUTH_SETTINGS };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('must contain a JSON object');
+  }
   const value = raw as Record<string, unknown>;
   const trustDomain =
     typeof value.trustDomain === 'string' && isValidTrustDomain(value.trustDomain)
@@ -106,13 +110,12 @@ function sanitizeSettings(raw: unknown): AuthSettings {
     }
   }
   return {
-    // A stored enabled flag without a valid trust domain cannot verify anyone;
-    // treat it as disabled rather than locking every remote request out on a
-    // config that can never pass.
-    enabled: Boolean(value.enabled) && trustDomain !== undefined,
+    // Stays on without a valid trust domain: nobody can verify, so remote
+    // requests are denied until the owner fixes it.
+    enabled: Boolean(value.enabled),
     ...(trustDomain ? { trustDomain } : {}),
     audience,
-    allowLoopback: value.allowLoopback === undefined ? true : Boolean(value.allowLoopback),
+    allowLoopback: value.allowLoopback === undefined || value.allowLoopback === true,
     ...(jwks ? { jwks } : {}),
     defaultAccess,
     agents: sanitizeRules(value.agents),
@@ -205,25 +208,39 @@ export function createAuthStore(rootPath: string, options: { mtls?: boolean } = 
   const file = path.join(dir, AUTH_FILE);
   const gitignore = path.join(dir, '.gitignore');
 
+  // Settings are read on every request, so log a problem once until it changes.
+  // stderr only: stdout is the MCP server's protocol channel.
+  let reported: string | undefined;
+  function report(problem: string | undefined): void {
+    if (problem !== undefined && problem !== reported) {
+      // eslint-disable-next-line no-console
+      console.error(`[fsbrain] Vault access settings in ${file} are unusable: ${problem}`);
+    }
+    reported = problem;
+  }
+
   async function readFile(): Promise<AuthSettings> {
-    let raw: string;
+    let settings: AuthSettings;
     try {
-      raw = await fs.readFile(file, 'utf8');
+      settings = sanitizeSettings(JSON.parse(await fs.readFile(file, 'utf8')));
     } catch (error: unknown) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        report(undefined);
         return { ...DEFAULT_AUTH_SETTINGS };
       }
-      // A real I/O fault (permissions, disk) must surface, not silently read
-      // back as "auth disabled" — that would fail open.
+      // Never read an I/O fault or a corrupt file back as "auth disabled". The
+      // file may have turned the loopback exemption off, so this denies local
+      // requests too, until it is repaired on disk.
+      const detail = error instanceof Error ? error.message : String(error);
+      report(`${detail}. Denying every request until the file is repaired.`);
       throw error;
     }
-    try {
-      return sanitizeSettings(JSON.parse(raw));
-    } catch {
-      // A corrupt file must not brick the vault; the owner can re-enable from
-      // loopback. Failing closed here would lock the API with no way back in.
-      return { ...DEFAULT_AUTH_SETTINGS };
-    }
+    report(
+      settings.enabled && !settings.trustDomain
+        ? 'auth is enabled without a valid trustDomain. Denying every non-exempt request.'
+        : undefined,
+    );
+    return settings;
   }
 
   async function writeFile(settings: AuthSettings): Promise<void> {
