@@ -129,6 +129,15 @@ function flattenDocuments(nodes: FileNode[]): Array<{ path: string; format: Docu
   return documents;
 }
 
+/** The `reason` argument every write tool takes. The API enforces the length. */
+const reasonArg = z
+  .string()
+  .optional()
+  .describe(
+    'Why you are making this change, in one line of up to 500 characters. ' +
+      'The human reads it in the Activity feed, so always give one.',
+  );
+
 /** Wrap a handler so API errors become readable tool errors instead of crashes. */
 function tool<Args>(handler: (args: Args) => Promise<unknown>) {
   return async (args: Args) => {
@@ -322,41 +331,55 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'create_note',
-    'Create Markdown (.md) or HTML (.html / .htm, up to 5 MiB). Returns format. Fails if it already exists. Propose human-facing reports with propose_edit.',
+    'Create Markdown (.md) or HTML (.html / .htm, up to 5 MiB). Returns format. Fails if it already exists. Propose human-facing reports with propose_edit. Give a one-line reason.',
     {
       path: z.string().describe('Logical path ending in .md, .html, or .htm.'),
       content: z.string().default('').describe('Initial document source.'),
+      reason: reasonArg,
     },
-    tool(async ({ path: notePath, content }: { path: string; content: string }) => {
-      return apiRequest('/api/file', {
-        method: 'POST',
-        body: JSON.stringify({ path: notePath, content }),
-        actor: true,
-      });
-    }),
+    tool(
+      async ({
+        path: notePath,
+        content,
+        reason,
+      }: {
+        path: string;
+        content: string;
+        reason?: string;
+      }) => {
+        return apiRequest('/api/file', {
+          method: 'POST',
+          body: JSON.stringify({ path: notePath, content, reason }),
+          actor: true,
+        });
+      },
+    ),
   );
 
   register(
     'update_note',
-    'Overwrite Markdown (.md) or HTML (.html / .htm, up to 5 MiB). Returns format. Pass the current etag to reject stale writes.',
+    'Overwrite Markdown (.md) or HTML (.html / .htm, up to 5 MiB). Returns format. Pass the current etag to reject stale writes, and a one-line reason. The replaced text is kept, so the human can restore it.',
     {
       path: z.string(),
       content: z.string(),
       etag: z.string().optional().describe('Etag from read_note; rejects the write if stale.'),
+      reason: reasonArg,
     },
     tool(
       async ({
         path: notePath,
         content,
         etag,
+        reason,
       }: {
         path: string;
         content: string;
         etag?: string;
+        reason?: string;
       }) => {
         return apiRequest('/api/file', {
           method: 'PUT',
-          body: JSON.stringify({ path: notePath, content, etag }),
+          body: JSON.stringify({ path: notePath, content, etag, reason }),
           actor: true,
         });
       },
@@ -531,7 +554,9 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'recent_activity',
-    'Read the provenance/audit trail of recent vault changes (who changed what).',
+    'Read the provenance/audit trail of recent vault changes: who changed what, and ' +
+      'the `reason` they gave. `versionId` marks a change the human can undo in the ' +
+      'Activity tab.',
     {
       path: z.string().optional().describe('Filter to a single note path.'),
       limit: z.number().optional(),
@@ -586,13 +611,28 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'move_path',
-    'Move or rename Markdown (.md), HTML (.html / .htm), or a folder. Documents keep their format and return it.',
-    { fromPath: z.string(), toPath: z.string(), etag: z.string().optional() },
+    'Move or rename Markdown (.md), HTML (.html / .htm), or a folder. Documents keep their format and return it. Give a one-line reason.',
+    {
+      fromPath: z.string(),
+      toPath: z.string(),
+      etag: z.string().optional(),
+      reason: reasonArg,
+    },
     tool(
-      async ({ fromPath, toPath, etag }: { fromPath: string; toPath: string; etag?: string }) => {
+      async ({
+        fromPath,
+        toPath,
+        etag,
+        reason,
+      }: {
+        fromPath: string;
+        toPath: string;
+        etag?: string;
+        reason?: string;
+      }) => {
         return apiRequest('/api/path?includeFormat=1', {
           method: 'PATCH',
-          body: JSON.stringify({ fromPath, toPath, etag }),
+          body: JSON.stringify({ fromPath, toPath, etag, reason }),
           actor: true,
         });
       },
@@ -601,17 +641,24 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'delete_path',
-    'Delete Markdown (.md), HTML (.html / .htm), or a folder. Returns the document format. Set recursive for non-empty folders.',
-    { path: z.string(), recursive: z.boolean().optional(), etag: z.string().optional() },
+    'Delete Markdown (.md), HTML (.html / .htm), or a folder. Returns the document format. Set recursive for non-empty folders. Give a one-line reason. The human can restore it for 30 days.',
+    {
+      path: z.string(),
+      recursive: z.boolean().optional(),
+      etag: z.string().optional(),
+      reason: reasonArg,
+    },
     tool(
       async ({
         path: targetPath,
         recursive,
         etag,
+        reason,
       }: {
         path: string;
         recursive?: boolean;
         etag?: string;
+        reason?: string;
       }) => {
         const params = new URLSearchParams({
           path: targetPath,
@@ -619,6 +666,7 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
           includeFormat: '1',
         });
         if (etag) params.set('etag', etag);
+        if (reason) params.set('reason', reason);
         return apiRequest(`/api/path?${params.toString()}`, { method: 'DELETE', actor: true });
       },
     ),
@@ -631,7 +679,8 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
       '`^block-id` anchor, or ensure the note has a stable `id:` in frontmatter. ' +
       'Address the note by `path` or by stable `id`. Pass `etag` (from read_note) ' +
       'for safe optimistic-concurrency writes, an `idempotencyKey` to make a ' +
-      'retry a no-op, or `dryRun: true` to preview the result without writing.',
+      'retry a no-op, or `dryRun: true` to preview the result without writing. ' +
+      'Give a one-line `reason`. The replaced text is kept, so the human can restore it.',
     {
       path: z.string().optional(),
       id: z.string().optional().describe('Stable note id (frontmatter `id:`).'),
@@ -672,6 +721,7 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
         .optional()
         .describe('Replay protection — the same key returns the original result without writing.'),
       dryRun: z.boolean().optional().describe('Compute the result without writing.'),
+      reason: reasonArg,
     },
     tool(
       async (args: {
@@ -686,6 +736,7 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
         etag?: string;
         idempotencyKey?: string;
         dryRun?: boolean;
+        reason?: string;
       }) => {
         if (!args.path && !args.id) {
           throw new Error('Either path or id is required');
@@ -711,7 +762,10 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
         .string()
         .optional()
         .describe('Etag from read_note, so a stale update or deletion is rejected on approval.'),
-      note: z.string().optional().describe('Why you are proposing this change.'),
+      note: z
+        .string()
+        .optional()
+        .describe('Why you are proposing this change. Becomes its reason once approved.'),
     },
     tool(
       async (args: {

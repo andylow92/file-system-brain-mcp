@@ -131,6 +131,11 @@ describe('fresh-clone MCP end-to-end', () => {
       ].sort(),
     );
 
+    for (const name of ['create_note', 'update_note', 'patch_note', 'move_path', 'delete_path']) {
+      const entry = tools.find((candidate) => candidate.name === name);
+      expect(entry?.description).toContain('reason');
+      expect(entry?.inputSchema.properties).toHaveProperty('reason');
+    }
     for (const name of ['create_note', 'update_note', 'move_path', 'delete_path', 'propose_edit']) {
       const description = tools.find((entry) => entry.name === name)?.description;
       expect(description).toContain('HTML');
@@ -338,6 +343,38 @@ describe('fresh-clone MCP end-to-end', () => {
     );
     expect(removed).toMatchObject({ format: 'html', path: archived, deleted: true });
     await expect(fs.access(path.join(vault, archived))).rejects.toMatchObject({ code: 'ENOENT' });
+
+    // Every write tool passes its `reason` on, and what it replaced is kept.
+    const reasoned: Array<[string, Record<string, unknown>]> = [
+      ['create_note', { path: 'why.md', content: 'v1' }],
+      ['update_note', { path: 'why.md', content: 'v2' }],
+      ['patch_note', { path: 'why.md', op: { type: 'append', text: 'v3' } }],
+      ['move_path', { fromPath: 'why.md', toPath: 'because.md' }],
+      ['delete_path', { path: 'because.md' }],
+    ];
+    for (const [name, args] of reasoned) {
+      const result = await client.callTool({
+        name,
+        arguments: { ...args, reason: `testing ${name}` },
+      });
+      expect(result.isError).not.toBe(true);
+    }
+    const activity = decode<AuditEntry[]>(
+      (await client.callTool({
+        name: 'recent_activity',
+        arguments: { limit: reasoned.length },
+      })) as ContentResult,
+    );
+    expect(activity.map((entry) => entry.reason).reverse()).toEqual(
+      reasoned.map(([name]) => `testing ${name}`),
+    );
+    expect(activity.map((entry) => Boolean(entry.versionId)).reverse()).toEqual([
+      false,
+      true,
+      true,
+      false,
+      true,
+    ]);
 
     const htmlProposal = decode<EditProposal>(
       (await client.callTool({

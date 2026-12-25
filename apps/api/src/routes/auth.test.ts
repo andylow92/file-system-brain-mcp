@@ -14,6 +14,8 @@ import {
   type AuthStatusResponse,
   type AuthTestResponse,
   type EditProposal,
+  type HistoryItem,
+  type HistoryVersion,
   type QuestionEntry,
 } from '@repo/shared';
 
@@ -699,6 +701,37 @@ describe('optional SPIFFE auth', () => {
     expect(log.body.data?.entries.map(({ actor, query }) => [actor, query])).toEqual([
       [writer, 'writer'],
     ]);
+  });
+
+  it('keeps old versions from read-only identities', async () => {
+    const reader = `spiffe://${TRUST_DOMAIN}/agent/reader`;
+    const writer = `spiffe://${TRUST_DOMAIN}/agent/writer`;
+    await api('POST', '/api/file', { body: { path: 'a.md', content: 'a password' } });
+    await api('PUT', '/api/file', { body: { path: 'a.md', content: 'nothing' } });
+    await enableAuth({
+      agents: [
+        { id: reader, match: 'exact', access: 'read' },
+        { id: writer, match: 'exact', access: 'readwrite' },
+      ],
+    });
+    simulateLoopback = false;
+    const token = await mint(writer);
+    const listed = await api<HistoryVersion[]>('GET', '/api/history?path=a.md', { token });
+    const { id } = listed.body.data![0];
+    const read = await api<HistoryItem>('GET', `/api/history?id=${id}`, { token });
+    expect(read.body.data?.content).toBe('a password');
+
+    const readerToken = await mint(reader);
+    for (const [method, target] of [
+      ['GET', '/api/history?path=a.md'],
+      ['GET', `/api/history?id=${id}`],
+      ['POST', '/api/history/restore'],
+    ]) {
+      const body = method === 'POST' ? { id } : undefined;
+      const denied = await api(method, target, { token: readerToken, body });
+      expect(denied.status).toBe(403);
+      expect(denied.body.error?.code).toBe('read_only');
+    }
   });
 
   it('supports a JWKS file source and picks up rotation without a restart', async () => {

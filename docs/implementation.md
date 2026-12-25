@@ -5,9 +5,30 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-25 (web palette)_
+_Last updated: 2026-12-25 (T1 undo, web palette)_
 
 What changed, newest first:
+
+> **Undo: the vault keeps the text that a write replaces** (T1, #135). **Saving:**
+> `FileRepository` hands the old bytes to the new `HistoryStore`
+> (`apps/api/src/storage/historyStore.ts`) before every update, and refuses the write
+> if they can't be saved. Deletes move into the history, folders whole. **Layout:**
+> `.fsbrain/history/versions/<path>/<id>.md` and `.fsbrain/history/deleted/<id>/`, one
+> file per version and no index, because the web API and each MCP server are separate
+> processes. Versions follow renames. **Limits:** 50 per document, about 200 MB in all,
+> 30 days for deleted items, applied after a save. Deleted items follow only the
+> 30-day rule and don't count towards the 200 MB. **Endpoints:** `GET /api/history`
+> (`readwrite`) and `POST /api/history/restore` (`apps/api/src/routes/history.ts`),
+> audited as `restore` and itself undoable. **Reasons:** writes take an optional
+> one-line `reason`, stored in the `AuditEntry` beside the `versionId`. The MCP write
+> tools ask for it and `recent_activity` returns it. An approved proposal uses its
+> `note`. **Web:** the Activity tab shows the reason, opens old beside current text
+> (HTML only through `HtmlPreviewPane`) and restores after a confirmation. How to
+> erase old text for good: [`apps/api/README.md`](../apps/api/README.md) → _Undo_.
+> **Known limit:** writes are put in order within one process. Two processes that
+> write the same note in the same instant can still miss a version. Tests:
+> `historyStore.test.ts`, `routes/history.test.ts`, `spiffeAuth.test.ts`,
+> `auth.test.ts`, `ActivityPanel.test.tsx`, `freshClone.test.ts`.
 
 > **Light and dark palettes.** The reading surface uses cool paper in light
 > mode and deep graphite in dark mode. Selected files and search results share
@@ -620,9 +641,11 @@ apps/api (Node HTTP)
   /api/search  /api/semantic-search  /api/hybrid-search  /api/context  /api/think
   /api/schema  /api/skills[/curator]  /api/questions
   /api/audit  /api/proposals[/stats|/resolve]  /api/maintenance[/scan]  /api/feedback[/scan]
+  /api/history[/restore]                         old versions and deleted items; undo
   /api/events                                    live SSE stream of VaultEvents
   /api/auth[/test]                               optional SPIFFE settings
-  storage/  FileRepository, PathResolver, AuditLog, ProposalStore, QuestionLog, AuthStore, IdempotencyCache
+  storage/  FileRepository, HistoryStore, PathResolver, AuditLog, ProposalStore, QuestionLog, AuthStore,
+            IdempotencyCache
   index/    VaultIndex (cached chunks + IDF, EventBus-invalidated), retrievalEngine (TF-IDF or embeddings)
   events/   EventBus, fs.watch watcher, SSE handler
   auth/, requestGuard.ts                         identity checks (opt-in); loopback and cross-site guard
@@ -661,6 +684,8 @@ Key facts an agent must know:
 - **Provenance:** mutations read the `X-Actor` header (default `human`) and
   append an `AuditEntry`. Keep new write paths recording audit. With the
   optional SPIFFE auth on, a verified identity replaces that header.
+- **Undo:** change documents only through `FileRepository`. It saves what a write
+  replaces and returns the `versionId` for the audit entry.
 - **Auth is optional and off by default.** The guard in `apps/api/src/auth/`
   runs before every `/api/*` route and allows everything until the owner enables
   it. See [`distributed-auth.md`](distributed-auth.md).
@@ -701,6 +726,7 @@ Key facts an agent must know:
 | Dream-cycle maintenance → proposals           |   ✅   | `/api/maintenance[/scan]`, `run_maintenance`, `maintenance.ts` (`scanVault`)                                |
 | Outreach feedback loop → proposals            |   ✅   | `/api/feedback[/scan]`, `run_feedback`, `feedback.ts` (`scanFeedback`)                                      |
 | Provenance / audit feed (Activity tab)        |   ✅   | `X-Actor`, `AuditLog`, `/api/audit`, `ActivityPanel`                                                        |
+| Undo: old versions, deleted items, reasons    |   ✅   | `HistoryStore`, `/api/history[/restore]`, `ActivityPanel`, `reason` on the write tools                      |
 | Agent-edit review/approval queue              |   ✅   | `/api/proposals`, `ProposalStore`, `ReviewPanel`                                                            |
 | Granular agent writes (append/prepend/        |   ✅   | `PATCH /api/file`, `patch.ts`, `patch_note` MCP tool                                                        |
 | section + idempotency + dry-run)              |        |                                                                                                             |
@@ -784,7 +810,7 @@ in a vault. Confirm that `list_skills` finds it and `curate_skills` reports no
 | Frontmatter / tags / properties                    |    P1    |   ✅   |
 | Non-markdown attachments (images, PDFs, canvas)    |    P2    |   ◑    |
 | Command palette, tabs/splits, outline, daily notes |    P2    |   ◑    |
-| Version history / trash (T1) / Git sync            |    P2    |   ⬜   |
+| Version history / trash (T1 ✅) / Git sync (open)  |    P2    |   ◑    |
 | Plugin system, themes, mobile, multi-device sync   |    P3    |   ⬜   |
 
 The link graph now has both backlinks and a **visual force-directed graph view**
@@ -956,10 +982,9 @@ polish, mobile apps, and multi-device sync are **explicitly deprioritized** for 
 
 ### Next up (open, in priority order)
 
-> **Undo and reliable answers (open).** T1–T4 on the
-> [task board](agent-roadmap.md): undo for every write, flags on replaced notes,
-> search by words and file names, and dates in answers. T1–T3 can run in
-> parallel; T4 follows T2.
+> **Reliable answers (open).** T2–T4 on the [task board](agent-roadmap.md): flags on
+> replaced notes, search by words and file names, and dates in answers. T2 and T3 can
+> run in parallel; T4 follows T2. T1 (undo) is done.
 
 > **HTML documents.** H0–H7 are complete. See the [task board](agent-roadmap.md)
 > for the PRs and the [HTML report skill](skills/html-report.md) for a working
@@ -1176,7 +1201,7 @@ curator Phases 2–3 remain.
 
 Deferred (not a priority for the local/agent focus): human accounts, path-level
 permissions, non-markdown attachments beyond HTML, editor ergonomics (palette/outline/daily
-notes/WYSIWYG), Git sync (undo without Git is T1), plugins/themes/mobile/sync. Proposal
+notes/WYSIWYG), Git sync (undo without Git shipped as T1), plugins/themes/mobile/sync. Proposal
 follow-ups also deferred: settled-proposal retention/pruning, a computed
 line-level diff in the Review UI, and closing the no-`baseEtag` update TOCTOU.
 Likewise deferred: rotation/pruning for the append-only `.fsbrain` logs

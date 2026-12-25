@@ -3154,7 +3154,8 @@ select:focus-visible {
   color: var(--color-text-muted);
 }
 
-.activity-item__path {
+.activity-item__path,
+.activity-item__toggle {
   padding: 0;
   border: none;
   background: none;
@@ -3165,9 +3166,32 @@ select:focus-visible {
   overflow-wrap: anywhere;
 }
 
-.activity-item__path:hover {
+.activity-item__path:hover,
+.activity-item__toggle:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.activity-item__toggle {
+  font-size: var(--type-caption);
+}
+
+.activity-item__reason {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--type-label);
+  overflow-wrap: anywhere;
+}
+
+/* On its own row, below the entry it belongs to. */
+.activity-item__version {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.activity-item__version > .review-pane {
+  margin: var(--space-3) 0;
 }
 
 .activity-item__from {

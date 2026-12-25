@@ -1194,7 +1194,9 @@ export function GlobalLayout({
         open={Boolean(pendingDeleteNode)}
         title="Delete item"
         description={
-          pendingDeleteNode ? `Delete ${pendingDeleteNode.name}? This action cannot be undone.` : ''
+          pendingDeleteNode
+            ? `Delete ${pendingDeleteNode.name}? You can restore it from the Activity tab for 30 days.`
+            : ''
         }
         variant="destructive"
         confirmLabel="Delete"

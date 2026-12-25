@@ -49,7 +49,7 @@ See [distributed auth](../../docs/distributed-auth.md) for deployment details.
 | `get_backlinks`     | Markdown notes linking to a note or HTML document (includes `rel:` type).                |
 | `get_graph`         | Whole vault graph (`nodes`/`edges`); edges self-wire from `related:`-style frontmatter.  |
 | `schema_pack`       | Canonical note `type:`s (person, meeting…) with colours + allowed frontmatter relations. |
-| `recent_activity`   | Read the provenance/audit trail.                                                         |
+| `recent_activity`   | Read the provenance/audit trail: who changed what, and why.                              |
 | `recent_questions`  | Question log + recurring knowledge gaps (what the vault can't answer yet).               |
 | `create_folder`     | Create a folder.                                                                         |
 | `move_path`         | Move/rename a Markdown or HTML document or folder.                                       |
@@ -64,6 +64,17 @@ See [distributed auth](../../docs/distributed-auth.md) for deployment details.
 
 Pass the `etag` from `read_note` to `update_note`, `move_path`, or `delete_path`
 to reject stale file changes. Proposal resolution is human-only.
+
+**Say why.** `create_note`, `update_note`, `patch_note`, `move_path` and
+`delete_path` take an optional `reason`: one line, up to 500 characters. The human
+sees it in the Activity tab, and `recent_activity` returns it. An approved
+`propose_edit` uses its `note`.
+
+**Undo.** The vault keeps the text that a write replaces, and what a delete removes
+for 30 days. The human restores it from the Activity tab. There is no MCP tool for
+it. If you removed a secret from a note, tell the human that the old text is still
+kept, and point them to
+[_Erase something for good_](../api/README.md#erase-something-for-good).
 
 **HTML documents.** Use `list_documents` to find `.html` and `.htm` files.
 `read_note` returns the source verbatim with `format: "html"`, `mimeType: "text/html"`,
