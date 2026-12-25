@@ -6,13 +6,13 @@
 <style>
 /* Tokens: names and values from the dark theme in apps/web/src/styles.css, without the "color-" prefix. */
 svg {
-  --bg: #141519; --bg-raised: #1a1c21; --surface: #22252b; --surface-strong: #3a3e47;
-  --border: rgba(255, 255, 255, .08); --border-strong: rgba(255, 255, 255, .15);
-  --text: #eeeef2; --text-muted: #a8aab3; --text-dim: #9395a0;
-  --accent: #0a84ff; --accent-strong: #2f93ff; --accent-text: #5eb0ff;
-  --accent-soft: rgba(10, 132, 255, .16); --accent-ring: rgba(10, 132, 255, .4);
-  --success: #30d158; --danger: #ff5f57; --folder: #64a8ff; --file: #9298a4;
-  --sidebar: #18191f; --popover: #20232a; /* the translucent materials, as they land on --bg */
+  --bg: #111419; --bg-raised: #1b2028; --surface: #242a33; --surface-strong: #343d49;
+  --border: rgba(190, 207, 230, .11); --border-strong: rgba(190, 207, 230, .21);
+  --text-strong: #f6f8fc; --text: #e0e5ed; --text-muted: #b6c0ce; --text-dim: #a1adbe;
+  --accent: #83afff; --accent-strong: #a2c4ff; --accent-text: #a0c6ff; --on-accent: #10213b;
+  --accent-soft: #233650; --accent-ring: rgba(160, 198, 255, .58); --selection: #243c60;
+  --success: #6bc68b; --danger: #ff9696; --folder: #90a9cc; --file: #8896a9;
+  --sidebar: #1a1e26; --popover: #232932; /* the translucent materials, as they land on --bg */
 }
 /* Type. The fonts are embedded at the end of this file; system fonts take over where they are blocked. */
 text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--text) }
@@ -21,7 +21,7 @@ text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-sys
 .m { font-weight: 500 } .b { font-weight: 600 }
 .caps { letter-spacing: .04em } .note { letter-spacing: .064px } .snug { letter-spacing: -.005em } .loose { letter-spacing: .005em } .loose2 { letter-spacing: .01em } .num { font-variant-numeric: tabular-nums } .mid { text-anchor: middle }
 .muted { fill: var(--text-muted) } .dim { fill: var(--text-dim) } .link { fill: var(--accent-text) }
-.ink { fill: var(--text) } .on { fill: #fff } .danger { fill: var(--danger) }
+.ink { fill: var(--text) } .on { fill: var(--on-accent) } .wordmark, .h1, .h2, .selected { fill: var(--text-strong) } .danger { fill: var(--danger) }
 .s10 { font-size: 10px } .s11 { font-size: 11px } .s12 { font-size: 12px }
 .wordmark { font: italic 500 20.8px Fraunces, ui-serif, Georgia, serif; letter-spacing: -.02em } .status { font-style: italic; font-weight: 400 } .tag { letter-spacing: .05em }
 .report, .report text { font: 16px system-ui, sans-serif; fill: #eef6ff } .report .heading { font-size: 32px; font-weight: 700 }
@@ -29,7 +29,7 @@ text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-sys
 .line { fill: none; stroke: var(--border) } .line.strong { stroke: var(--border-strong) }
 .ic { fill: none; stroke: var(--text-muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round }
 .ic.dim { stroke: var(--text-dim) } .ic.file { stroke: var(--file) } .ic.folder { stroke: var(--folder); fill: var(--folder) }
-.ic.on { stroke: #fff } .ic.danger { stroke: var(--danger); fill: none }
+.ic.on { stroke: var(--on-accent) } .ic.selected { stroke: var(--accent-text) } .ic.danger { stroke: var(--danger); fill: none }
 .btn { fill: none; stroke: var(--border) } .field { fill: var(--bg); stroke: var(--border) }
 .btn.strong { stroke: var(--border-strong) } .pill { fill: var(--surface-strong) }
 .click { fill: var(--accent-ring); stroke: var(--accent-text); transform-box: fill-box; transform-origin: center }
@@ -85,7 +85,7 @@ svg:hover * { animation-play-state: paused }
   <clipPath id="window"><rect x="16" y="12" width="1168" height="717.3" rx="12"/></clipPath>
 </defs>
 
-<rect x="16" y="12" width="1168" height="717.3" rx="12" fill="#141519"/>
+<rect x="16" y="12" width="1168" height="717.3" rx="12" fill="var(--bg)"/>
 <g clip-path="url(#window)">
   <!-- Browser bar -->
   <rect x="16" y="12" width="1168" height="36" fill="#202227"/>
@@ -102,7 +102,7 @@ svg:hover * { animation-play-state: paused }
     <text class="mid m muted" x="488.8" y="102.4" opacity=".5">Split</text>
     <text class="mid m muted" x="544.1" y="102.4" opacity=".5">Edit</text>
     <text class="mid m muted" x="608.7" y="102.4">Activity</text>
-    <text class="mid m muted" x="683.2" y="102.4">Review</text><rect x="710.3" y="90.3" width="16.5" height="17.4" rx="8.2" fill="var(--accent)"/><text class="mid s11 b on" x="718.5" y="102.3">2</text>
+    <text class="mid m muted" x="683.2" y="102.4">Review</text><rect x="710.3" y="90.3" width="16.5" height="17.4" rx="8.2" fill="var(--surface-strong)"/><text class="mid s11 b ink" x="718.5" y="102.3">2</text>
     <text class="mid m muted" x="776" y="102.4">Graph</text>
     <rect class="btn strong" x="861.2" y="87.1" width="74.3" height="22.8" rx="11.4"/><text class="mid s12 m muted" x="898.3" y="102.2">Read-only</text>
     <!-- What the report says about itself: title, description and theme-color -->
@@ -138,11 +138,12 @@ svg:hover * { animation-play-state: paused }
     <use class="ic dim" href="#i-chevron" x="24" y="377.3" width="14" height="14"/><use class="ic folder" href="#i-folder" x="44.4" y="376.3" width="16" height="16"/><text class="m snug" x="66.8" y="389.2">meetings</text>
     <use class="ic dim" href="#i-chevron" x="24" y="410.6" width="14" height="14"/><use class="ic folder" href="#i-folder" x="44.4" y="409.6" width="16" height="16"/><text class="m snug" x="66.8" y="422.6">people</text>
     <use class="ic dim" href="#i-chevron" x="24" y="443.9" width="14" height="14" transform="rotate(90 31 450.9)"/><use class="ic folder" href="#i-folder" x="44.4" y="442.9" width="16" height="16"/><text class="m snug" x="66.8" y="455.9">projects</text>
-    <rect x="12" y="468.6" width="263" height="31.3" rx="6" fill="var(--accent)"/><use class="ic on" href="#i-html" x="60.4" y="476.3" width="16" height="16"/><text class="b on" x="82.8" y="489.2">deliveries.html</text><rect x="225" y="476.5" width="39.9" height="15.5" rx="3.5" fill="none" stroke="rgba(255, 255, 255, .55)"/><text class="s10 b tag on" x="230.3" y="488">HTML</text>
+    <rect x="12" y="468.6" width="263" height="31.3" rx="6" fill="var(--selection)"/><path d="M18 468.6h3a6 6 0 0 0-6 6v19.3a6 6 0 0 0 6 6h-3a6 6 0 0 1-6-6V474.6a6 6 0 0 1 6-6Z" fill="var(--accent)"/><use class="ic selected" href="#i-html" x="60.4" y="476.3" width="16" height="16"/><text class="b selected" x="82.8" y="489.2">deliveries.html</text><rect x="225" y="476.5" width="39.9" height="15.5" rx="3.5" fill="none" stroke="rgba(160, 198, 255, .42)"/><text class="s10 b tag link" x="230.3" y="488">HTML</text>
     <use class="ic file" href="#i-file" x="60.4" y="509.6" width="16" height="16"/><text class="muted" x="82.8" y="522.5">Launch Plan.md</text>
     <use class="ic dim" href="#i-chevron" x="24" y="543.9" width="14" height="14"/><use class="ic folder" href="#i-folder" x="44.4" y="542.9" width="16" height="16"/><text class="m snug" x="66.8" y="555.9">skills</text>
 
     <!-- Top bar -->
+    <rect width="960" height="55" fill="var(--bg-raised)"/>
     <path class="line" d="M0 55.5H960"/>
     <use href="#mark" x="21.8" y="15.5" width="24" height="24"/>
     <text class="serif wordmark" x="54.5" y="34.1">fsbrain</text>
@@ -154,7 +155,7 @@ svg:hover * { animation-play-state: paused }
     <circle cx="665.5" cy="27.5" r="2.5" fill="var(--text-dim)"/><text class="serif status dim" x="675.2" y="32.4">Read-only</text>
     <rect class="btn" x="751.2" y="12" width="93" height="31" rx="7.5"/><use class="ic" href="#i-settings" x="762.9" y="19.5" width="16" height="16"/><text class="m" x="785.3" y="32">Settings</text>
     <rect class="btn" x="853.3" y="12" width="84.5" height="31" rx="7.5"/><text class="m loose dim" x="866.6" y="32.4">Save</text>
-    <g opacity=".8"><rect x="901.3" y="18" width="23.2" height="18.9" rx="6" fill="#fff" fill-opacity=".2"/><use class="ic dim" href="#i-cmd" x="904.6" y="21.9" width="10" height="10"/><text class="mono s11 dim" x="914.3" y="31.2">S</text></g>
+    <g><rect x="901.3" y="18" width="23.2" height="18.9" rx="6" fill="none" stroke="var(--text-dim)" stroke-opacity=".32"/><use class="ic dim" href="#i-cmd" x="904.6" y="21.9" width="10" height="10"/><text class="mono s11 dim" x="914.3" y="31.2">S</text></g>
 
     <!-- Pointer and clicks -->
     <circle class="click click-phone" cx="562" cy="195" r="15"/><circle class="click click-fit" cx="334" cy="195" r="15"/>

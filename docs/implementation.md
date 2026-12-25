@@ -5,9 +5,16 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-24 (README visuals and docs)_
+_Last updated: 2026-12-25 (web palette)_
 
 What changed, newest first:
+
+> **Light and dark palettes.** The reading surface uses cool paper in light
+> mode and deep graphite in dark mode. Selected files and search results share
+> a blue tint and inset edge. Primary buttons use dark ink on pale blue in dark
+> mode and white on deep blue in light mode. `tabAccents.test.ts` checks button
+> contrast at rest and on hover. The HTML tint check uses the new backgrounds;
+> the preview sandbox is unchanged.
 
 > **README visuals and docs match the refreshed UI** (docs only; no behaviour
 > change). `docs/assets/ui-tour.svg` and `html-preview.svg` are redrawn from the
@@ -1200,8 +1207,9 @@ planned roadmap. The optional items above deepen it further.
     `projects/` and `skills/`, the report from
     [`skills/html-report.md`](skills/html-report.md), one broken link, and two
     pending proposals. Never capture a real vault.
-  - **Screenshots** (`screenshots/*.jpg`): `npm run dev:web`, dark theme, a window
-    1120px wide at 2× density.
+  - **Screenshots** (`screenshots/*.jpg`): `npm run dev:web`, a window 1120px
+    wide at 2× density. Capture all five views in dark mode. Also capture Preview
+    and Review in light mode (`-light.jpg`) for the README's `<picture>` elements.
   - **Animated SVGs** (`ui-tour.svg`, `html-preview.svg`): shapes and CSS keyframes
     only. GitHub shows them in an `<img>`, so scripts and external files don't work.
     Coordinates are CSS pixels measured in the app at 960 × 640 (tour) and

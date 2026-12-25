@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PANE_BACKGROUNDS } from '../../html/meta';
 import { HTML_PREVIEW_CSP } from '../../html/sandbox';
 import { HtmlPreviewPane, HtmlSourcePane } from '../HtmlPreviewPane';
 
@@ -197,8 +198,7 @@ describe('HtmlPreviewPane', () => {
     for (const color of [
       '#ffffff',
       '#000000',
-      '#141519',
-      '#fbfbfd',
+      ...PANE_BACKGROUNDS,
       '#77777710',
       'bogus',
       'var(--x)',

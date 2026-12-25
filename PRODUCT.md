@@ -23,8 +23,8 @@ nothing competing with the prose.
 ## Brand Personality
 
 Calm, precise, editorial. A native Mac citizen — graphite window chrome, a
-translucent sidebar, system blue spent only when it means something (the
-primary action, links, live state). Serif headings keep the editorial voice.
+translucent sidebar, and an ink-blue accent. Serif headings keep the editorial
+voice. The strongest fill belongs to the primary action, not the file tree.
 
 ## Anti-references
 
@@ -32,18 +32,19 @@ primary action, links, live state). Serif headings keep the editorial voice.
 - The 2026 "AI cream" light theme (warm beige wash).
 - SaaS dashboard chrome: card grids, hero metrics, gradient text, eyebrow
   labels on every panel.
-- Palette drift: any hue outside the graphite ramp, system-blue accent, the
+- Palette drift: any hue outside the graphite ramp, ink-blue accent, the
   declared semantic set, and the declared viewer-tab accent set (Design
   Principle 2) is a bug, not variety.
 
 ## Design Principles
 
 1. Prose first — typography carries the product; chrome recedes.
-2. One accent, spent deliberately — system blue marks primary actions, links, and
-   live state only; everything else is graphite and neutral. The one declared
+2. One accent, spent deliberately — use blue for primary actions, links, focus
+   and selection. Selected files and search results share a tint and a narrow
+   leading edge. Keep counts neutral. The one declared
    exception is the **viewer-tab accent set**: a restrained, application-owned hue
    per viewer tab (`--color-tab-preview` / `-source` / `-split` / `-edit` /
-   `-activity` / `-review` / `-graph`; Preview reuses system blue, Activity the
+   `-activity` / `-review` / `-graph`; Preview reuses ink blue, Activity the
    success green), spent only on the active tab's indicator bar — never label
    text, surfaces, or anything else — and always paired with non-colour cues (the
    bar itself, a heavier label, `aria-selected`). Each holds ≥ 3:1 against the

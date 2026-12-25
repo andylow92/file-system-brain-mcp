@@ -87,7 +87,7 @@ Try the [June deliveries template](docs/skills/html-report.md) in your own vault
 <details>
 <summary><b>Activity</b>: every write attributed to <code>human</code> or an <code>agent:*</code> actor</summary>
 <br />
-<img src="docs/assets/screenshots/activity.jpg" alt="Activity tab listing recent writes with human and agent badges and timestamps" width="100%" />
+<img src="docs/assets/screenshots/activity.jpg" alt="Activity tab listing recent writes with agent badges and timestamps" width="100%" />
 </details>
 
 ---
