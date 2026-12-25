@@ -31,6 +31,7 @@
  */
 import { extractFrontmatterRelations } from './graph.js';
 import { parseNote, resolveWikilink } from './markdown.js';
+import { SUPERSEDES_RELATION } from './supersession.js';
 
 /** One relation a page type is allowed to declare in its frontmatter. */
 export interface RelationRule {
@@ -79,12 +80,21 @@ export interface SchemaViolation {
   value: string;
 }
 
+/** On every page type, because any kind of note can be replaced (see `supersession.ts`). */
+const SUPERSEDES: RelationRule = {
+  name: SUPERSEDES_RELATION,
+  description:
+    'An older note this one replaces. Declare it on the new note when the old one is out of date: ' +
+    'search and answers then list the new note first and label the old one as replaced.',
+};
+
 /**
  * The built-in schema pack: a compact, general-purpose vocabulary adapted from
  * gbrain's canonical types, cut to a size a personal vault actually uses. Every
- * type allows the universal `related` association; the rest are typed relations
- * with a target-type constraint so the graph stays meaningful. `skill` is the
- * same `type: skill` convention the skill-notes feature already relies on.
+ * type allows the universal `related` association and `supersedes`, for a note that
+ * replaces an older one; the rest are typed relations with a target-type constraint
+ * so the graph stays meaningful. `skill` is the same `type: skill` convention the
+ * skill-notes feature already relies on.
  */
 export const DEFAULT_SCHEMA_PACK: SchemaPack = [
   {
@@ -92,7 +102,10 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     label: 'Note',
     color: '#8a94a6',
     description: 'A generic note with no more specific type.',
-    relations: [{ name: 'related', description: 'A free association to any other note.' }],
+    relations: [
+      { name: 'related', description: 'A free association to any other note.' },
+      SUPERSEDES,
+    ],
   },
   {
     type: 'person',
@@ -101,6 +114,7 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     description: 'A person — colleague, contact, author.',
     relations: [
       { name: 'related' },
+      SUPERSEDES,
       { name: 'works_on', targetTypes: ['project'], description: 'A project the person works on.' },
       { name: 'reports_to', targetTypes: ['person'], description: 'The person they report to.' },
       { name: 'member_of', targetTypes: ['topic'], description: 'A team/area they belong to.' },
@@ -113,6 +127,7 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     description: 'A piece of work with an outcome and an owner.',
     relations: [
       { name: 'related' },
+      SUPERSEDES,
       { name: 'owner', targetTypes: ['person'], description: 'The person accountable for it.' },
       { name: 'depends_on', targetTypes: ['project'], description: 'A project it depends on.' },
       { name: 'about', targetTypes: ['topic'], description: 'The topic it advances.' },
@@ -125,6 +140,7 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     description: 'Notes from a meeting or call.',
     relations: [
       { name: 'related' },
+      SUPERSEDES,
       { name: 'attendees', targetTypes: ['person'], description: 'People who attended.' },
       { name: 'about', targetTypes: ['topic', 'project'], description: 'What it was about.' },
       { name: 'decided', targetTypes: ['decision'], description: 'A decision it produced.' },
@@ -137,6 +153,7 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     description: 'A proposal, hypothesis, or spark to develop.',
     relations: [
       { name: 'related' },
+      SUPERSEDES,
       { name: 'about', targetTypes: ['topic'], description: 'The topic it concerns.' },
       { name: 'inspired_by', targetTypes: ['source'], description: 'A source that sparked it.' },
     ],
@@ -148,6 +165,7 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     description: 'A subject area or map-of-content hub.',
     relations: [
       { name: 'related' },
+      SUPERSEDES,
       { name: 'part_of', targetTypes: ['topic'], description: 'A broader topic it sits under.' },
     ],
   },
@@ -159,7 +177,7 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     relations: [
       { name: 'related' },
       { name: 'about', targetTypes: ['topic', 'project'], description: 'What it decides.' },
-      { name: 'supersedes', targetTypes: ['decision'], description: 'A decision it replaces.' },
+      { ...SUPERSEDES, targetTypes: ['decision'] },
     ],
   },
   {
@@ -169,6 +187,7 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     description: 'A reference — article, book, clipping, link.',
     relations: [
       { name: 'related' },
+      SUPERSEDES,
       { name: 'author', targetTypes: ['person'], description: 'Who wrote it.' },
       { name: 'about', targetTypes: ['topic'], description: 'What it covers.' },
     ],
@@ -180,6 +199,7 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     description: 'A discrete to-do or action item.',
     relations: [
       { name: 'related' },
+      SUPERSEDES,
       { name: 'owner', targetTypes: ['person'], description: 'Who owns the task.' },
       { name: 'about', targetTypes: ['project', 'topic'], description: 'What it serves.' },
       { name: 'depends_on', targetTypes: ['task', 'project'], description: 'A prerequisite.' },
@@ -192,6 +212,7 @@ export const DEFAULT_SCHEMA_PACK: SchemaPack = [
     description: 'A reusable procedural playbook (see skill notes).',
     relations: [
       { name: 'related' },
+      SUPERSEDES,
       { name: 'about', targetTypes: ['topic'], description: 'The area it applies to.' },
     ],
   },

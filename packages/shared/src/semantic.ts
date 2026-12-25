@@ -39,6 +39,8 @@ export interface SemanticHit {
   /** Cosine similarity in [0, 1]; higher is more relevant. */
   score: number;
   chunkIndex: number;
+  /** Paths of the current notes, when other notes have replaced this one. */
+  supersededBy?: string[];
 }
 
 export interface SemanticSearchOptions {

@@ -27,10 +27,12 @@ export interface AnswerCitation {
   block?: string;
   /** Relevance score of the passage (0 for focus-note / backlink neighbors). */
   score: number;
-  /** Whether the passage was a query `match` or a focus-note `neighbor`. */
+  /** Whether the passage was a query `match` or a `neighbor` (see {@link ContextItem}). */
   kind: ContextItem['kind'];
   /** A trimmed excerpt of the passage, for a compact source list. */
   excerpt: string;
+  /** Paths of the current notes, when other notes have replaced the cited one. */
+  supersededBy?: string[];
 }
 
 /**
@@ -114,6 +116,7 @@ export function assembleAnswerKit(
       score: item.score,
       kind: item.kind,
       excerpt: excerptOf(item.text, excerptChars),
+      ...(item.supersededBy ? { supersededBy: item.supersededBy } : {}),
     };
   });
 

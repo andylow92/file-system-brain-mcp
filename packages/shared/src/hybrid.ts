@@ -62,6 +62,8 @@ export interface HybridHit {
   tags: string[];
   /** Which engines matched this note: `'text'` and/or `'semantic'`. */
   sources: ('text' | 'semantic')[];
+  /** Paths of the current notes, when other notes have replaced this one. */
+  supersededBy?: string[];
 }
 
 /** The standard RRF damping constant from the original Cormack et al. paper. */

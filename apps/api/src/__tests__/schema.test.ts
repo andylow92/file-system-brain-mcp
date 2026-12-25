@@ -80,6 +80,32 @@ describe('validateVault — disallowed_relation', () => {
   });
 });
 
+describe('validateVault — supersedes', () => {
+  it('is described on every type, and accepted there', () => {
+    for (const { type, relations } of DEFAULT_SCHEMA_PACK) {
+      const rule = relations.find((relation) => relation.name === 'supersedes');
+      expect(rule?.description, type).toContain('replaces');
+      expect(
+        validateVault([
+          doc('new.md', `---\ntype: ${type}\nsupersedes: "[[old]]"\n---\n# New`),
+          doc('old.md', `---\ntype: ${type}\n---\n# Old`),
+        ]),
+        type,
+      ).toEqual([]);
+    }
+  });
+
+  it('may replace a note of another type, except on a decision', () => {
+    const replacing = (type: string) =>
+      validateVault([
+        doc('new.md', `---\ntype: ${type}\nsupersedes: "[[old]]"\n---\n# New`),
+        doc('old.md', '---\ntype: idea\n---\n# Old'),
+      ]).map((violation) => violation.kind);
+    expect(replacing('project')).toEqual([]);
+    expect(replacing('decision')).toEqual(['target_type_mismatch']);
+  });
+});
+
 describe('validateVault — target_type_mismatch', () => {
   it('flags a relation pointing at the wrong kind of note', () => {
     // `project.owner` must point to a `person`; here it points to a `project`.

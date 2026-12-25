@@ -49,6 +49,11 @@ const SYSTEM_PROMPT = [
   'Be concise, and never invent sources or facts beyond the passages.',
 ].join(' ');
 
+/** Added only when a source has been replaced, so other prompts stay as they were. */
+const REPLACED_SOURCES_PROMPT =
+  'A source marked "replaced by" is out of date. Answer from the source that replaced it, ' +
+  'and use the old one only to say what changed.';
+
 /** Render the kit's citations as a numbered, addressable source list. */
 function renderSources(kit: AnswerKit): string {
   return kit.citations
@@ -56,8 +61,11 @@ function renderSources(kit: AnswerKit): string {
       const address = [citation.path, citation.heading, citation.block ? `^${citation.block}` : '']
         .filter(Boolean)
         .join(' › ');
+      const replaced = citation.supersededBy
+        ? ` (replaced by ${citation.supersededBy.join(', ')})`
+        : '';
       const text = kit.passages[citation.n - 1]?.text ?? citation.excerpt;
-      return `[${citation.n}] ${address}\n${text}`;
+      return `[${citation.n}] ${address}${replaced}\n${text}`;
     })
     .join('\n\n');
 }
@@ -79,6 +87,10 @@ export async function synthesizeAnswer(params: {
 }): Promise<string> {
   const { config, kit, signal } = params;
 
+  const hasReplacedSource = kit.citations.some((citation) => citation.supersededBy);
+  const systemPrompt = hasReplacedSource
+    ? `${SYSTEM_PROMPT} ${REPLACED_SOURCES_PROMPT}`
+    : SYSTEM_PROMPT;
   const userContent = `Question: ${kit.query}\n\nSources:\n${renderSources(kit)}`;
 
   const response = await fetch(OPENROUTER_CHAT_URL, {
@@ -92,7 +104,7 @@ export async function synthesizeAnswer(params: {
     body: JSON.stringify({
       model: config.model,
       messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'system', content: systemPrompt },
         { role: 'user', content: userContent },
       ],
       temperature: 0.2,

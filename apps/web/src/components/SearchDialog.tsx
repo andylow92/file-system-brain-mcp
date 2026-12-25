@@ -20,6 +20,8 @@ interface DisplayItem {
   snippet: string;
   tags: string[];
   score?: number;
+  /** Paths of the notes that replaced this one. */
+  supersededBy?: string[];
 }
 
 function basename(path: string): string {
@@ -199,6 +201,11 @@ export function SearchDialog({ open, onClose, onSelectFile }: SearchDialogProps)
                     ) : null}
                   </span>
                   <span className="search-dialog__result-path">{item.subtitle}</span>
+                  {item.supersededBy ? (
+                    <span className="search-dialog__result-replaced">
+                      Replaced by {item.supersededBy.map(basename).join(', ')}
+                    </span>
+                  ) : null}
                   {item.snippet ? (
                     <span className="search-dialog__result-snippet">{item.snippet}</span>
                   ) : null}
@@ -233,6 +240,7 @@ async function runSearch(mode: SearchMode, trimmed: string): Promise<DisplayItem
       snippet: hit.snippet,
       tags: hit.tags,
       score: hit.score,
+      supersededBy: hit.supersededBy,
     }));
   }
 
@@ -252,6 +260,7 @@ async function runSearch(mode: SearchMode, trimmed: string): Promise<DisplayItem
         snippet: hit.snippet,
         tags: [],
         score: hit.score,
+        supersededBy: hit.supersededBy,
       }));
   }
 
@@ -265,5 +274,6 @@ async function runSearch(mode: SearchMode, trimmed: string): Promise<DisplayItem
     subtitle: match.path,
     snippet: match.snippet,
     tags: match.tags,
+    supersededBy: match.supersededBy,
   }));
 }

@@ -138,6 +138,11 @@ const reasonArg = z
       'The human reads it in the Activity feed, so always give one.',
   );
 
+/** What the search tools say about replaced notes. */
+const REPLACED_NOTES =
+  'A hit with `supersededBy` has been replaced by the notes at those paths. Rely on ' +
+  'those instead: one that matches too is listed above it.';
+
 /** Wrap a handler so API errors become readable tool errors instead of crashes. */
 function tool<Args>(handler: (args: Args) => Promise<unknown>) {
   return async (args: Args) => {
@@ -388,7 +393,7 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'search_notes',
-    'Full-text and/or tag search across the vault. Provide query, tag, or both.',
+    'Full-text and/or tag search across the vault. Provide query, tag, or both. ' + REPLACED_NOTES,
     {
       query: z.string().optional().describe('Case-insensitive text to search note bodies for.'),
       tag: z.string().optional().describe('Tag name (without #) to filter by.'),
@@ -406,7 +411,8 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
   register(
     'semantic_search',
     'Relevance-ranked retrieval: find the note passages most "about" a query, ' +
-      'even without exact keyword matches. Best for RAG-style context gathering.',
+      'even without exact keyword matches. Best for RAG-style context gathering. ' +
+      REPLACED_NOTES,
     {
       query: z.string().describe('A natural-language description of what to find.'),
       limit: z.number().optional(),
@@ -424,7 +430,8 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
       'ranking via Reciprocal Rank Fusion. Prefer this as the default search — ' +
       'it surfaces exact keyword hits and conceptually-related passages in one ' +
       'ranked list, so you miss neither. Returns HybridHit[] (path, name, score, ' +
-      'snippet, heading?, line, tags, sources: ("text" | "semantic")[]).',
+      'snippet, heading?, line, tags, sources: ("text" | "semantic")[]). ' +
+      REPLACED_NOTES,
     {
       query: z.string().describe('What to find — keywords or a natural-language description.'),
       limit: z.number().optional(),
@@ -442,7 +449,9 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
       'relevant note passages, plus — when `focusPath` is given — that note and ' +
       'its backlinks as neighbor context. The primary tool to call before ' +
       'answering or editing so you ground on the vault. Returns a ContextBundle ' +
-      '(items have path, heading?, text, score, kind: "match" | "neighbor").',
+      '(items have path, heading?, text, score, kind: "match" | "neighbor", ' +
+      'supersededBy?). An item with `supersededBy` comes from a note that has been ' +
+      'replaced; a passage from the current note is listed before it. Rely on the current one.',
     {
       query: z.string().describe('A natural-language description of what you need context about.'),
       focusPath: z
@@ -480,7 +489,10 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
       'the passages themselves, an offline gap analysis (`gaps.weakCoverage` + ' +
       '`gaps.uncoveredTerms` — "what the vault does not yet cover"), and a ' +
       'coverage summary. Call this before answering, then compose the final cited ' +
-      'answer yourself from the returned citations — the synthesis is yours to do.',
+      'answer yourself from the returned citations — the synthesis is yours to do. ' +
+      'A citation with `supersededBy` comes from a note that has been replaced, and the ' +
+      'current note is cited before it: answer from the current one, and use the old one ' +
+      'only to say what changed.',
     {
       query: z.string().describe('The question to answer from the vault.'),
       focusPath: z
@@ -513,7 +525,10 @@ function registerTools(server: McpServer, apiRequest: ReturnType<typeof createAp
 
   register(
     'get_backlinks',
-    'List notes that link to the given note via [[wikilinks]].',
+    'List notes that link to the given note via [[wikilinks]]. `type` is the relation, from ' +
+      '`[[Note|rel:type]]` or the frontmatter field that holds the link. `supersedes` means ' +
+      'that note says it replaces this one: read it instead, and check its backlinks too, because ' +
+      'it may have been replaced as well.',
     { path: z.string() },
     tool(async ({ path: notePath }: { path: string }) => {
       return apiRequest<Backlink[]>(`/api/backlinks?path=${encodeURIComponent(notePath)}`);

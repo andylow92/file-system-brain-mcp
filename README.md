@@ -109,13 +109,14 @@ release. Every PR runs tests, lint, build, and format checks in CI
 | Shared vault across machines (SPIFFE auth)                            | ✅ Shipped, **opt-in**  | Off by default; verified identities, per-agent access rules, mTLS. See `docs/distributed-auth.md`               |
 | Provenance + review queue                                             | ✅ Shipped              | Audit log, Activity tab, proposals that only a human can approve                                                |
 | Undo                                                                  | ✅ Shipped              | Every write keeps the text it replaces, deletes can be put back for 30 days, and Restore is in the Activity tab |
+| Replaced notes                                                        | ✅ Shipped              | `supersedes: "[[Old note]]"` on the new note: search and answers lead with it and label the old one             |
 | Self-improvement loops                                                | ✅ Shipped              | Maintenance scan, outreach feedback loop, skill notes, question log, review-queue learning                      |
 | Skill curator                                                         | 🟡 Phase 1, report-only | Flags incomplete, duplicate, and stale skills. Phases 2–3 are designed in `docs/skill-curator-proposal.md`      |
 | Integrations                                                          | 🧩 Optional             | OpenRouter for "Fix Format" and optional `think` synthesis                                                      |
 | Human accounts, Git sync, attachments, real-time collab, mobile apps  | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                              |
 
-**What's next**, on the [task board](docs/agent-roadmap.md): flags on notes that have been
-replaced, search by words and file names, and dates in answers.
+**What's next**, on the [task board](docs/agent-roadmap.md): search by words and file
+names, and dates in answers.
 
 Also open, all optional and tracked in [`docs/implementation.md`](docs/implementation.md):
 implicit relevance feedback, retrieval boosting by note `type:`, skill-curator Phase 2

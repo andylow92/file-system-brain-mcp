@@ -5,9 +5,29 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-25 (T1 undo, web palette, README tour)_
+_Last updated: 2026-12-25 (T2 replaced notes, T1 undo, web palette, README tour)_
 
 What changed, newest first:
+
+> **Search and answers lead with the note that replaced another** (T2). **Declaring:**
+> `supersedes: "[[Old note]]"` in frontmatter or `[[Old note|rel:supersedes]]` in the
+> text, now allowed on every page type (`schema.ts`). `decision` still expects a decision
+> as the target. **Map:** `findSuperseded` (`@repo/shared` `supersession.ts`) follows
+> chains to the current notes and skips loops, self-links and missing targets.
+> `VaultIndex` caches it. It passes `buildGraph` the text of only those notes that contain the
+> word `supersedes`, because the full graph takes seconds on a vault of 2,000 notes.
+> **Label:** `supersededBy` on hits, context items and citations. **Order (D8):** the
+> current note moves to directly above the old one before `limit` cuts the list; one that
+> already ranks higher stays where it is, and scores don't change. Hybrid search looks for
+> current notes below its two 50-note pools too, and scores them by their real ranks.
+> **Answers:** `get_context` and `think` add a passage from the current note even if it
+> didn't match, and keep it if only one fits. A current note's passage that is longer than
+> what is left of the budget is cut to fit. The synthesis prompt marks a replaced source and
+> says to answer from the current one, only when there is one. **Backlinks:** `type` also covers links in
+> frontmatter. **Web:** "Replaced by" in the quick-switcher and the backlinks panel.
+> Without any `supersedes`, search and answers are what they were. Tests:
+> `supersession.test.ts` (pure, and one in `routes/`), `synthesize.test.ts`,
+> `schema.test.ts`, `ReplacedNotes.test.tsx`.
 
 > **The README tour shows undo** (docs only; no behaviour change). The Activity
 > scene of `docs/assets/ui-tour.svg` is redrawn from the running app: entries carry
@@ -658,7 +678,7 @@ apps/api (Node HTTP)
   auth/, requestGuard.ts                         identity checks (opt-in); loopback and cross-site guard
 
 packages/shared (contracts + pure helpers)
-  documents (md | html), markdown, htmlText, blocks, noteId, patch, graph, schema
+  documents (md | html), markdown, htmlText, blocks, noteId, patch, graph, supersession, schema
   search, semantic, embeddings, hybrid, context, think, retrievalEval
   maintenance, similarity, skills, skillCurator, questions, proposalStats, feedback, auth
 
@@ -739,6 +759,7 @@ Key facts an agent must know:
 | section + idempotency + dry-run)              |        |                                                                                                             |
 | Block anchors (`^id`) + stable note ids       |   ✅   | `blocks.ts`, `noteId.ts`, `/api/block[-anchors]`                                                            |
 | Typed wikilinks (`[[T\|rel:supports]]`)       |   ✅   | `markdown.ts`, `Backlink.type`                                                                              |
+| Replaced notes (`supersedes`)                 |   ✅   | `supersession.ts`, `VaultIndex.getSupersededBy`; `supersededBy` on hits, context items and citations        |
 | Visual knowledge graph (Graph tab + API)      |   ✅   | `graph.ts`, `GET /api/graph`, `get_graph`, `GraphView`/`KnowledgeGraph`                                     |
 | **MCP server** (agent tools)                  |   ✅   | `apps/mcp` (28 tools) — writes as `agent:mcp`                                                               |
 | Self-contained MCP launch (embedded API)      |   ✅   | `npm run start:agent` → bin `fsbrain-mcp`, see CONNECT.md                                                   |
@@ -989,9 +1010,9 @@ polish, mobile apps, and multi-device sync are **explicitly deprioritized** for 
 
 ### Next up (open, in priority order)
 
-> **Reliable answers (open).** T2–T4 on the [task board](agent-roadmap.md): flags on
-> replaced notes, search by words and file names, and dates in answers. T2 and T3 can
-> run in parallel; T4 follows T2. T1 (undo) is done.
+> **Reliable answers (open).** T3 and T4 on the [task board](agent-roadmap.md): search by
+> words and file names, and dates in answers. T1 (undo) and T2 (flags on replaced notes)
+> are done.
 
 > **HTML documents.** H0–H7 are complete. See the [task board](agent-roadmap.md)
 > for the PRs and the [HTML report skill](skills/html-report.md) for a working

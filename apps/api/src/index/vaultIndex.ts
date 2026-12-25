@@ -1,12 +1,14 @@
 import { readFile } from 'node:fs/promises';
 
 import {
+  findSuperseded,
   htmlToText,
   type DocumentFormat,
   type RankQueryOptions,
   type RankedChunk,
   type SemanticDocument,
   type SemanticHit,
+  type SupersededBy,
 } from '@repo/shared';
 
 import type { EventBus } from '../events/eventBus.js';
@@ -46,6 +48,8 @@ export interface VaultIndex {
   getDocuments(): Promise<MarkdownCorpus>;
   /** Markdown plus extracted HTML. Link consumers use only the paths of HTML documents. */
   getSearchDocuments(): Promise<readonly SearchDocument[]>;
+  /** Which documents other notes have replaced, and the notes that are current. */
+  getSupersededBy(): Promise<SupersededBy>;
   /** Semantic hits (display snippets) — backs `GET /api/semantic-search`. */
   semanticSearch(query: string, options?: RankQueryOptions): Promise<SemanticHit[]>;
   /** Ranked chunks carrying full text — used to assemble context bundles. */
@@ -95,6 +99,7 @@ export function createVaultIndex(options: {
   const contentCache = new Map<string, SearchDocument>();
   let documents: SearchDocument[] = [];
   let markdown: MarkdownCorpus = Object.assign([], { linkPaths: [] });
+  let supersededBy: SupersededBy = new Map();
   let builtIndex: BuiltRetrievalIndex | null = null;
 
   // A monotonically increasing change counter. Every relevant event bumps it;
@@ -198,6 +203,7 @@ export function createVaultIndex(options: {
           linkPaths: documents.map((doc) => doc.path),
         },
       );
+      supersededBy = findSuperseded(documents);
       builtIndex = nextIndex;
       indexedSeq = target;
       return;
@@ -233,6 +239,10 @@ export function createVaultIndex(options: {
     async getSearchDocuments() {
       await ensureFresh();
       return documents;
+    },
+    async getSupersededBy() {
+      await ensureFresh();
+      return supersededBy;
     },
     async semanticSearch(
       query: string,

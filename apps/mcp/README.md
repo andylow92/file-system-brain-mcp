@@ -46,7 +46,7 @@ See [distributed auth](../../docs/distributed-auth.md) for deployment details.
 | `hybrid_search`     | Fuses keyword + semantic ranking via Reciprocal Rank Fusion.                             |
 | `get_context`       | Token-budgeted RAG context bundle (matches + focus-note neighbors).                      |
 | `think`             | Cited answer kit (citations + passages) + offline gap analysis.                          |
-| `get_backlinks`     | Markdown notes linking to a note or HTML document (includes `rel:` type).                |
+| `get_backlinks`     | Markdown notes linking to a note or HTML document, with the relation of each link.       |
 | `get_graph`         | Whole vault graph (`nodes`/`edges`); edges self-wire from `related:`-style frontmatter.  |
 | `schema_pack`       | Canonical note `type:`s (person, meeting…) with colours + allowed frontmatter relations. |
 | `recent_activity`   | Read the provenance/audit trail: who changed what, and why.                              |
@@ -69,6 +69,13 @@ to reject stale file changes. Proposal resolution is human-only.
 `delete_path` take an optional `reason`: one line, up to 500 characters. The human
 sees it in the Activity tab, and `recent_activity` returns it. An approved
 `propose_edit` uses its `note`.
+
+**Replaced notes.** When a note replaces an older one, say so on the new note with
+`supersedes: "[[Old note]]"` in its frontmatter, or `[[Old note|rel:supersedes]]` in its
+text. The old note can stay as it is. `search_notes`, `semantic_search`, `hybrid_search`,
+`get_context` and `think` then list the current note first and mark the old one with
+`supersededBy`, the paths of the current notes. Answer from those. Details:
+[_Replaced notes_](../api/README.md#replaced-notes).
 
 **Undo.** The vault keeps the text that a write replaces, and what a delete removes
 for 30 days. The human restores it from the Activity tab. There is no MCP tool for

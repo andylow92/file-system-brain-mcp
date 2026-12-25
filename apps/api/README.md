@@ -327,8 +327,13 @@ curl -X DELETE "http://localhost:3001/api/path?path=notes/archive&recursive=true
 Lists Markdown notes that link to `path` via `[[wikilinks]]`. For an HTML
 target, use its full path, e.g. `/api/backlinks?path=reports/q3.html`.
 The link must specify `.html` or `.htm`. Bare names resolve only to Markdown.
-Returns `Backlink[]` (`{ path, name, type? }`). When the link carried a typed relation
-(`[[Target|rel:supports]]`), the backlink includes `type: "supports"`.
+Returns `Backlink[]` (`{ path, name, type? }`). `type` is the link's relation:
+`supports` for `[[Target|rel:supports]]`, or the name of the frontmatter field that
+holds the link. If a note links with several relations, `supersedes` wins, then the
+first one in its frontmatter, then the first in its text. A backlink with
+`type: "supersedes"` comes from a note that says it [replaces](#replaced-notes) this one.
+Two notes that say so of each other both get it, although search treats neither as
+replaced.
 
 ### `GET /api/graph`
 
@@ -388,7 +393,8 @@ violations as report-only `schema` findings (it never auto-edits frontmatter).
   canonical (lowercase) `type:` value; `relations` is `{ name, targetTypes?,
 description? }[]` — the typed **frontmatter** relations a note of that type may
   declare, with an optional allowed target-type constraint. Every type allows the
-  universal `related` association.
+  universal `related` association, and `supersedes` for a note that
+  [replaces](#replaced-notes) an older one.
 
 ```json
 {
@@ -400,6 +406,7 @@ description? }[]` — the typed **frontmatter** relations a note of that type ma
       "description": "Notes from a meeting or call.",
       "relations": [
         { "name": "related" },
+        { "name": "supersedes", "description": "An older note this one replaces. …" },
         { "name": "attendees", "targetTypes": ["person"] },
         { "name": "about", "targetTypes": ["topic", "project"] }
       ]
@@ -439,12 +446,44 @@ Full-text search covers filenames, Markdown bodies and extracted HTML text.
 HTML skips scripts, styles, templates, comments, attributes and `data:` URIs.
 Its `line` refers to extracted text and `tags` is empty. Tag filters only match
 Markdown. At least one of `q` or `tag` is required. Returns `SearchMatch[]`
-(`{ path, format, name, score, snippet, line, tags }`) sorted by score.
+(`{ path, format, name, score, snippet, line, tags, supersededBy? }`) sorted by
+score, except that a [replaced note](#replaced-notes) comes after its replacement.
 
 ```bash
 curl "http://localhost:3001/api/search?q=roadmap"
 curl "http://localhost:3001/api/search?tag=project"
 ```
+
+#### Replaced notes
+
+A note says that it replaces an older one in its frontmatter, or with a typed link in
+its text (`[[Use MySQL|rel:supersedes]]`):
+
+```markdown
+---
+supersedes: '[[Use MySQL]]'
+---
+```
+
+`/api/search`, `/api/semantic-search`, `/api/hybrid-search`, `/api/context` and
+`/api/think` then lead with the current note:
+
+- **Label.** Hits, passages and citations from the old note carry
+  `supersededBy: string[]`, the paths of the current notes. A chain is followed to its
+  end: if C replaces B and B replaces A, both A and B are labelled with C.
+- **Order.** If both match, the current note is listed directly above the old one, unless
+  it already ranks higher. This happens before `limit` cuts the list. Scores don't change,
+  so a list can have a lower score above a higher one.
+- **Answers.** `/api/context` and `/api/think` put a passage from the current note before
+  the old one, even if it didn't match the question. If only one fits the budget, the
+  current one stays. If that passage is longer than what is left of the budget, it is cut
+  to fit, and the bundle ends there.
+
+Links that form a loop, point to the note itself or have no target are ignored. Links
+resolve as they do everywhere else, so a path that no longer exists falls back to a note
+with the same file name. A link to one heading (`[[Handbook#Expenses]]`) still replaces
+the whole note. The old note stays in the vault and in every list. An HTML document can be
+replaced, but can't replace anything, because links are only read from Markdown.
 
 ### `GET /api/skills?q=...`
 
@@ -493,8 +532,9 @@ curl "http://localhost:3001/api/skills/curator?duplicateThreshold=0.75&staleAfte
 
 Ranks Markdown passages and extracted HTML sections against the required `q`
 by TF-IDF cosine similarity by default. Opt-in embeddings use the same chunks.
-Returns `SemanticHit[]` (`{ path, format, heading?, snippet, score, chunkIndex }`)
-sorted by score.
+Returns `SemanticHit[]` (`{ path, format, heading?, snippet, score, chunkIndex,
+supersededBy? }`) sorted by score, with [replaced notes](#replaced-notes) after their
+replacement.
 
 ```bash
 curl "http://localhost:3001/api/semantic-search?q=how%20do%20backups%20work"
@@ -512,9 +552,10 @@ per request. Ranking is identical to reading the vault fresh each time.
 Fusion** (`hybrid.ts`), so a note found by either — or modestly by both — ranks
 well without normalizing the engines' non-comparable scores. `q` is required.
 Returns `HybridHit[]` (`{ path, format, name, score, snippet, heading?, line, tags,
-sources }`, where `sources` is a subset of `["text","semantic"]`) sorted by the
-fused score; the exact lexical line is preferred as the display snippet. Reads
-through the same cached index, and runs locally with no API key.
+sources, supersededBy? }`, where `sources` is a subset of `["text","semantic"]`) sorted
+by the fused score, with [replaced notes](#replaced-notes) after their replacement; the
+exact lexical line is preferred as the display snippet. Reads through the same cached
+index, and runs locally with no API key.
 
 ```bash
 curl "http://localhost:3001/api/hybrid-search?q=backup%20restore%20procedure"
@@ -534,7 +575,9 @@ search and runs offline by default.
 
 Assembly: take the top query-ranked chunks (`kind: "match"`), then — if `path`
 is given — the focus note + backlink neighbors (`kind: "neighbor"`); de-dupe by
-path+heading+text, pack in priority order, and stop when the budget is hit.
+path+heading+text, pack in priority order, and stop when the budget is hit. A passage
+from a [replaced note](#replaced-notes) has `supersededBy` and follows one from the
+current note. If that one didn't match the query, its `kind` is `"neighbor"`.
 
 Returns a `ContextBundle` (from `@repo/shared`):
 
@@ -635,6 +678,10 @@ Returns an `AnswerKit` (from `@repo/shared`), optionally with `answer`:
 Each `citations[].block` is the passage's block-anchor **id only** — the bare
 `claim-1`, not the on-page `^claim-1` marker — so it can be passed straight to
 `/api/block?block=`. It is present only when the passage carries an anchor.
+
+A citation from a [replaced note](#replaced-notes) has `supersededBy`, and the current
+note is cited before it. With `synthesize=1`, the model is told to answer from the
+current one.
 
 The gap analysis is deterministic and computed with **no model**: `weakCoverage`
 is true when the best match score is below `threshold` (or nothing matched), and

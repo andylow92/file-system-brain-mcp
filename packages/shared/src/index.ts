@@ -48,8 +48,8 @@ export interface Backlink {
   /** Display name (basename) of the linking note. */
   name: string;
   /**
-   * Typed relation extracted from the wikilink, e.g. `[[Target|rel:supports]]`
-   * → `"supports"`. Absent when the link did not carry a `rel:` marker.
+   * The link's relation: `"supports"` for `[[Target|rel:supports]]`, or the name of the
+   * frontmatter field that holds the link. Absent for a plain link in the text.
    */
   type?: string;
 }
@@ -113,6 +113,8 @@ export interface SearchMatch {
   line: number;
   /** Tags declared by the note. */
   tags: string[];
+  /** Paths of the current notes, when other notes have replaced this one. */
+  supersededBy?: string[];
 }
 
 /**
@@ -208,4 +210,5 @@ export * from './semantic.js';
 export * from './similarity.js';
 export * from './skillCurator.js';
 export * from './skills.js';
+export * from './supersession.js';
 export * from './think.js';

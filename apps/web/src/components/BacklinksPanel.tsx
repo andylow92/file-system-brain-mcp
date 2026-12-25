@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Backlink } from '@repo/shared';
+import { SUPERSEDES_RELATION, type Backlink } from '@repo/shared';
 import { fetchBacklinks, getErrorMessage } from '../api/files';
 
 interface BacklinksPanelProps {
@@ -14,6 +14,8 @@ interface BacklinksResult {
   backlinks: Backlink[];
   error?: string;
 }
+
+const replacesThis = (backlink: Backlink) => backlink.type === SUPERSEDES_RELATION;
 
 export function BacklinksPanel({ filePath, refreshKey, onSelectFile }: BacklinksPanelProps) {
   // Tagged with its file: a refresh keeps the list on screen, while another
@@ -49,7 +51,10 @@ export function BacklinksPanel({ filePath, refreshKey, onSelectFile }: Backlinks
   }
 
   const loaded = result?.filePath === filePath ? result : null;
-  const backlinks = loaded?.backlinks ?? [];
+  // Whoever opens an outdated note should see first what replaced it.
+  const backlinks = [...(loaded?.backlinks ?? [])].sort(
+    (a, b) => Number(replacesThis(b)) - Number(replacesThis(a)),
+  );
 
   return (
     <section className="backlinks-panel" aria-label="Backlinks">
@@ -71,7 +76,14 @@ export function BacklinksPanel({ filePath, refreshKey, onSelectFile }: Backlinks
                 className="backlinks-panel__link"
                 onClick={() => onSelectFile(backlink.path)}
               >
-                <span className="backlinks-panel__name">{backlink.name}</span>
+                <span className="backlinks-panel__name">
+                  {replacesThis(backlink) ? (
+                    <>
+                      <span className="backlinks-panel__relation">Replaced by</span>{' '}
+                    </>
+                  ) : null}
+                  {backlink.name}
+                </span>
                 <span className="backlinks-panel__path">{backlink.path}</span>
               </button>
             </li>

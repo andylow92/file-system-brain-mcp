@@ -84,7 +84,7 @@ the in-process API. Pick the tool that matches your intent:
 | Hybrid (RRF) search                                    | `hybrid_search`     | `GET /api/hybrid-search`     |
 | RAG context bundle (matches + focus-note neighbors)    | `get_context`       | `GET /api/context`           |
 | Cited answer kit + offline gap analysis                | `think`             | `GET /api/think`             |
-| Backlinks (incl. `rel:` type)                          | `get_backlinks`     | `GET /api/backlinks`         |
+| Backlinks (incl. the relation of each link)            | `get_backlinks`     | `GET /api/backlinks`         |
 | Whole vault wikilink graph                             | `get_graph`         | `GET /api/graph`             |
 | Schema pack (canonical `type:`s + relations)           | `schema_pack`       | `GET /api/schema`            |
 | Recent provenance / audit trail                        | `recent_activity`   | `GET /api/audit`             |
@@ -167,6 +167,15 @@ Done and on `main`-track (details + status tables in `docs/implementation.md`):
 - **Links & metadata** — `[[wikilinks]]` (clickable, resolved), a backlinks
   panel (`GET /api/backlinks`), and frontmatter + `#tags` parsing. The pure
   helpers live in `@repo/shared` (`markdown.ts`).
+- **Replaced notes** — a note declares what it replaces with
+  `supersedes: "[[Old note]]"` in its frontmatter or `[[Old note|rel:supersedes]]` in
+  its text. Search, `get_context` and `think` then list the current note before the
+  old one and label the old one `supersededBy`; scores don't change. An answer also
+  gets a passage from the current note if that didn't match. The web UI shows
+  "Replaced by". The map is cached in `VaultIndex`; the pure helpers live in
+  `@repo/shared` (`supersession.ts`). If you are an agent: **when you write a note that
+  makes an older one out of date, declare `supersedes` on the new one**.
+  [Rules](apps/api/README.md#replaced-notes).
 - **Rich rendering** — the preview uses `react-markdown` + `remark-gfm`
   (tables, task lists, strikethrough, autolinks, h3–h6), `remark-math` +
   `rehype-katex` (math), and highlight.js for fenced code (with a copy button).
@@ -234,8 +243,8 @@ Done and on `main`-track (details + status tables in `docs/implementation.md`):
   **`id:`** is the note's stable identity (opt-in via the `ensure_id` patch
   op), accepted as `?id=` on `/api/file` / `/api/block` reads and on the
   patch endpoint. **Typed wikilinks** `[[Target|rel:supports]]` surface a
-  relation on `/api/backlinks` (plain aliases still work). Pure helpers live
-  in `@repo/shared` (`blocks.ts`, `noteId.ts`).
+  relation on `/api/backlinks` (plain aliases still work), as do links in
+  frontmatter fields. Pure helpers live in `@repo/shared` (`blocks.ts`, `noteId.ts`).
 - **Knowledge graph** — the vault's `[[wikilink]]` graph is rendered as an
   interactive, force-directed **Graph** tab in the web UI (click a node to open
   the note, hover to highlight its neighbors, unresolved link targets shown as
@@ -450,9 +459,8 @@ person`). `GET /api/schema` (and the `schema_pack` MCP tool) returns
 core retrieval and self-improvement surface (search, embeddings, RAG, `think`,
 maintenance, feedback) is now in place. So is the HTML documents track
 (`H0`–`H7`); `H8` is parked. Open on the task board in
-[`docs/agent-roadmap.md`](docs/agent-roadmap.md): flags on replaced notes (`T2`),
-search by words and file names (`T3`), and dates in answers (`T4`). New agent work
-goes there too.
+[`docs/agent-roadmap.md`](docs/agent-roadmap.md): search by words and file names
+(`T3`), and dates in answers (`T4`). New agent work goes there too.
 
 ---
 
@@ -469,7 +477,8 @@ apps/
          # by default; bundled to a single bin (`apps/mcp/dist/server.js`, npm `fsbrain-mcp`).
 packages/
   shared/  # Shared TS contracts + pure utilities: markdown.ts, search.ts, semantic.ts,
-           # context.ts (token-budgeted bundle packing), graph.ts (wikilink graph).
+           # context.ts (token-budgeted bundle packing), graph.ts (wikilink graph),
+           # supersession.ts (which notes have been replaced).
 docs/      # Agent + human knowledge base. Start at implementation.md. README visuals: assets/.
 serve-2800.mjs  # Serves the built UI and the API on one local port (127.0.0.1).
 ```

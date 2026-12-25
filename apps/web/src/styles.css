@@ -1968,6 +1968,10 @@ select:focus-visible {
   font-size: var(--type-body);
 }
 
+.backlinks-panel__relation {
+  color: var(--color-text-muted);
+}
+
 .backlinks-panel__path {
   font-size: var(--type-caption);
   color: var(--color-text-dim);
@@ -3108,6 +3112,12 @@ select:focus-visible {
 .search-dialog__result-path {
   font-size: var(--type-caption);
   color: var(--color-text-dim);
+}
+
+/* Says that the hit is out of date, so it reads stronger than the path above it. */
+.search-dialog__result-replaced {
+  font-size: var(--type-caption);
+  font-weight: 600;
 }
 
 .search-dialog__result-snippet {

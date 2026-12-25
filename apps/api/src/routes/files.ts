@@ -26,12 +26,14 @@ import type {
   SchemaPack,
   SearchMatch,
   SkillCuratorFinding,
+  SupersededBy,
   VaultEvent,
 } from '@repo/shared';
 import {
   BlockNotFoundError,
   MAX_SPIFFE_ID_LENGTH,
   PATCH_OP_TYPES,
+  SUPERSEDES_RELATION,
   SectionNotFoundError,
   applyPatchOp,
   assembleAnswerKit,
@@ -42,12 +44,15 @@ import {
   curateSkills,
   ensureNoteId,
   extractBlockAnchors,
+  extractFrontmatterRelations,
   extractWikilinks,
   findBlock,
   findKnowledgeGaps,
   findNoteId,
   findTextMatch,
   isAgentActor,
+  labelSuperseded,
+  listCurrentFirst,
   listSkills,
   mimeTypeForFormat,
   DEFAULT_DUPLICATE_THRESHOLD,
@@ -477,15 +482,21 @@ async function handleGetBacklinks({ res, url, vaultIndex }: RequestContext): Pro
       continue;
     }
 
-    const matchingLink = extractWikilinks(content).find(
-      (link) => resolveWikilink(link.target, allPaths) === targetPath,
-    );
+    const linksHere = (link: { target: string }) =>
+      resolveWikilink(link.target, allPaths) === targetPath;
+    const links = extractWikilinks(content).filter(linksHere);
 
-    if (matchingLink) {
+    if (links.length > 0) {
+      // A frontmatter link gets its type from the field it sits in. When a note links
+      // here in several ways, the one that says it replaces this document wins.
+      const types = [...extractFrontmatterRelations(content).filter(linksHere), ...links].flatMap(
+        (link) => link.type ?? [],
+      );
+      const type = types.find((name) => name === SUPERSEDES_RELATION) ?? types[0];
       backlinks.push({
         path: sourcePath,
         name: sourcePath.split('/').pop() ?? sourcePath,
-        ...(matchingLink.type ? { type: matchingLink.type } : {}),
+        ...(type ? { type } : {}),
       });
     }
   }
@@ -980,7 +991,9 @@ async function handleSearch({ res, url, vaultIndex }: RequestContext): Promise<v
   }
 
   matches.sort((a, b) => b.score - a.score || a.path.localeCompare(b.path));
-  sendJson(res, 200, { success: true, data: matches.slice(0, limit) });
+  const supersededBy = await vaultIndex.getSupersededBy();
+  const hits = listCurrentFirst(matches, supersededBy).slice(0, limit);
+  sendJson(res, 200, { success: true, data: labelSuperseded(hits, supersededBy) });
 }
 
 /**
@@ -1059,8 +1072,20 @@ async function handleSemanticSearch({ res, url, vaultIndex }: RequestContext): P
     throw new Error('"q" is required');
   }
 
-  const hits = await vaultIndex.semanticSearch(query, { limit });
-  sendJson(res, 200, { success: true, data: hits });
+  const supersededBy = await vaultIndex.getSupersededBy();
+  const ranked = await vaultIndex.semanticSearch(query, {
+    limit: rankingLimit(limit, supersededBy),
+  });
+  const hits = listCurrentFirst(ranked, supersededBy).slice(0, limit);
+  sendJson(res, 200, { success: true, data: labelSuperseded(hits, supersededBy) });
+}
+
+/**
+ * How many passages to ask the index for. A current note can rank anywhere below
+ * the one it replaced, so a vault with replaced notes needs the whole ranking.
+ */
+function rankingLimit(limit: number, supersededBy: SupersededBy): number {
+  return supersededBy.size > 0 ? Infinity : limit;
 }
 
 const DEFAULT_HYBRID_LIMIT = 10;
@@ -1134,19 +1159,22 @@ async function handleHybridSearch({ res, url, vaultIndex }: RequestContext): Pro
   }
 
   const documents = await vaultIndex.getSearchDocuments();
+  const supersededBy = await vaultIndex.getSupersededBy();
 
   // Lexical ranking: notes ordered by full-text + filename match.
-  const lexical = rankByText(documents, query).slice(0, HYBRID_CANDIDATE_LIMIT);
+  const textMatches = rankByText(documents, query);
+  const lexical = textMatches.slice(0, HYBRID_CANDIDATE_LIMIT);
 
   // Semantic ranking: collapse the per-chunk ranking to the best chunk per note,
   // preserving order (the index returns chunks already sorted by score).
   // Oversample chunks, then keep the top HYBRID_CANDIDATE_LIMIT *distinct* notes
   // so semantic feeds RRF a pool comparable to lexical even on long-note vaults.
+  const chunkLimit = HYBRID_CANDIDATE_LIMIT * HYBRID_CHUNK_OVERSAMPLE;
   const ranked = await vaultIndex.rankedChunks(query, {
-    limit: HYBRID_CANDIDATE_LIMIT * HYBRID_CHUNK_OVERSAMPLE,
+    limit: rankingLimit(chunkLimit, supersededBy),
   });
   const bestChunk = new Map<string, RankedChunk>();
-  for (const chunk of ranked) {
+  for (const chunk of ranked.slice(0, chunkLimit)) {
     if (!bestChunk.has(chunk.path)) {
       bestChunk.set(chunk.path, chunk);
       if (bestChunk.size >= HYBRID_CANDIDATE_LIMIT) {
@@ -1156,15 +1184,41 @@ async function handleHybridSearch({ res, url, vaultIndex }: RequestContext): Pro
   }
 
   // Fuse by rank (scales aren't comparable across engines).
-  const fused = reciprocalRankFusion([
-    { keys: lexical.map((match) => match.path), label: 'text' },
-    { keys: [...bestChunk.keys()], label: 'semantic' },
-  ]);
+  const fuse = (text: readonly SearchMatch[], semantic: Iterable<string>) =>
+    reciprocalRankFusion([
+      { keys: text.map((match) => match.path), label: 'text' },
+      { keys: [...semantic], label: 'semantic' },
+    ]);
+  const fused = fuse(lexical, bestChunk.keys());
 
   const lexicalByPath = new Map(lexical.map((match) => [match.path, match]));
   const contentByPath = new Map(documents.map((doc) => [doc.path, doc.content]));
 
-  const hits: HybridHit[] = fused.slice(0, limit).map((item) => {
+  // Both pools are cut, so look further down for the current notes that match. They go
+  // last, scored by their real ranks, and `listCurrentFirst` moves each one from there
+  // to directly above the note it replaced.
+  const pool = new Set(fused.map((item) => item.key));
+  const cutOff = new Set(
+    [...pool].flatMap((path) => supersededBy.get(path) ?? []).filter((path) => !pool.has(path)),
+  );
+  if (cutOff.size > 0) {
+    const everyMatch = fuse(textMatches, new Set(ranked.map((chunk) => chunk.path)));
+    for (const item of everyMatch.filter(({ key }) => cutOff.has(key))) {
+      const textMatch = textMatches.find((match) => match.path === item.key);
+      const chunk = ranked.find((candidate) => candidate.path === item.key);
+      if (textMatch) {
+        lexicalByPath.set(item.key, textMatch);
+      }
+      if (chunk) {
+        bestChunk.set(item.key, chunk);
+      }
+      fused.push(item);
+    }
+  }
+
+  const notes = fused.map((item) => ({ ...item, path: item.key }));
+  const top = listCurrentFirst(notes, supersededBy).slice(0, limit);
+  const hits: HybridHit[] = top.map((item) => {
     const lex = lexicalByPath.get(item.key);
     const sem = bestChunk.get(item.key);
     const content = contentByPath.get(item.key) ?? '';
@@ -1189,7 +1243,7 @@ async function handleHybridSearch({ res, url, vaultIndex }: RequestContext): Pro
     };
   });
 
-  sendJson(res, 200, { success: true, data: hits });
+  sendJson(res, 200, { success: true, data: labelSuperseded(hits, supersededBy) });
 }
 
 const DEFAULT_CONTEXT_BUDGET = 2000;
@@ -1245,6 +1299,44 @@ function buildContextNeighbors(
   return neighbors;
 }
 
+/**
+ * The passage that represents a note in an answer: its best match for the query, or
+ * its opening chunk when `ranked` has none. That one scores 0 on purpose. It carries
+ * no relevance signal, so it must not count toward coverage strength
+ * (`gaps.weakCoverage` / `topScore`), though its terms still count as covered.
+ */
+function pickPassage(
+  notePath: string,
+  ranked: readonly RankedChunk[],
+  documents: readonly SearchDocument[],
+): ContextCandidate | undefined {
+  const match = ranked.find((chunk) => chunk.path === notePath);
+  const doc = documents.find((candidate) => candidate.path === notePath);
+  const chunk = match ?? (doc && chunkDocument(doc)[0]);
+  return (
+    chunk && {
+      path: notePath,
+      ...(chunk.heading ? { heading: chunk.heading } : {}),
+      text: chunk.text,
+      score: match?.score ?? 0,
+    }
+  );
+}
+
+/** A passage from a current note, for an answer with the old one. It may have only a title. */
+function pickCurrentPassage(
+  notePath: string,
+  ranked: readonly RankedChunk[],
+  documents: readonly SearchDocument[],
+): ContextCandidate | undefined {
+  const doc = documents.find((candidate) => candidate.path === notePath);
+  const title = doc && firstBodyLine(doc.content);
+  return (
+    pickPassage(notePath, ranked, documents) ??
+    (title ? { path: notePath, text: title, score: 0 } : undefined)
+  );
+}
+
 async function handleGetContext({ res, url, vaultIndex }: RequestContext): Promise<void> {
   const query = (url.searchParams.get('q') ?? '').trim();
   if (!query) {
@@ -1259,8 +1351,12 @@ async function handleGetContext({ res, url, vaultIndex }: RequestContext): Promi
       : DEFAULT_CONTEXT_BUDGET;
 
   // (1) The most relevant passages for the query, with full chunk text.
-  const ranked = await vaultIndex.rankedChunks(query, { limit: CONTEXT_MATCH_LIMIT });
-  const matches: ContextCandidate[] = ranked.map((chunk) => ({
+  const documents = await vaultIndex.getSearchDocuments();
+  const supersededBy = await vaultIndex.getSupersededBy();
+  const ranked = await vaultIndex.rankedChunks(query, {
+    limit: rankingLimit(CONTEXT_MATCH_LIMIT, supersededBy),
+  });
+  const matches: ContextCandidate[] = ranked.slice(0, CONTEXT_MATCH_LIMIT).map((chunk) => ({
     path: chunk.path,
     ...(chunk.heading ? { heading: chunk.heading } : {}),
     text: chunk.text,
@@ -1268,17 +1364,18 @@ async function handleGetContext({ res, url, vaultIndex }: RequestContext): Promi
   }));
 
   // (2) When focused on a note, add it + its backlinks as neighbor context.
-  const neighbors = focusPath
-    ? buildContextNeighbors(await vaultIndex.getSearchDocuments(), focusPath)
-    : undefined;
+  const neighbors = focusPath ? buildContextNeighbors(documents, focusPath) : undefined;
 
-  // (3) De-dupe + pack within the token budget (pure, tested in @repo/shared).
+  // (3) De-dupe, put current notes before the ones they replaced, and pack within the
+  // token budget (pure, tested in @repo/shared).
   const bundle = assembleContextBundle({
     query,
     ...(focusPath ? { focusPath } : {}),
     tokenBudget,
     matches,
     neighbors,
+    supersededBy,
+    findPassage: (notePath) => pickCurrentPassage(notePath, ranked, documents),
   });
 
   sendJson(res, 200, { success: true, data: bundle });
@@ -1315,69 +1412,43 @@ async function handleThink(context: RequestContext): Promise<void> {
       : DEFAULT_THINK_BUDGET;
 
   const documents = await vaultIndex.getSearchDocuments();
+  const supersededBy = await vaultIndex.getSupersededBy();
 
   // Hybrid match selection: fuse lexical + semantic by rank, then bring in each
   // fused note's full passage text (the semantic chunk, or — for a lexical-only
   // note — its leading chunk, so a keyword-only hit is never dropped).
   const lexical = rankByText(documents, query).slice(0, HYBRID_CANDIDATE_LIMIT);
+  const chunkLimit = THINK_MATCH_LIMIT * THINK_CHUNK_OVERSAMPLE;
   const ranked = await vaultIndex.rankedChunks(query, {
-    limit: THINK_MATCH_LIMIT * THINK_CHUNK_OVERSAMPLE,
+    limit: rankingLimit(chunkLimit, supersededBy),
   });
-  // Collapse to the best chunk per note. The `rankedChunks` limit above already
-  // bounds this map, and `fused.slice(0, THINK_MATCH_LIMIT)` bounds the final
-  // pool — so, unlike `handleHybridSearch` (which serves a much wider list and
-  // caps distinct notes at HYBRID_CANDIDATE_LIMIT), no explicit cap is needed here.
-  const bestChunk = new Map<string, RankedChunk>();
-  for (const chunk of ranked) {
-    if (!bestChunk.has(chunk.path)) {
-      bestChunk.set(chunk.path, chunk);
-    }
-  }
+  const pool = ranked.slice(0, chunkLimit);
+  // Collapse to one entry per note, best chunk first. The pool above already bounds
+  // this list, and `fused.slice(0, THINK_MATCH_LIMIT)` bounds the final one, so, unlike
+  // `handleHybridSearch` (which serves a much wider list and caps distinct notes at
+  // HYBRID_CANDIDATE_LIMIT), no explicit cap is needed here.
+  const semanticPaths = [...new Set(pool.map((chunk) => chunk.path))];
 
   const fused = reciprocalRankFusion([
     { keys: lexical.map((match) => match.path), label: 'text' },
-    { keys: [...bestChunk.keys()], label: 'semantic' },
+    { keys: semanticPaths, label: 'semantic' },
   ]);
-
-  const documentsByPath = new Map(documents.map((doc) => [doc.path, doc]));
-  const matches: ContextCandidate[] = [];
-  for (const item of fused.slice(0, THINK_MATCH_LIMIT)) {
-    const sem = bestChunk.get(item.key);
-    if (sem) {
-      matches.push({
-        path: sem.path,
-        ...(sem.heading ? { heading: sem.heading } : {}),
-        text: sem.text,
-        score: sem.score,
-      });
-      continue;
-    }
-    // Lexical-only note: include its leading chunk. Score 0 is deliberate — a
-    // keyword/filename hit carries no comparable relevance signal, so it does
-    // not count toward coverage *strength* (`gaps.weakCoverage` / `topScore`).
-    // Its terms still register as covered via `uncoveredTerms`, so a pure
-    // keyword hit can read as "weak coverage" yet leave no term uncovered.
-    const doc = documentsByPath.get(item.key);
-    const lead = doc && chunkDocument(doc)[0];
-    if (lead?.text) {
-      matches.push({
-        path: item.key,
-        ...(lead.heading ? { heading: lead.heading } : {}),
-        text: lead.text,
-        score: 0,
-      });
-    }
-  }
+  const matches = fused
+    .slice(0, THINK_MATCH_LIMIT)
+    .flatMap((item) => pickPassage(item.key, pool, documents) ?? []);
 
   // When focused on a note, add it + its backlinks as neighbor context.
   const neighbors = focusPath ? buildContextNeighbors(documents, focusPath) : undefined;
 
+  // Current notes go in before the ones they replaced, even when they didn't match.
   const bundle = assembleContextBundle({
     query,
     ...(focusPath ? { focusPath } : {}),
     tokenBudget,
     matches,
     neighbors,
+    supersededBy,
+    findPassage: (notePath) => pickCurrentPassage(notePath, ranked, documents),
   });
 
   const kit = assembleAnswerKit(query, bundle);
