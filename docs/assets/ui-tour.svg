@@ -8,16 +8,16 @@
 <style>
 /* Tokens: names and values from the dark theme in apps/web/src/styles.css, without the "color-" prefix. */
 svg {
-  --bg: #141519; --bg-raised: #1a1c21; --surface: #22252b; --surface-strong: #3a3e47;
-  --border: rgba(255, 255, 255, .08); --border-strong: rgba(255, 255, 255, .15);
-  --text: #eeeef2; --text-muted: #a8aab3; --text-dim: #9395a0;
-  --accent: #0a84ff; --accent-strong: #2f93ff; --accent-text: #5eb0ff;
-  --accent-soft: rgba(10, 132, 255, .16); --accent-ring: rgba(10, 132, 255, .4);
-  --success: #30d158; --danger: #ff5f57; --folder: #64a8ff; --file: #9298a4;
-  --sidebar: #18191f; --popover: #20232a; /* the translucent materials, as they land on --bg */
+  --bg: #111419; --bg-raised: #1b2028; --surface: #242a33; --surface-strong: #343d49;
+  --border: rgba(190, 207, 230, .11); --border-strong: rgba(190, 207, 230, .21);
+  --text-strong: #f6f8fc; --text: #e0e5ed; --text-muted: #b6c0ce; --text-dim: #a1adbe;
+  --accent: #83afff; --accent-strong: #a2c4ff; --accent-text: #a0c6ff; --on-accent: #10213b;
+  --accent-soft: #233650; --accent-ring: rgba(160, 198, 255, .58); --selection: #243c60;
+  --success: #6bc68b; --danger: #ff9696; --folder: #90a9cc; --file: #8896a9;
+  --sidebar: #1a1e26; --popover: #232932; /* the translucent materials, as they land on --bg */
 }
 svg { /* note types, from packages/shared/src/schema.ts */
-  --idea: #c9a14a; --meeting: #b58bc4; --person: #6fa8c7; --project: #0a84ff; --skill: #5b9aa0; --topic: #7cb89a; --missing: #ff5f57;
+  --idea: #c9a14a; --meeting: #b58bc4; --person: #6fa8c7; --project: #0a84ff; --skill: #5b9aa0; --topic: #7cb89a; --missing: var(--danger);
 }
 /* Type. The fonts are embedded at the end of this file; system fonts take over where they are blocked. */
 text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; fill: var(--text) }
@@ -26,7 +26,7 @@ text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-sys
 .m { font-weight: 500 } .b { font-weight: 600 }
 .caps { letter-spacing: .04em } .note { letter-spacing: .064px } .snug { letter-spacing: -.005em } .loose { letter-spacing: .005em } .loose2 { letter-spacing: .01em } .num { font-variant-numeric: tabular-nums } .mid { text-anchor: middle }
 .muted { fill: var(--text-muted) } .dim { fill: var(--text-dim) } .link { fill: var(--accent-text) }
-.ink { fill: var(--text) } .on { fill: #fff } .danger { fill: var(--danger) }
+.ink { fill: var(--text) } .on { fill: var(--on-accent) } .wordmark, .h1, .h2, .selected { fill: var(--text-strong) } .danger { fill: var(--danger) }
 .s10 { font-size: 10px } .s11 { font-size: 11px } .s11-5 { font-size: 11.5px } .s12 { font-size: 12px } .s14 { font-size: 14px } .s14-4 { font-size: 14.4px } .s15 { font-size: 15px } .s16 { font-size: 16px } .s17 { font-size: 17px } .s20 { font-size: 20px }
 .wordmark { font: italic 500 20.8px Fraunces, ui-serif, Georgia, serif; letter-spacing: -.02em } .status { font-style: italic; font-weight: 400 } .tag { letter-spacing: .05em } .end { text-anchor: end }
 .h1 { font-size: 41px; letter-spacing: -.028em } .h2 { font-size: 26.4px; letter-spacing: -.018em } .cap { font-size: 23px; letter-spacing: -.01em }
@@ -34,11 +34,11 @@ text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-sys
 .line { fill: none; stroke: var(--border) } .line.strong { stroke: var(--border-strong) }
 .ic { fill: none; stroke: var(--text-muted); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round }
 .ic.dim { stroke: var(--text-dim) } .ic.file { stroke: var(--file) } .ic.folder { stroke: var(--folder); fill: var(--folder) }
-.ic.on { stroke: #fff } .ic.danger { stroke: var(--danger); fill: none }
+.ic.on { stroke: var(--on-accent) } .ic.selected { stroke: var(--accent-text) } .ic.danger { stroke: var(--danger); fill: none }
 .btn { fill: none; stroke: var(--border) } .field { fill: var(--bg); stroke: var(--border) }
 .ic.ink-stroke { stroke: var(--text) }
 .card { fill: var(--surface); stroke: var(--border) } .pre { fill: var(--bg-raised); stroke: var(--border) }
-.pill { fill: var(--surface-strong) } .chip { fill: var(--accent-soft) } .chip.solid { fill: var(--surface) } .ringed { stroke: var(--accent-ring) }
+.pill { fill: var(--surface-strong) } .chip { fill: var(--accent-soft) } .chip.solid { fill: var(--surface) } .ringed { stroke: var(--accent) }
 .under { stroke: var(--accent-ring) } .approve-btn { fill: var(--accent); stroke: var(--accent-strong) }
 .key { fill: var(--surface-strong); stroke: var(--border-strong) } .click { fill: var(--accent-ring); stroke: var(--accent-text); transform-box: fill-box; transform-origin: center }
 .canvas { fill: url(#canvas-light); stroke: var(--border) } .float-card { fill: var(--popover); stroke: var(--border) } .float-card.strong { stroke: var(--border-strong) }
@@ -173,7 +173,7 @@ svg:hover * { animation-play-state: paused }
   <clipPath id="window"><rect x="16" y="12" width="1168" height="899" rx="12"/></clipPath>
   <clipPath id="viewer"><rect x="288" y="56" width="672" height="584"/></clipPath>
   <clipPath id="canvas"><rect x="313" y="143" width="622" height="466.7" rx="11"/></clipPath>
-  <radialGradient id="canvas-light" cx=".5" cy=".45" r=".78"><stop stop-color="#1b2029"/><stop offset="1" stop-color="#1a1c21"/></radialGradient>
+  <radialGradient id="canvas-light" cx=".5" cy=".45" r=".78"><stop stop-color="#212833"/><stop offset="1" stop-color="#1b2028"/></radialGradient>
   <radialGradient id="glow-idea"><stop offset="0.3" stop-color="var(--idea)"/><stop offset="0.7" stop-color="var(--idea)" stop-opacity="0.4"/><stop offset="1" stop-color="var(--idea)" stop-opacity="0"/></radialGradient>
   <radialGradient id="glow-meeting"><stop offset="0.3" stop-color="var(--meeting)"/><stop offset="0.7" stop-color="var(--meeting)" stop-opacity="0.4"/><stop offset="1" stop-color="var(--meeting)" stop-opacity="0"/></radialGradient>
   <radialGradient id="glow-person"><stop offset="0.3" stop-color="var(--person)"/><stop offset="0.7" stop-color="var(--person)" stop-opacity="0.4"/><stop offset="1" stop-color="var(--person)" stop-opacity="0"/></radialGradient>
@@ -194,7 +194,7 @@ svg:hover * { animation-play-state: paused }
   <linearGradient id="e16" gradientUnits="userSpaceOnUse" x1="748" y1="541.5" x2="921.6" y2="559.8"><stop stop-color="var(--topic)"/><stop offset="1" stop-color="var(--skill)"/></linearGradient>
 </defs>
 
-<rect x="16" y="12" width="1168" height="899" rx="12" fill="#141519"/>
+<rect x="16" y="12" width="1168" height="899" rx="12" fill="var(--bg)"/>
 <g clip-path="url(#window)">
   <!-- Browser bar -->
   <rect x="16" y="12" width="1168" height="36" fill="#202227"/>
@@ -213,7 +213,7 @@ svg:hover * { animation-play-state: paused }
         <rect class="card" x="868.5" y="142.6" width="67" height="27" rx="5.5"/><use class="ic" href="#i-copy" x="878.6" y="149.6" width="13" height="13"/><text class="s12 m muted" x="897.2" y="160.6">Copy</text>
         <text class="serif h1" x="312" y="219.1">Launch Plan</text>
         <text class="s16 note" x="312" y="262.9" textLength="57">Ship the</text><text class="s16 b note" x="372.8" y="262.9" textLength="53.9">v1 vault</text><text class="s16 note" x="430.4" y="262.9" textLength="283.6">with hybrid search and the review queue.</text>
-        <g opacity=".6"><rect class="btn" x="719.3" y="247.7" width="45.7" height="21.6" rx="5.5"/><text class="mono s12 muted" x="724" y="262.2">^goal</text></g>
+        <g><rect class="btn" x="719.3" y="247.7" width="45.7" height="21.6" rx="5.5"/><text class="mono s12 dim" x="724" y="262.2">^goal</text></g>
         <!-- Milestones table -->
         <text class="serif h2" x="312" y="334.8">Milestones</text>
         <text class="b note muted" x="312" y="389.5">Week</text><text class="b note muted" x="369.6" y="389.5">Milestone</text><text class="b note muted" x="520.8" y="389.5">Owner</text><path class="line strong" d="M312 403.9H584.5"/>
@@ -347,12 +347,12 @@ svg:hover * { animation-play-state: paused }
       <!-- Tabs, shared by all scenes -->
       <g class="tabs-scroll">
         <path class="line" d="M312 119.8H936"/>
-        <text class="mid b tab-preview" x="348.8" y="102.4">Preview</text><path class="scene-note" d="M321.6 120.3a3 3 0 0 1 3-3h48.5a3 3 0 0 1 3 3z" fill="#0a84ff"/>
+        <text class="mid b tab-preview" x="348.8" y="102.4">Preview</text><path class="scene-note" d="M321.6 120.3a3 3 0 0 1 3-3h48.5a3 3 0 0 1 3 3z" fill="var(--accent)"/>
         <text class="mid m muted" x="416.2" y="102.4">Split</text>
         <text class="mid m muted" x="471.5" y="102.4">Edit</text>
-        <text class="mid m muted tab-activity" x="536.1" y="102.4">Activity</text><path class="scene-activity" d="M509.9 120.3a3 3 0 0 1 3-3h46.5a3 3 0 0 1 3 3z" fill="#30d158"/>
-        <text class="mid m muted tab-review" x="610.6" y="102.4">Review</text><path class="scene-review" d="M585.5 120.3a3 3 0 0 1 3-3h66.7a3 3 0 0 1 3 3z" fill="#d86ef0"/><rect x="637.7" y="90.3" width="16.5" height="17.4" rx="8.2" fill="var(--accent)"/><text class="mid s11 b on badge-2" x="645.9" y="102.3">2</text><text class="mid s11 b on badge-1" x="645.9" y="102.3">1</text>
-        <text class="mid m muted tab-graph" x="703.4" y="102.4">Graph</text><path class="scene-graph" d="M681.4 120.3a3 3 0 0 1 3-3h38a3 3 0 0 1 3 3z" fill="#ff5fa8"/>
+        <text class="mid m muted tab-activity" x="536.1" y="102.4">Activity</text><path class="scene-activity" d="M509.9 120.3a3 3 0 0 1 3-3h46.5a3 3 0 0 1 3 3z" fill="var(--success)"/>
+        <text class="mid m muted tab-review" x="610.6" y="102.4">Review</text><path class="scene-review" d="M585.5 120.3a3 3 0 0 1 3-3h66.7a3 3 0 0 1 3 3z" fill="#e28dda"/><rect x="637.7" y="90.3" width="16.5" height="17.4" rx="8.2" fill="var(--surface-strong)"/><text class="mid s11 b ink badge-2" x="645.9" y="102.3">2</text><text class="mid s11 b ink badge-1" x="645.9" y="102.3">1</text>
+        <text class="mid m muted tab-graph" x="703.4" y="102.4">Graph</text><path class="scene-graph" d="M681.4 120.3a3 3 0 0 1 3-3h38a3 3 0 0 1 3 3z" fill="#ff8189"/>
       </g>
     </g>
 
@@ -370,12 +370,13 @@ svg:hover * { animation-play-state: paused }
     <use class="ic dim" href="#i-chevron" x="24" y="410.6" width="14" height="14"/><use class="ic folder" href="#i-folder" x="44.4" y="409.6" width="16" height="16"/><text class="m snug" x="66.8" y="422.6">people</text>
     <use class="ic dim" href="#i-chevron" x="24" y="443.9" width="14" height="14" transform="rotate(90 31 450.9)"/><use class="ic folder" href="#i-folder" x="44.4" y="442.9" width="16" height="16"/><text class="m snug" x="66.8" y="455.9">projects</text>
     <use class="ic file" href="#i-html" x="60.4" y="476.3" width="16" height="16"/><text class="muted" x="82.8" y="489.2">deliveries.html</text><rect x="225" y="476.5" width="39.9" height="15.5" rx="3.5" fill="none" stroke="var(--border-strong)"/><text class="s10 b tag muted" x="230.3" y="488">HTML</text>
-    <rect x="12" y="501.9" width="263" height="31.3" rx="6" fill="var(--accent)"/><use class="ic on" href="#i-file" x="60.4" y="509.6" width="16" height="16"/><text class="b on" x="82.8" y="522.5">Launch Plan.md</text>
+    <rect x="12" y="501.9" width="263" height="31.3" rx="6" fill="var(--selection)"/><path d="M18 501.9h3a6 6 0 0 0-6 6v19.3a6 6 0 0 0 6 6h-3a6 6 0 0 1-6-6V507.9a6 6 0 0 1 6-6Z" fill="var(--accent)"/><use class="ic selected" href="#i-file" x="60.4" y="509.6" width="16" height="16"/><text class="b selected" x="82.8" y="522.5">Launch Plan.md</text>
     <use class="ic dim" href="#i-chevron" x="24" y="543.9" width="14" height="14"/><use class="ic folder" href="#i-folder" x="44.4" y="542.9" width="16" height="16"/><text class="m snug" x="66.8" y="555.9">skills</text>
     <g class="new-file"><use class="ic file" href="#i-file" x="44.4" y="576.3" width="16" height="16"/><text class="muted" x="66.8" y="589.2">Glossary.md</text></g>
     <g class="file-below"><use class="ic file" href="#i-file" x="44.4" y="576.3" width="16" height="16"/><text class="muted" x="66.8" y="589.2">welcome.md</text></g>
 
     <!-- Top bar -->
+    <rect width="960" height="55" fill="var(--bg-raised)"/>
     <path class="line" d="M0 55.5H960"/>
     <use href="#mark" x="21.8" y="15.5" width="24" height="24"/>
     <text class="serif wordmark" x="54.5" y="34.1">fsbrain</text>
@@ -387,15 +388,15 @@ svg:hover * { animation-play-state: paused }
     <circle cx="690.7" cy="27.5" r="2.5" fill="var(--text-dim)"/><text class="serif status dim" x="700.4" y="32.4">Saved</text>
     <rect class="btn" x="751.2" y="12" width="93" height="31" rx="7.5"/><use class="ic" href="#i-settings" x="762.9" y="19.5" width="16" height="16"/><text class="m" x="785.3" y="32">Settings</text>
     <rect class="btn" x="853.3" y="12" width="84.5" height="31" rx="7.5"/><text class="m loose dim" x="866.6" y="32.4">Save</text>
-    <g opacity=".8"><rect x="901.3" y="18" width="23.2" height="18.9" rx="6" fill="#fff" fill-opacity=".2"/><use class="ic dim" href="#i-cmd" x="904.6" y="21.9" width="10" height="10"/><text class="mono s11 dim" x="914.3" y="31.2">S</text></g>
+    <g><rect x="901.3" y="18" width="23.2" height="18.9" rx="6" fill="none" stroke="var(--text-dim)" stroke-opacity=".32"/><use class="ic dim" href="#i-cmd" x="904.6" y="21.9" width="10" height="10"/><text class="mono s11 dim" x="914.3" y="31.2">S</text></g>
 
     <!-- Scene 2: Search, over the note -->
     <g class="dialog">
-      <rect x="0" y="0" width="960" height="640" fill="#000" fill-opacity=".45"/>
+      <rect x="0" y="0" width="960" height="640" fill="#04080f" fill-opacity=".58"/>
       <rect x="160" y="76.8" width="640" height="100" rx="12" fill="var(--surface)"/>
       <g class="results">
         <rect x="160" y="76.8" width="640" height="439" rx="12" fill="var(--surface)"/>
-        <rect class="chip" x="167" y="169.8" width="626" height="90" rx="6"/>
+        <rect fill="var(--selection)" x="167" y="169.8" width="626" height="90" rx="6"/><path d="M173 169.8h3a6 6 0 0 0-6 6v78a6 6 0 0 0 6 6h-3a6 6 0 0 1-6-6v-78a6 6 0 0 1 6-6Z" fill="var(--accent)"/>
         <text class="s15 b" x="177" y="192.8" textLength="127.8">Retrieval Notes.md</text><rect class="pill" x="316" y="179.8" width="40.2" height="17" rx="8.5"/><text class="mid s12 m muted" x="336.1" y="192.8">0.03</text>
         <text class="s12 muted" x="177" y="210.8">ideas/Retrieval Notes.md</text><text class="s12 muted" x="177" y="227.8">We rank search results by fusing keyword and semantic rankings</text>
         <rect class="chip solid" x="177" y="234.8" width="57.8" height="17" rx="8.5"/><text class="mid s12 link" x="205.9" y="247.8">#search</text>
@@ -407,9 +408,9 @@ svg:hover * { animation-play-state: paused }
         <text class="s15 b" x="177" y="441.8" textLength="103.5">Search FAQ.md</text><rect class="pill" x="291.7" y="428.8" width="39.8" height="17" rx="8.5"/><text class="mid s12 m muted" x="311.6" y="441.8">0.02</text>
         <text class="s12 dim" x="177" y="459.8">ideas/Search FAQ.md › Search FAQ</text><text class="s12 muted" x="177" y="476.8">Terms are defined in the [[Glossary]]. See also [[Retrieval Notes]].</text>
         <rect class="chip" x="177" y="483.8" width="57.8" height="17" rx="8.5"/><text class="mid s12 link" x="205.9" y="496.8">#search</text>
-        <rect x="158.5" y="75.3" width="643" height="442" rx="13.5" fill="none" stroke="var(--accent-soft)" stroke-width="3"/><rect x="160.5" y="77.3" width="639" height="438" rx="11.5" fill="none" stroke="var(--accent-ring)"/>
+        <rect x="160.5" y="77.3" width="639" height="438" rx="11.5" fill="none" stroke="var(--accent)"/>
       </g>
-      <g class="empty"><rect x="158.5" y="75.3" width="643" height="103" rx="13.5" fill="none" stroke="var(--accent-soft)" stroke-width="3"/><rect x="160.5" y="77.3" width="639" height="99" rx="11.5" fill="none" stroke="var(--accent-ring)"/></g>
+      <g class="empty"><rect x="160.5" y="77.3" width="639" height="99" rx="11.5" fill="none" stroke="var(--accent)"/></g>
       <rect class="btn" x="173.5" y="90.3" width="47" height="24" rx="12"/><text class="mid s12 muted" x="197" y="106.8">Text</text><rect class="btn" x="227.6" y="90.3" width="73.3" height="24" rx="12"/><text class="mid s12 muted" x="264.2" y="106.8">Semantic</text><rect class="chip ringed" x="307.9" y="90.3" width="59.1" height="24" rx="12"/><text class="mid s12 link" x="337.4" y="106.8">Hybrid</text>
       <use class="ic dim" href="#i-search" x="177" y="130.8" width="16" height="16"/><path class="line" d="M161 163.3H799"/>
       <text class="s17 dim placeholder" x="205" y="144.8">Describe what you’re looking for…</text>

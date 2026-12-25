@@ -2,7 +2,7 @@
    fsbrain web UI — design system
    --------------------------------------------------------------------------
    Register: product (a tool, not a landing page). See PRODUCT.md.
-   Identity: graphite macOS chrome + a single system-blue accent, Fraunces for
+   Identity: graphite macOS chrome + a single ink-blue accent, Fraunces for
    prose (its italic for the wordmark and quiet asides), Inter Tight for UI. Every color below comes from
    the token ramp — an ad-hoc hex anywhere else in this file is a bug. The one
    declared exception to "one accent": the per-viewer-tab accent set
@@ -18,44 +18,46 @@
 :root {
   color-scheme: dark;
 
-  /* Graphite canvas. The ramp steps are deliberately wide enough that layers
-     read as layers: page < raised (sidebar) < surface (panels) < hover <
-     strong (chips, pressed). */
-  --color-bg: #141519;
-  --color-bg-raised: #1a1c21;
-  --color-surface: #22252b;
-  --color-surface-hover: #2b2e35;
-  --color-surface-strong: #3a3e47;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-strong: rgba(255, 255, 255, 0.15);
+  /* Cool graphite. The sidebar, panels and interactive surfaces each
+     have a distinct lightness, with fine neutral edges between materials. */
+  --color-bg: #111419;
+  --color-bg-raised: #1b2028;
+  --color-surface: #242a33;
+  --color-surface-hover: #2d3540;
+  --color-surface-strong: #343d49;
+  --color-border: rgba(190, 207, 230, 0.11);
+  --color-border-strong: rgba(190, 207, 230, 0.21);
 
-  /* Paper white on graphite. Muted ≥ 4.5:1 on bg; dim ≥ 4.5:1 (timestamps,
-     hints, placeholders — they are text too). */
-  --color-text: #eeeef2;
-  --color-text-muted: #a8aab3;
-  --color-text-dim: #9395a0;
+  /* Reserve the brightest ink for the editorial hierarchy. Metadata and
+     placeholders keep their contrast at full opacity. */
+  --color-text-strong: #f6f8fc;
+  --color-text: #e0e5ed;
+  --color-text-muted: #b6c0ce;
+  --color-text-dim: #a1adbe;
 
-  /* The single signature color: macOS system blue. Spent on primary actions,
-     links, and live state — never on decoration. */
-  --color-accent: #0a84ff;
-  --color-accent-strong: #2f93ff;
-  --color-accent-soft: rgba(10, 132, 255, 0.16);
-  --color-accent-ring: rgba(10, 132, 255, 0.4);
-  --color-on-accent: #ffffff;
-  --color-accent-text: #5eb0ff; /* accent used as text ink on dark */
+  /* One blue family, with separate inks for solid actions and tinted rows. */
+  --color-accent: #83afff;
+  --color-accent-strong: #a2c4ff;
+  --color-accent-soft: #233650;
+  --color-accent-ring: color-mix(in oklab, var(--color-accent-text) 58%, transparent);
+  --color-on-accent: #10213b;
+  --color-accent-text: #a0c6ff;
+  --color-selection: #243c60;
+  --color-selection-hover: #2b466b;
 
-  --color-success: #30d158;
-  --color-success-soft: rgba(48, 209, 88, 0.14);
-  --color-on-success: #052e12;
-  --color-danger: #ff5f57;
-  --color-danger-soft: rgba(255, 95, 87, 0.14);
-  --color-on-danger: #2b0704;
+  --color-success: #6bc68b;
+  --color-success-soft: #1b382e;
+  --color-on-success: #102b1c;
+  --color-danger: #ff9696;
+  --color-danger-strong: #ffb2ac;
+  --color-danger-soft: #422b34;
+  --color-on-danger: #300f17;
 
-  /* Folder/file tints, desaturated so the tree reads as one calm column. */
-  --color-folder: #64a8ff;
-  --color-folder-soft: rgba(100, 168, 255, 0.14);
-  --color-folder-ring: rgba(100, 168, 255, 0.3);
-  --color-file: #9298a4;
+  /* Steel-blue folders distinguish structure without competing with selection. */
+  --color-folder: #90a9cc;
+  --color-folder-soft: #253444;
+  --color-folder-ring: color-mix(in oklab, var(--color-folder) 24%, transparent);
+  --color-file: #8896a9;
   --row-height: 30px;
 
   /* Fixed chrome. Panes that fill the window subtract these, so keep them
@@ -71,24 +73,24 @@
   /* Viewer-tab accents: one restrained hue per tab, used only for the active
      tab's indicator bar — never label text or surfaces. Each is ≥ 3:1 against
      --color-bg (the surface behind the tab bar); enforced by tabAccents.test.ts.
-     Preview reuses system blue, Activity the success green. See PRODUCT.md. */
-  --color-tab-preview: #0a84ff;
-  --color-tab-source: #3fc6d9;
-  --color-tab-split: #9a7dff;
-  --color-tab-edit: #ff9f0a;
-  --color-tab-activity: #30d158;
-  --color-tab-review: #d86ef0;
-  --color-tab-graph: #ff5fa8;
+     Preview reuses the primary blue, Activity the success green. See PRODUCT.md. */
+  --color-tab-preview: #83afff;
+  --color-tab-source: #49d4e5;
+  --color-tab-split: #a078f8;
+  --color-tab-edit: #efb267;
+  --color-tab-activity: #6bc68b;
+  --color-tab-review: #e28dda;
+  --color-tab-graph: #ff8189;
 
-  /* Overlay scrims + code-block inset. */
-  --color-scrim: rgba(0, 0, 0, 0.45);
+  /* The cool scrim preserves the hue of the underlying graphite. */
+  --color-scrim: rgba(4, 8, 15, 0.58);
 
   /* macOS materials — translucency derived from the ramp tokens. */
-  --material-sidebar: color-mix(in oklab, var(--color-bg-raised) 72%, transparent);
-  --material-topbar: color-mix(in oklab, var(--color-bg) 80%, transparent);
-  --material-popover: color-mix(in oklab, var(--color-surface) 85%, transparent);
-  --material-blur: saturate(1.8) blur(24px);
-  --material-blur-sm: saturate(1.6) blur(16px);
+  --material-sidebar: color-mix(in oklab, var(--color-bg-raised) 88%, transparent);
+  --material-topbar: color-mix(in oklab, var(--color-bg-raised) 94%, transparent);
+  --material-popover: color-mix(in oklab, var(--color-surface) 94%, transparent);
+  --material-blur: saturate(1.2) blur(24px);
+  --material-blur-sm: saturate(1.15) blur(16px);
 
   /* Spacing scale (4pt grid). */
   --space-1: 0.25rem;
@@ -114,10 +116,10 @@
   --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.3), 0 16px 48px -12px rgba(0, 0, 0, 0.55);
 
   /* Syntax-highlight tokens (dark). */
-  --syntax-keyword: #d98a72;
-  --syntax-string: #a8c5a0;
-  --syntax-number: #c9a14a;
-  --syntax-title: #9fb8d1;
+  --syntax-keyword: #efa9a1;
+  --syntax-string: #98d3b2;
+  --syntax-number: #eac082;
+  --syntax-title: #a4c4fa;
 
   /* Semantic z-index. Never a raw number. */
   --z-sticky: 20;
@@ -162,61 +164,64 @@
   :root {
     color-scheme: light;
 
-    /* A near-white page with chroma toward the ink hue, never toward warmth.
-       Prose sits on the lightest step; chrome steps down from it. */
-    --color-bg: #fbfbfd;
-    --color-bg-raised: #f2f3f6;
+    /* Cool paper, a silver-grey sidebar and clean white elevated surfaces. */
+    --color-bg: #f8f9fb;
+    --color-bg-raised: #e9eef4;
     --color-surface: #ffffff;
-    --color-surface-hover: #e9ebf0;
-    --color-surface-strong: #dfe2e8;
-    --color-border: rgba(0, 0, 0, 0.08);
-    --color-border-strong: rgba(0, 0, 0, 0.14);
+    --color-surface-hover: #e0e6ee;
+    --color-surface-strong: #d9e1eb;
+    --color-border: rgba(32, 50, 78, 0.11);
+    --color-border-strong: rgba(32, 50, 78, 0.2);
 
-    --color-text: #1d1d1f;
-    --color-text-muted: #55555b;
-    --color-text-dim: #66666c;
+    --color-text-strong: #111a27;
+    --color-text: #252e3b;
+    --color-text-muted: #434f60;
+    --color-text-dim: #525e70;
 
-    /* Darker system blue so accent text keeps ≥ 4.5:1 on paper. */
-    --color-accent: #007aff;
-    --color-accent-strong: #0063d1;
-    --color-accent-soft: color-mix(in oklab, var(--color-accent) 10%, white);
-    --color-accent-ring: color-mix(in oklab, var(--color-accent) 35%, transparent);
+    --color-accent: #2d59b5;
+    --color-accent-strong: #214796;
+    --color-accent-soft: #e6eefb;
+    --color-accent-ring: color-mix(in oklab, var(--color-accent-text) 64%, transparent);
     --color-on-accent: #ffffff;
-    --color-accent-text: #0057c7;
+    --color-accent-text: #214d99;
+    --color-selection: #d9e6fc;
+    --color-selection-hover: #cbdcf8;
 
-    --color-success: #248a3d;
-    --color-success-soft: color-mix(in oklab, var(--color-success) 14%, white);
-    --color-on-success: #f2faf5;
-    --color-danger: #d70015;
-    --color-danger-soft: color-mix(in oklab, var(--color-danger) 12%, white);
-    --color-on-danger: #fff7f6;
+    --color-success: #17643e;
+    --color-success-soft: #dff2e7;
+    --color-on-success: #ffffff;
+    --color-danger: #a72d42;
+    --color-danger-strong: #892235;
+    --color-danger-soft: #fae8eb;
+    --color-on-danger: #ffffff;
 
-    --color-folder: #007aff;
-    --color-folder-soft: color-mix(in oklab, var(--color-folder) 12%, white);
-    --color-folder-ring: color-mix(in oklab, var(--color-folder) 32%, transparent);
-    --color-file: #6e6e73;
+    --color-folder: #536f96;
+    --color-folder-soft: #dce6f3;
+    --color-folder-ring: color-mix(in oklab, var(--color-folder) 24%, transparent);
+    --color-file: #69788c;
 
     /* Viewer-tab accents, darkened to keep ≥ 3:1 on paper. */
-    --color-tab-preview: #007aff;
-    --color-tab-source: #0a7a8a;
-    --color-tab-split: #6a4ed8;
-    --color-tab-edit: #a65d00;
-    --color-tab-activity: #248a3d;
-    --color-tab-review: #a23bc4;
-    --color-tab-graph: #c2266f;
+    --color-tab-preview: #2d59b5;
+    --color-tab-source: #047f93;
+    --color-tab-split: #8054d0;
+    --color-tab-edit: #956006;
+    --color-tab-activity: #17643e;
+    --color-tab-review: #a72e95;
+    --color-tab-graph: #bf394a;
 
-    --color-scrim: rgba(0, 0, 0, 0.28);
+    --color-scrim: rgba(21, 32, 51, 0.3);
+    --material-topbar: color-mix(in oklab, var(--color-surface) 94%, transparent);
 
-    --shadow-sm: 0 0.5px 1px rgba(0, 0, 0, 0.08);
-    --shadow-card: 0 1px 2px rgba(24, 28, 40, 0.05), 0 4px 14px -8px rgba(24, 28, 40, 0.12);
-    --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.1), 0 8px 24px -8px rgba(0, 0, 0, 0.12);
-    --shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.12), 0 16px 48px -12px rgba(0, 0, 0, 0.2);
+    --shadow-sm: 0 0.5px 1px rgba(23, 39, 64, 0.09);
+    --shadow-card: 0 1px 2px rgba(23, 39, 64, 0.04), 0 4px 14px -8px rgba(23, 39, 64, 0.1);
+    --shadow-md: 0 2px 8px rgba(23, 39, 64, 0.08), 0 8px 24px -8px rgba(23, 39, 64, 0.12);
+    --shadow-lg: 0 4px 16px rgba(23, 39, 64, 0.1), 0 16px 48px -12px rgba(23, 39, 64, 0.22);
 
     /* Syntax-highlight tokens (light). */
-    --syntax-keyword: #a4444a;
-    --syntax-string: #3f7357;
-    --syntax-number: #8a5f1f;
-    --syntax-title: #3d5a80;
+    --syntax-keyword: #92334b;
+    --syntax-string: #246044;
+    --syntax-number: #80500f;
+    --syntax-title: #294f92;
   }
 }
 
@@ -264,9 +269,15 @@ textarea {
   outline-offset: 2px;
 }
 
+input::placeholder,
+textarea::placeholder {
+  color: var(--color-text-dim);
+  opacity: 1;
+}
+
 ::selection {
-  background: var(--color-accent-soft);
-  color: var(--color-text);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 
 *::-webkit-scrollbar {
@@ -350,6 +361,7 @@ textarea {
 }
 
 .brand-wordmark {
+  color: var(--color-text-strong);
   font-family: var(--font-serif);
   font-style: italic;
   font-size: 1.3rem;
@@ -497,9 +509,9 @@ textarea {
   font-size: 0.7rem;
   padding: 0.05rem 0.3rem;
   border-radius: var(--radius-sm);
-  background: color-mix(in oklab, var(--color-on-accent) 20%, transparent);
+  background: transparent;
   color: inherit;
-  opacity: 0.8;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 32%, transparent);
 }
 
 .live-indicator {
@@ -660,7 +672,7 @@ textarea {
 /* Buttons                                                                    */
 /* --------------------------------------------------------------------------
    Three roles:
-   - .save-button  → THE primary action (solid system blue). Spend it on save /
+   - .save-button  → THE primary action (solid ink blue). Spend it on save /
      accept / confirm-primary only. (Historical name; it is the primary.)
    - .primary-btn  → secondary ghost (surface + border). Historical name is
      backwards — it styles cancel/close/run-idle-actions.
@@ -708,11 +720,9 @@ textarea {
 
 .save-button {
   background: var(--color-accent);
-  border-color: var(--color-accent-strong);
+  border-color: var(--color-accent);
   color: var(--color-on-accent);
-  box-shadow:
-    var(--shadow-sm),
-    inset 0 1px 0 color-mix(in oklab, var(--color-on-accent) 18%, transparent);
+  box-shadow: var(--shadow-sm);
   font-weight: 600;
   letter-spacing: 0.005em;
 }
@@ -738,7 +748,7 @@ textarea {
 }
 
 .danger-btn:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--color-danger) 88%, black);
+  background: var(--color-danger-strong);
 }
 
 .danger-btn--quiet {
@@ -911,7 +921,7 @@ select:focus-visible {
 .filter-input:focus-visible {
   border-color: var(--color-accent);
   outline: none;
-  box-shadow: 0 0 0 3px var(--color-accent-ring);
+  box-shadow: 0 0 0 1px var(--color-accent);
 }
 
 .inline-form {
@@ -1030,6 +1040,10 @@ select:focus-visible {
   outline-offset: -2px;
 }
 
+.tree-item:is(.selected, .active) .tree-item-row:focus-visible {
+  outline-color: var(--color-accent-text);
+}
+
 .tree-icon {
   display: inline-flex;
   flex-shrink: 0;
@@ -1067,22 +1081,30 @@ select:focus-visible {
   color: var(--color-text);
 }
 
-/* Selected: a Finder-style solid blue full-row pill — the one place the
-   accent fills a surface, so selection reads instantly. */
+.tree-item-file:hover .tree-icon {
+  color: var(--color-text-muted);
+}
+
+.tree-item-folder:hover .tree-icon-folder {
+  color: var(--color-accent-text);
+}
+
+/* A tinted row and an inset edge keep the current file visible across
+   the full tree without giving it the weight of a primary action. */
 .tree-item.selected,
 .tree-item.active {
-  background: var(--color-accent);
-  box-shadow: none;
+  background: var(--color-selection);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.tree-item:is(.selected, .active):hover:not(.drop-target) {
+  background: var(--color-selection-hover);
 }
 
 .tree-item.selected .tree-label,
 .tree-item.active .tree-label {
-  color: var(--color-on-accent);
+  color: var(--color-text-strong);
   font-weight: 600;
-}
-
-.tree-item.selected .tree-icon {
-  color: var(--color-on-accent);
 }
 
 .tree-item.dragging {
@@ -1126,7 +1148,7 @@ select:focus-visible {
   border-style: solid;
   border-color: var(--color-folder);
   background: var(--color-folder-soft);
-  color: var(--color-folder);
+  color: var(--color-accent-text);
   box-shadow: 0 0 0 3px var(--color-folder-ring);
 }
 
@@ -1136,7 +1158,7 @@ select:focus-visible {
   justify-content: center;
   width: 14px;
   height: 18px;
-  color: var(--color-text-dim);
+  color: var(--color-file);
   flex-shrink: 0;
   transition: color var(--motion-feedback-fast) var(--ease-standard);
 }
@@ -1151,10 +1173,6 @@ select:focus-visible {
 
 .tree-item:hover .tree-chevron {
   color: var(--color-text);
-}
-
-.tree-item.selected .tree-chevron {
-  color: var(--color-on-accent);
 }
 
 /* The grip floats in the gutter, so it never pushes the tree sideways. */
@@ -1176,11 +1194,7 @@ select:focus-visible {
 
 .tree-item:hover .tree-drag-handle,
 .tree-item-row:focus-visible .tree-drag-handle {
-  opacity: 0.7;
-}
-
-.tree-item.selected .tree-drag-handle {
-  color: var(--color-on-accent);
+  opacity: 1;
 }
 
 /* Read-only HTML rows can't be dragged: no grip, no grab cursor. The handle
@@ -1206,9 +1220,12 @@ select:focus-visible {
   line-height: 1.45;
 }
 
-.tree-item.selected .tree-badge {
-  color: var(--color-on-accent);
-  border-color: color-mix(in oklab, var(--color-on-accent) 55%, transparent);
+.tree-item:is(.selected, .active) :is(.tree-icon, .tree-chevron, .tree-drag-handle, .tree-badge) {
+  color: var(--color-accent-text);
+}
+
+.tree-item:is(.selected, .active) .tree-badge {
+  border-color: color-mix(in oklab, currentColor 42%, transparent);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1367,8 +1384,8 @@ select:focus-visible {
   min-width: 16px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
   font-size: 0.7rem;
   font-weight: 600;
   text-align: center;
@@ -1476,7 +1493,7 @@ select:focus-visible {
   text-wrap: balance;
   margin-top: 2.4rem;
   margin-bottom: var(--space-3);
-  color: var(--color-text);
+  color: var(--color-text-strong);
 }
 
 .github-markdown h1 {
@@ -1544,13 +1561,17 @@ select:focus-visible {
 }
 
 .github-markdown strong {
-  color: var(--color-text);
+  color: var(--color-text-strong);
   font-weight: 600;
 }
 
 .github-markdown em {
   color: var(--color-text);
   font-style: italic;
+}
+
+.github-markdown a :is(strong, em) {
+  color: inherit;
 }
 
 .github-markdown ul,
@@ -1771,15 +1792,21 @@ select:focus-visible {
   cursor: pointer;
 }
 
-.markdown-preview .wikilink:hover {
+.markdown-preview .wikilink:not(.wikilink--unresolved):hover {
   color: var(--color-accent-text);
+  border-bottom-color: currentColor;
   background: var(--color-accent-soft);
 }
 
 .markdown-preview .wikilink--unresolved {
   color: var(--color-danger);
-  border-bottom-color: var(--color-danger-soft);
+  border-bottom-color: color-mix(in oklab, currentColor 65%, transparent);
   cursor: help;
+}
+
+.markdown-preview .wikilink--unresolved:hover {
+  border-bottom-color: currentColor;
+  background: var(--color-danger-soft);
 }
 
 /* Block anchors (^id): metadata quiet enough not to compete with prose. */
@@ -1788,19 +1815,17 @@ select:focus-visible {
   margin-left: 0.4em;
   font-family: var(--font-mono);
   font-size: 0.75em;
-  color: var(--color-text-muted);
+  color: var(--color-text-dim);
   text-decoration: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   padding: 0 0.35em;
-  opacity: 0.6;
   cursor: pointer;
   vertical-align: middle;
 }
 
 .markdown-preview .block-anchor:hover,
 .markdown-preview .block-anchor:focus {
-  opacity: 1;
   color: var(--color-accent-text);
   border-color: var(--color-accent-ring);
   background: var(--color-accent-soft);
@@ -2089,9 +2114,9 @@ select:focus-visible {
 }
 
 .fix-format-btn:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--color-accent) 20%, var(--color-bg));
+  background: var(--color-selection);
   color: var(--color-accent-text);
-  border-color: color-mix(in oklab, var(--color-accent) 35%, var(--color-border));
+  border-color: var(--color-accent-ring);
 }
 
 .fix-format-btn:disabled {
@@ -2960,12 +2985,9 @@ select:focus-visible {
     box-shadow var(--motion-state-medium) var(--ease-standard);
 }
 
-/* Focus rings the whole dialog, not a stray underline on the field. */
+/* A crisp perimeter keeps focus visible without a luminous halo. */
 .search-dialog:focus-within {
-  border-color: var(--color-accent-ring);
-  box-shadow:
-    var(--shadow-lg),
-    0 0 0 3px var(--color-accent-soft);
+  border-color: var(--color-accent);
 }
 
 .search-dialog__modes {
@@ -2995,7 +3017,7 @@ select:focus-visible {
 
 .search-dialog__mode.is-active {
   background: var(--color-accent-soft);
-  border-color: var(--color-accent-ring);
+  border-color: var(--color-accent);
   color: var(--color-accent-text);
 }
 
@@ -3020,6 +3042,7 @@ select:focus-visible {
   border: none;
   background: transparent;
   color: var(--color-text);
+  caret-color: var(--color-accent);
   font-size: var(--type-section);
 }
 
@@ -3055,9 +3078,18 @@ select:focus-visible {
   cursor: pointer;
 }
 
-/* A soft tint, not solid blue: paths, snippets and tags must stay readable. */
+/* Match the file tree's selection cue while preserving the result hierarchy. */
+.search-dialog__result:hover {
+  background: var(--color-surface-hover);
+}
+
 .search-dialog__result.is-active {
-  background: var(--color-accent-soft);
+  background: var(--color-selection);
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.search-dialog__result.is-active .search-dialog__result-name {
+  color: var(--color-text-strong);
 }
 
 .search-dialog__result.is-active .search-dialog__result-path {
@@ -3587,76 +3619,56 @@ select:focus-visible {
 /* Syntax highlighting — tune the stock github-dark import to the palette     */
 /* -------------------------------------------------------------------------- */
 
-/* The stock theme's base foreground is cold blue-gray; code text takes the
-   paper white like everything else. */
-.github-markdown pre code.hljs,
-.github-markdown pre .hljs-subst,
-.github-markdown pre .hljs-emphasis,
-.github-markdown pre .hljs-strong {
+/* Keep the stock theme's font styles. Unmapped tokens inherit the local
+   foreground so dark-theme colours cannot leak onto light paper. */
+.github-markdown pre code.hljs {
   color: var(--color-text);
 }
 
-.github-markdown pre .hljs-keyword,
-.github-markdown pre .hljs-selector-tag,
-.github-markdown pre .hljs-built_in {
-  color: var(--syntax-keyword); /* terracotta, from the graph palette */
+.github-markdown pre .hljs span {
+  color: inherit;
+  background-color: transparent;
 }
 
-.github-markdown pre .hljs-string,
-.github-markdown pre .hljs-attr,
-.github-markdown pre .hljs-template-string {
-  color: var(--syntax-string); /* sage-adjacent, quieter than stock green */
+/* Code inside a string (`${...}`) goes back to the base ink. */
+.github-markdown pre .hljs .hljs-subst {
+  color: var(--color-text);
 }
 
-.github-markdown pre .hljs-comment,
-.github-markdown pre .hljs-quote {
+.github-markdown pre .hljs :is(.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-doctag) {
+  color: var(--syntax-keyword);
+}
+
+.github-markdown pre .hljs :is(.hljs-string, .hljs-attr, .hljs-template-string, .hljs-regexp) {
+  color: var(--syntax-string);
+}
+
+.github-markdown pre .hljs :is(.hljs-comment, .hljs-quote) {
   color: var(--color-text-dim);
   font-style: italic;
 }
 
-.github-markdown pre .hljs-number,
-.github-markdown pre .hljs-literal,
-.github-markdown pre .hljs-variable,
-.github-markdown pre .hljs-template-variable,
-.github-markdown pre .hljs-bullet {
-  color: var(--syntax-number); /* amber */
+.github-markdown pre .hljs :is(.hljs-number, .hljs-literal, .hljs-variable, .hljs-symbol),
+.github-markdown pre .hljs :is(.hljs-template-variable, .hljs-bullet) {
+  color: var(--syntax-number);
 }
 
-.github-markdown pre .hljs-title,
-.github-markdown pre .hljs-section,
-.github-markdown pre .hljs-name {
-  color: var(--syntax-title); /* dusty blue */
+.github-markdown pre .hljs :is(.hljs-title, .hljs-section, .hljs-name, .hljs-type),
+.github-markdown pre .hljs :is(.hljs-property, .hljs-attribute, .hljs-selector-class, .hljs-meta) {
+  color: var(--syntax-title);
 }
 
-/* Light scheme: the stock dark-theme token colors fail on paper, so swap in
-   darker AA-passing counterparts. */
+.github-markdown pre .hljs .hljs-addition {
+  color: var(--color-success);
+  background: var(--color-success-soft);
+}
+
+.github-markdown pre .hljs .hljs-deletion {
+  color: var(--color-danger);
+  background: var(--color-danger-soft);
+}
+
 @media (prefers-color-scheme: light) {
-  .github-markdown pre .hljs-keyword,
-  .github-markdown pre .hljs-selector-tag,
-  .github-markdown pre .hljs-built_in {
-    color: var(--syntax-keyword);
-  }
-
-  .github-markdown pre .hljs-string,
-  .github-markdown pre .hljs-attr,
-  .github-markdown pre .hljs-template-string {
-    color: var(--syntax-string);
-  }
-
-  .github-markdown pre .hljs-number,
-  .github-markdown pre .hljs-literal,
-  .github-markdown pre .hljs-variable,
-  .github-markdown pre .hljs-template-variable,
-  .github-markdown pre .hljs-bullet {
-    color: var(--syntax-number);
-  }
-
-  .github-markdown pre .hljs-title,
-  .github-markdown pre .hljs-section,
-  .github-markdown pre .hljs-name {
-    color: var(--syntax-title);
-  }
-
   .graph-node__dot {
     filter: none;
   }

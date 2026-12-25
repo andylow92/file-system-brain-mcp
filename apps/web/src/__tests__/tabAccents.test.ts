@@ -68,6 +68,28 @@ describe('text tokens', () => {
         }
       }
     });
+
+    it(`keeps controls and selected rows readable at rest and on hover in the ${theme} theme`, () => {
+      for (const [ink, fill] of [
+        ['on-accent', 'accent'],
+        ['on-accent', 'accent-strong'],
+        ['on-danger', 'danger'],
+        ['on-danger', 'danger-strong'],
+        ['danger', 'surface'],
+        ['danger', 'danger-soft'],
+        ['text', 'surface-hover'],
+        ['text', 'surface-strong'],
+        ['text-strong', 'selection'],
+        ['text-strong', 'selection-hover'],
+        ['text-muted', 'selection'],
+        ['accent-text', 'selection'],
+        ['accent-text', 'selection-hover'],
+      ] as const) {
+        const fg = themeTokens[`--color-${ink}`];
+        const bg = themeTokens[`--color-${fill}`];
+        expect(contrast(fg, bg), `${ink} ${fg} on ${fill} ${bg}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
   }
 });
 
