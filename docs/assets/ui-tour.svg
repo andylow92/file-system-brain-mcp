@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 923" width="1200" height="923" role="img" aria-labelledby="t d">
 <title id="t">fsbrain web UI tour</title>
-<desc id="d">An animated walkthrough of the fsbrain web UI: reading a markdown note and its backlinks, Ctrl/Cmd-K hybrid search, zooming into the knowledge graph, approving an agent proposal in the Review queue, and an agent write arriving in the live Activity feed.</desc>
+<desc id="d">An animated walkthrough of the fsbrain web UI: reading a markdown note and its backlinks, Ctrl/Cmd-K hybrid search, zooming into the knowledge graph, approving an agent proposal in the Review queue, and an agent write arriving in the live Activity feed, where its old version opens beside the current text, ready to restore.</desc>
 <!-- Hand-editable: plain shapes and CSS keyframes, no script, so it also animates inside a GitHub <img>.
      Scenes: 1 Preview 0-5 s, 2 Search 5-10 s, 3 Graph 10-15 s, 4 Review 15-20 s, 5 Activity 20-25 s.
      The layout was measured from the running app in a 960 x 640 window. When the UI changes, open the same
@@ -8,7 +8,7 @@
 <style>
 /* Tokens: names and values from the dark theme in apps/web/src/styles.css, without the "color-" prefix. */
 svg {
-  --bg: #111419; --bg-raised: #1b2028; --surface: #242a33; --surface-strong: #343d49;
+  --bg: #111419; --bg-raised: #1b2028; --surface: #242a33; --surface-hover: #2d3540; --surface-strong: #343d49;
   --border: rgba(190, 207, 230, .11); --border-strong: rgba(190, 207, 230, .21);
   --text-strong: #f6f8fc; --text: #e0e5ed; --text-muted: #b6c0ce; --text-dim: #a1adbe;
   --accent: #83afff; --accent-strong: #a2c4ff; --accent-text: #a0c6ff; --on-accent: #10213b;
@@ -39,7 +39,7 @@ text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-sys
 .ic.ink-stroke { stroke: var(--text) }
 .card { fill: var(--surface); stroke: var(--border) } .pre { fill: var(--bg-raised); stroke: var(--border) }
 .pill { fill: var(--surface-strong) } .chip { fill: var(--accent-soft) } .chip.solid { fill: var(--surface) } .ringed { stroke: var(--accent) }
-.under { stroke: var(--accent-ring) } .approve-btn { fill: var(--accent); stroke: var(--accent-strong) }
+.under { stroke: var(--accent-ring) } .approve-btn { fill: var(--accent); stroke: var(--accent) }
 .key { fill: var(--surface-strong); stroke: var(--border-strong) } .click { fill: var(--accent-ring); stroke: var(--accent-text); transform-box: fill-box; transform-origin: center }
 .canvas { fill: url(#canvas-light); stroke: var(--border) } .float-card { fill: var(--popover); stroke: var(--border) } .float-card.strong { stroke: var(--border-strong) }
 .edge { fill: none; stroke-width: 1.2; stroke-opacity: .55; stroke-linecap: round } .typed { stroke: var(--accent-ring); stroke-dasharray: 5 4 }
@@ -48,7 +48,7 @@ text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-sys
 </style>
 <style>
 /* Without motion the drawing is scene 1. Everything else starts hidden. */
-.scene-graph, .scene-review, .scene-activity, .cap-2, .cap-3, .cap-4, .cap-5, .dialog, .keys, .results, .link-hover, .lit, .new-file, .badge-1, .new-row, .click, .pointer-note, .pointer-graph, .pointer-review { opacity: 0 }
+.scene-graph, .scene-review, .scene-activity, .cap-2, .cap-3, .cap-4, .cap-5, .dialog, .keys, .results, .link-hover, .lit, .new-file, .badge-1, .new-row, .new-line, .toggle-hide, .version, .click, .pointer-note, .pointer-graph, .pointer-review, .pointer-activity { opacity: 0 }
 /* One 25 s loop, five scenes of 5 s. Percentages are of the whole loop: 1 s = 4%. */
 /* Scenes. Each fades in just before it starts; the note stays up behind the search dialog. */
 @keyframes scene-note { 0%, 39% { opacity: 1 } 40%, 99% { opacity: 0 } 100% { opacity: 1 } }
@@ -117,7 +117,7 @@ text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-sys
 @keyframes lit-label { 0%, 51.4% { fill: var(--text-muted) } 52%, 60% { fill: var(--text) } 60.04%, 100% { fill: var(--text-muted) } }
 .lit-label { animation: lit-label 25s linear infinite }
 /* 4 Review (15-20 s): approve the first proposal; it leaves the queue and the file lands in the tree */
-@keyframes approve { 0%, 65.6% { fill: var(--accent); transform: none } 66%, 67% { fill: var(--accent-strong); transform: none } 67.4% { fill: var(--accent-strong); transform: translateY(1px) } 68%, 80% { fill: var(--accent-strong); transform: none } 80.04%, 100% { fill: var(--accent); transform: none } }
+@keyframes approve { 0%, 65.6% { fill: var(--accent); stroke: var(--accent); transform: none } 66%, 67% { fill: var(--accent-strong); stroke: var(--accent-strong); transform: none } 67.4% { fill: var(--accent-strong); stroke: var(--accent-strong); transform: translateY(1px) } 68%, 80% { fill: var(--accent-strong); stroke: var(--accent-strong); transform: none } 80.04%, 100% { fill: var(--accent); stroke: var(--accent); transform: none } }
 .approve { animation: approve 25s linear infinite }
 @keyframes proposal-1 { 0%, 68% { opacity: 1 } 68.6%, 80% { opacity: 0 } 80.04%, 100% { opacity: 1 } }
 .proposal-1 { animation: proposal-1 25s linear infinite }
@@ -131,20 +131,34 @@ text { font: 400 13px 'Inter Tight', Inter, ui-sans-serif, system-ui, -apple-sys
 .new-file { animation: new-file 25s linear infinite }
 @keyframes file-below { 0%, 68.4% { transform: none } 69.2%, 99.4% { transform: translateY(33.3px) } 100% { transform: none } }
 .file-below { animation: file-below 25s ease-out infinite }
-/* 5 Activity (20-25 s): an agent write arrives live */
-@keyframes feed { 0%, 86.4% { transform: none } 87.6%, 100% { transform: translateY(47px) } }
+/* 5 Activity (20-25 s): an agent write arrives live, then its old version opens */
+@keyframes feed { 0%, 82.4% { transform: none } 83.6%, 88.8% { transform: translateY(68.8px) } 90%, 100% { transform: translateY(366.6px) } }
 .feed { animation: feed 25s ease-out infinite }
-@keyframes new-row { 0%, 87.2% { opacity: 0 } 88.4%, 100% { opacity: 1 } }
+@keyframes new-row { 0%, 83.2% { opacity: 0 } 84.4%, 100% { opacity: 1 } }
 .new-row { animation: new-row 25s linear infinite }
-/* Pointer and clicks for 3 and 4 */
+@keyframes new-line { 0%, 83.2% { opacity: 0; transform: none } 84.4%, 88.8% { opacity: 1; transform: none } 90%, 100% { opacity: 1; transform: translateY(297.8px) } }
+.new-line { animation: new-line 25s ease-out infinite }
+@keyframes toggle-see { 0%, 88.8% { opacity: 1 } 88.84%, 100% { opacity: 0 } }
+.toggle-see { animation: toggle-see 25s linear infinite }
+@keyframes toggle-hide { 0%, 88.8% { opacity: 0 } 88.84%, 100% { opacity: 1 } }
+.toggle-hide { animation: toggle-hide 25s linear infinite }
+@keyframes version { 0%, 89% { opacity: 0 } 90%, 100% { opacity: 1 } }
+.version { animation: version 25s linear infinite }
+@keyframes restore { 0%, 95% { fill: var(--surface) } 95.4%, 100% { fill: var(--surface-hover) } }
+.restore { animation: restore 25s linear infinite }
+/* Pointer and clicks for 3, 4 and 5 */
 @keyframes pointer-graph { 0%, 40.4% { opacity: 0; transform: translate(690px, 330px) } 41.4% { opacity: 1; transform: translate(690px, 330px) } 44%, 47.2% { opacity: 1; transform: translate(845px, 174px) } 51.2%, 58.8% { opacity: 1; transform: translate(677.4px, 432.2px) } 59.8%, 100% { opacity: 0; transform: translate(677.4px, 432.2px) } }
 .pointer-graph { animation: pointer-graph 25s ease-in-out infinite }
 @keyframes pointer-review { 0%, 60.8% { opacity: 0; transform: translate(640px, 430px) } 62% { opacity: 1; transform: translate(640px, 430px) } 65.8%, 72% { opacity: 1; transform: translate(864px, 563px) } 73.2%, 100% { opacity: 0; transform: translate(864px, 563px) } }
 .pointer-review { animation: pointer-review 25s ease-in-out infinite }
+@keyframes pointer-activity { 0%, 84.8% { opacity: 0; transform: translate(640px, 380px) } 85.6% { opacity: 1; transform: translate(640px, 380px) } 88%, 92.4% { opacity: 1; transform: translate(754px, 168px) } 95.2%, 99% { opacity: 1; transform: translate(900.2px, 482.5px) } 100% { opacity: 0; transform: translate(900.2px, 482.5px) } }
+.pointer-activity { animation: pointer-activity 25s ease-in-out infinite }
 @keyframes click-zoom { 0%, 44.76% { opacity: 0; transform: scale(.2) } 44.8% { opacity: .8; transform: scale(.2) } 46.4%, 46.76% { opacity: 0; transform: none } 46.8% { opacity: .8; transform: scale(.2) } 48.4%, 100% { opacity: 0; transform: none } }
 .click-zoom { animation: click-zoom 25s ease-out infinite }
 @keyframes click-approve { 0%, 67.16% { opacity: 0; transform: scale(.2) } 67.2% { opacity: .8; transform: scale(.2) } 68.8%, 100% { opacity: 0; transform: none } }
 .click-approve { animation: click-approve 25s ease-out infinite }
+@keyframes click-version { 0%, 88.56% { opacity: 0; transform: scale(.2) } 88.6% { opacity: .8; transform: scale(.2) } 90.2%, 100% { opacity: 0; transform: none } }
+.click-version { animation: click-version 25s ease-out infinite }
 svg:hover * { animation-play-state: paused }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important } }
 </style>
@@ -304,7 +318,7 @@ svg:hover * { animation-play-state: paused }
           <text class="mono" x="350" y="452.3"># Glossary</text>
           <text class="mono" x="350" y="492.6">&gt; Stub note created to resolve a broken [[wikilink]]. Fill in the</text>
           <text class="mono" x="350" y="512.7">details.</text>
-          <rect x="721.7" y="544.3" width="82.7" height="31" rx="7.5" fill="none" stroke="#7c4645"/><use class="ic danger" href="#i-close" x="735" y="552.8" width="14" height="14"/><text class="m danger" x="755.4" y="564.8">Reject</text>
+          <rect x="721.7" y="544.3" width="82.7" height="31" rx="7.5" fill="none" stroke="#7b5c62"/><use class="ic danger" href="#i-close" x="735" y="552.8" width="14" height="14"/><text class="m danger" x="755.4" y="564.8">Reject</text>
           <rect class="approve-btn approve" x="813.4" y="544.3" width="97.1" height="31" rx="7.5"/><use class="ic on" href="#i-check" x="826.7" y="552.8" width="14" height="14"/><text class="b loose on" x="847.1" y="564.8">Approve</text>
         </g>
         <g class="proposal-2">
@@ -329,19 +343,24 @@ svg:hover * { animation-play-state: paused }
       </g>
       <!-- Scene 5: Activity -->
       <g class="scene-activity">
-        <g class="new-row"><rect class="chip" x="312" y="156.2" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="170.2">agent:mcp</text><text class="s15 muted" x="395.3" y="170.2">updated <tspan class="link">ideas/Retrieval Notes.md</tspan></text><text class="s12 num dim end" x="936" y="170.2">12/24/2026, 9:41:40 AM</text><path class="line" d="M312 188.5H936"/></g>
+        <g class="new-row"><rect class="chip" x="312" y="156.2" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="170.2">agent:mcp</text><text class="s15 muted" x="395.3" y="170.2">updated <tspan class="link">ideas/Retrieval Notes.md</tspan></text><text class="muted" x="395.3" y="193.5">Explain how the two rankings are fused</text><text class="s12 link end toggle-see" x="791.1" y="170.2">See old version</text><text class="s12 link end toggle-hide" x="791.1" y="170.2">Hide old version</text><text class="s12 num dim end" x="936" y="170.2">12/24/2026, 9:41:40 AM</text></g>
+        <g class="version">
+          <text class="s12 b caps dim" x="312" y="235.6">OLD</text><rect class="pre" x="312.5" y="245.5" width="305" height="186.1" rx="7.5"/>
+          <text class="mono" x="325" y="272.2">---</text><text class="mono" x="325" y="292.3">type: idea</text><text class="mono" x="325" y="312.5">---</text><text class="mono" x="325" y="352.8"># Retrieval Notes</text><text class="mono" x="325" y="393.1">We rank search results by fusing</text><text class="mono" x="325" y="413.2">keyword and semantic rankings.</text>
+          <text class="s12 b caps dim" x="630" y="235.6">CURRENT</text><rect class="pre" x="630.5" y="245.5" width="305" height="206.3" rx="7.5"/>
+          <text class="mono" x="643" y="272.2">---</text><text class="mono" x="643" y="292.3">type: idea</text><text class="mono" x="643" y="312.5">---</text><text class="mono" x="643" y="352.8"># Retrieval Notes</text><text class="mono" x="643" y="393.1">We rank search results by fusing</text><text class="mono" x="643" y="413.2">keyword and semantic rankings.</text><text class="mono" x="643" y="433.4">Each list adds 1 / (60 + rank).</text>
+          <rect class="card restore" x="864.9" y="465" width="70.6" height="31" rx="7.5"/><text class="mid m" x="900.2" y="484.9">Restore</text>
+        </g>
+        <path class="line new-line" d="M312 210.5H936"/>
         <g class="feed">
-          <rect class="chip" x="312" y="156.2" width="115.2" height="20.6" rx="10.3"/><text class="mid s12 link" x="369.6" y="170.2">agent:maintenance</text><text class="s15 muted" x="439.2" y="170.2">created <tspan class="link">Glossary.md</tspan></text><text class="s12 num dim end" x="936" y="170.2">12/24/2026, 9:41:02 AM</text><path class="line" d="M312 188.5H936"/>
-          <rect class="pill" x="312" y="203.2" width="51.5" height="20.6" rx="10.3"/><text class="mid s12 muted" x="337.8" y="217.2">human</text><text class="s15 muted" x="375.5" y="217.2">updated <tspan class="link">projects/Launch Plan.md</tspan></text><text class="s12 num dim end" x="936" y="217.2">12/24/2026, 9:24:31 AM</text><path class="line" d="M312 235.5H936"/>
-          <rect class="chip" x="312" y="250.2" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="264.2">agent:mcp</text><text class="s15 muted" x="395.3" y="264.2">updated <tspan class="link">ideas/Retrieval Notes.md</tspan></text><text class="s12 num dim end" x="936" y="264.2">12/24/2026, 9:18:02 AM</text><path class="line" d="M312 282.5H936"/>
-          <rect class="pill" x="312" y="297.1" width="51.5" height="20.6" rx="10.3"/><text class="mid s12 muted" x="337.8" y="311.1">human</text><text class="s15 muted" x="375.5" y="311.1">moved <tspan class="link">ideas/Weekly Review.md</tspan><tspan class="s12 dim"> (from ideas/Weekly.md)</tspan></text><text class="s12 num dim end" x="936" y="311.1">12/24/2026, 9:10:44 AM</text><path class="line" d="M312 329.4H936"/>
-          <rect class="chip" x="312" y="344.1" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="358.1">agent:mcp</text><text class="s15 muted" x="395.3" y="358.1">created <tspan class="link">ideas/Search FAQ.md</tspan></text><text class="s12 num dim end" x="936" y="358.1">12/24/2026, 9:03:26 AM</text><path class="line" d="M312 376.4H936"/>
-          <rect class="pill" x="312" y="391.1" width="51.5" height="20.6" rx="10.3"/><text class="mid s12 muted" x="337.8" y="405.1">human</text><text class="s15 muted" x="375.5" y="405.1">created <tspan class="link">ideas/Quarterly Goals.md</tspan></text><text class="s12 num dim end" x="936" y="405.1">12/24/2026, 8:47:12 AM</text><path class="line" d="M312 423.4H936"/>
-          <rect class="chip" x="312" y="438" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="452">agent:mcp</text><text class="s15 muted" x="395.3" y="452">created <tspan class="link">projects/deliveries.html</tspan></text><text class="s12 num dim end" x="936" y="452">12/23/2026, 5:21:58 PM</text><path class="line" d="M312 470.3H936"/>
-          <rect class="chip" x="312" y="485" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="499">agent:mcp</text><text class="s15 muted" x="395.3" y="499">created <tspan class="link">skills/Connect an agent.md</tspan></text><text class="s12 num dim end" x="936" y="499">12/23/2026, 5:05:33 PM</text><path class="line" d="M312 517.3H936"/>
-          <rect class="pill" x="312" y="532" width="51.5" height="20.6" rx="10.3"/><text class="mid s12 muted" x="337.8" y="546">human</text><text class="s15 muted" x="375.5" y="546">created <tspan class="link">ideas/Weekly.md</tspan></text><text class="s12 num dim end" x="936" y="546">12/23/2026, 4:40:09 PM</text><path class="line" d="M312 564.3H936"/>
-          <rect class="pill" x="312" y="578.9" width="51.5" height="20.6" rx="10.3"/><text class="mid s12 muted" x="337.8" y="592.9">human</text><text class="s15 muted" x="375.5" y="592.9">created <tspan class="link">meetings/Kickoff 2026-12-01.md</tspan></text><text class="s12 num dim end" x="936" y="592.9">12/22/2026, 11:02:51 AM</text><path class="line" d="M312 611.2H936"/>
-          <rect class="pill" x="312" y="625.9" width="51.5" height="20.6" rx="10.3"/><text class="mid s12 muted" x="337.8" y="639.9">human</text><text class="s15 muted" x="375.5" y="639.9">created <tspan class="link">ideas/Retrieval Notes.md</tspan></text><text class="s12 num dim end" x="936" y="639.9">12/22/2026, 10:26:38 AM</text><path class="line" d="M312 658.2H936"/>
+          <rect class="chip" x="312" y="156.2" width="115.2" height="20.6" rx="10.3"/><text class="mid s12 link" x="369.6" y="170.2">agent:maintenance</text><text class="s15 muted" x="439.2" y="170.2">created <tspan class="link">Glossary.md</tspan></text><text class="muted" x="439.2" y="193.5">Stub created to resolve a broken [[Glossary]] link from</text><text class="muted" x="439.2" y="213.7">ideas/Search FAQ.md.</text><text class="s12 num dim end" x="936" y="170.2">12/24/2026, 9:41:02 AM</text><path class="line" d="M312 230.5H936"/>
+          <rect class="pill" x="312" y="245.1" width="51.5" height="20.6" rx="10.3"/><text class="mid s12 muted" x="337.8" y="259.1">human</text><text class="s15 muted" x="375.5" y="259.1">updated <tspan class="link">projects/Launch Plan.md</tspan></text><text class="s12 link end" x="791.1" y="259.1">See old version</text><text class="s12 num dim end" x="936" y="259.1">12/24/2026, 9:24:31 AM</text><path class="line" d="M312 277.5H936"/>
+          <rect class="chip" x="312" y="292.1" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="306.1">agent:mcp</text><text class="s15 muted" x="395.3" y="306.1">deleted <tspan class="link">drafts</tspan></text><text class="muted" x="395.3" y="329.4">Both drafts are in the Launch Plan now</text><text class="s12 link end" x="791.1" y="306.1">See what was deleted</text><text class="s12 num dim end" x="936" y="306.1">12/24/2026, 9:18:08 AM</text><path class="line" d="M312 346.5H936"/>
+          <rect class="pill" x="312" y="360.9" width="51.5" height="20.6" rx="10.3"/><text class="mid s12 muted" x="337.8" y="374.9">human</text><text class="s15 muted" x="375.5" y="374.9">moved <tspan class="link">ideas/Weekly Review.md</tspan><tspan class="s12 dim"> (from ideas/Weekly.md)</tspan></text><text class="s12 num dim end" x="936" y="374.9">12/24/2026, 9:10:44 AM</text><path class="line" d="M312 393.5H936"/>
+          <rect class="chip" x="312" y="407.8" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="421.8">agent:mcp</text><text class="s15 muted" x="395.3" y="421.8">created <tspan class="link">ideas/Search FAQ.md</tspan></text><text class="muted" x="395.3" y="445.1">Collect the search questions from the kickoff</text><text class="s12 num dim end" x="936" y="421.8">12/24/2026, 9:03:26 AM</text><path class="line" d="M312 461.5H936"/>
+          <rect class="pill" x="312" y="476.6" width="51.5" height="20.6" rx="10.3"/><text class="mid s12 muted" x="337.8" y="490.6">human</text><text class="s15 muted" x="375.5" y="490.6">created <tspan class="link">ideas/Quarterly Goals.md</tspan></text><text class="s12 num dim end" x="936" y="490.6">12/24/2026, 8:47:12 AM</text><path class="line" d="M312 508.5H936"/>
+          <rect class="chip" x="312" y="523.6" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="537.6">agent:mcp</text><text class="s15 muted" x="395.3" y="537.6">created <tspan class="link">projects/deliveries.html</tspan></text><text class="muted" x="395.3" y="560.8">Chart the June deliveries</text><text class="s12 num dim end" x="936" y="537.6">12/23/2026, 5:21:58 PM</text><path class="line" d="M312 577.5H936"/>
+          <rect class="chip" x="312" y="592.3" width="71.3" height="20.6" rx="10.3"/><text class="mid s12 link" x="347.6" y="606.3">agent:mcp</text><text class="s15 muted" x="395.3" y="606.3">created <tspan class="link">skills/Connect an agent.md</tspan></text><text class="muted" x="395.3" y="629.6">Write down the steps that worked</text><text class="s12 num dim end" x="936" y="606.3">12/23/2026, 5:05:33 PM</text><path class="line" d="M312 646.5H936"/>
         </g>
       </g>
       <!-- Tabs, shared by all scenes -->
@@ -359,7 +378,7 @@ svg:hover * { animation-play-state: paused }
     <!-- Sidebar -->
     <rect x="0" y="56" width="288" height="584" fill="var(--sidebar)"/><path class="line" d="M287.5 56V640"/>
     <text class="b muted" x="20" y="90.9">Files</text><use class="ic" href="#i-search" x="223" y="78" width="16" height="16"/><use class="ic" href="#i-sidebar" x="253" y="78" width="16" height="16"/>
-    <rect x="12.5" y="112.5" width="262" height="33" rx="7.5" fill="#1c1f25" stroke="var(--border)"/><use class="ic" href="#i-new-file" x="38.4" y="121" width="16" height="16"/><use class="ic" href="#i-new-folder" x="103.1" y="121" width="16" height="16"/><use class="ic" href="#i-rename" x="167.9" y="121" width="16" height="16"/><use class="ic" href="#i-trash" x="232.6" y="121" width="16" height="16"/>
+    <rect x="12.5" y="112.5" width="262" height="33" rx="7.5" fill="#1f242c" stroke="var(--border)"/><use class="ic" href="#i-new-file" x="38.4" y="121" width="16" height="16"/><use class="ic" href="#i-new-folder" x="103.1" y="121" width="16" height="16"/><use class="ic" href="#i-rename" x="167.9" y="121" width="16" height="16"/><use class="ic" href="#i-trash" x="232.6" y="121" width="16" height="16"/>
     <rect class="field" x="12.5" y="158.5" width="262" height="31" rx="7.5"/><use class="ic dim" href="#i-search" x="21.6" y="167" width="14" height="14"/><text class="dim" x="43.4" y="179">Filter files</text>
     <use class="ic dim" href="#i-chevron" x="24" y="210.7" width="14" height="14" transform="rotate(90 31 217.7)"/><use class="ic folder" href="#i-folder" x="44.4" y="209.7" width="16" height="16"/><text class="m snug" x="66.8" y="222.6">ideas</text>
     <use class="ic file" href="#i-file" x="60.4" y="243" width="16" height="16"/><text class="muted" x="82.8" y="255.9">Quarterly Goals.md</text>
@@ -420,10 +439,11 @@ svg:hover * { animation-play-state: paused }
     <g class="keys"><rect class="key" x="430" y="552" width="46" height="46" rx="10"/><rect class="key" x="484" y="552" width="46" height="46" rx="10"/><use class="ic ink-stroke" href="#i-cmd" x="442" y="564" width="22" height="22"/><text class="mid s20 m" x="507" y="582">K</text></g>
 
     <!-- Pointers and clicks -->
-    <circle class="click click-zoom" cx="845" cy="174" r="15"/><circle class="click click-approve" cx="864" cy="563" r="17"/>
+    <circle class="click click-zoom" cx="845" cy="174" r="15"/><circle class="click click-approve" cx="864" cy="563" r="17"/><circle class="click click-version" cx="754" cy="168" r="15"/>
     <g class="pointer-note"><path d="M0 0v16.6l4.1-3.9 2.7 6.4 3-1.3-2.7-6.3h5.8z" fill="#fff" stroke="#111318" stroke-width="1.1" stroke-linejoin="round"/></g>
     <g class="pointer-graph"><path d="M0 0v16.6l4.1-3.9 2.7 6.4 3-1.3-2.7-6.3h5.8z" fill="#fff" stroke="#111318" stroke-width="1.1" stroke-linejoin="round"/></g>
     <g class="pointer-review"><path d="M0 0v16.6l4.1-3.9 2.7 6.4 3-1.3-2.7-6.3h5.8z" fill="#fff" stroke="#111318" stroke-width="1.1" stroke-linejoin="round"/></g>
+    <g class="pointer-activity"><path d="M0 0v16.6l4.1-3.9 2.7 6.4 3-1.3-2.7-6.3h5.8z" fill="#fff" stroke="#111318" stroke-width="1.1" stroke-linejoin="round"/></g>
   </g>
 
   <!-- Caption bar -->
@@ -432,7 +452,7 @@ svg:hover * { animation-play-state: paused }
   <g class="cap-2"><rect class="chip" x="36" y="846" width="42" height="21" rx="10.5"/><text class="mid s12 m link" x="57" y="860.7">2 / 5</text><use class="ic ink-stroke" href="#i-cmd" x="91" y="845.5" width="19" height="19"/><text class="serif cap" x="111" y="862">K search: Text, Semantic, Hybrid</text><text class="s15 muted" x="92" y="887">Hybrid fuses keyword and semantic rankings (RRF). Offline TF-IDF by default; real embeddings are opt-in.</text></g>
   <g class="cap-3"><rect class="chip" x="36" y="846" width="42" height="21" rx="10.5"/><text class="mid s12 m link" x="57" y="860.7">3 / 5</text><text class="serif cap" x="92" y="862">Knowledge graph</text><text class="s15 muted" x="92" y="887">Every [[wikilink]] is an edge. Frontmatter links, such as owner:, become dashed, typed edges. Colours follow each note’s type.</text></g>
   <g class="cap-4"><rect class="chip" x="36" y="846" width="42" height="21" rx="10.5"/><text class="mid s12 m link" x="57" y="860.7">4 / 5</text><text class="serif cap" x="92" y="862">Review queue: agents propose, you decide</text><text class="s15 muted" x="92" y="887">Agent edits arrive as proposals with a before/after view. Approve applies one, Reject discards it. Only a human can do either.</text></g>
-  <g class="cap-5"><rect class="chip" x="36" y="846" width="42" height="21" rx="10.5"/><text class="mid s12 m link" x="57" y="860.7">5 / 5</text><text class="serif cap" x="92" y="862">Activity: every write is attributed</text><text class="s15 muted" x="92" y="887">A live audit feed of human and agent:* writes, streamed to the page as they happen.</text></g>
+  <g class="cap-5"><rect class="chip" x="36" y="846" width="42" height="21" rx="10.5"/><text class="mid s12 m link" x="57" y="860.7">5 / 5</text><text class="serif cap" x="92" y="862">Activity: see who, see why, undo it</text><text class="s15 muted" x="92" y="887">Writes arrive live with their author and, when given, a reason. Replaced and deleted text is kept, so you can compare and restore it.</text></g>
   <circle cx="1090" cy="856.5" r="4" fill="var(--surface-strong)"/><circle cx="1108" cy="856.5" r="4" fill="var(--surface-strong)"/><circle cx="1126" cy="856.5" r="4" fill="var(--surface-strong)"/><circle cx="1144" cy="856.5" r="4" fill="var(--surface-strong)"/><circle cx="1162" cy="856.5" r="4" fill="var(--surface-strong)"/><circle class="dot" cx="1090" cy="856.5" r="4" fill="var(--accent)"/>
 </g>
 <rect x="16.5" y="12.5" width="1167" height="898" rx="11.5" fill="none" stroke="var(--border)"/>

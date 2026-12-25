@@ -5,9 +5,16 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-25 (T1 undo, web palette)_
+_Last updated: 2026-12-25 (T1 undo, web palette, README tour)_
 
 What changed, newest first:
+
+> **The README tour shows undo** (docs only; no behaviour change). The Activity
+> scene of `docs/assets/ui-tour.svg` is redrawn from the running app: entries carry
+> their reason, and an agent write arrives, then opens its old text beside the
+> current one with **Restore**. Three colours that the new palette had left behind are
+> corrected too: the Approve and Reject outlines and, also in `html-preview.svg`, the
+> fill of the file action bar.
 
 > **Undo: the vault keeps the text that a write replaces** (T1, #135). **Saving:**
 > `FileRepository` hands the old bytes to the new `HistoryStore`
