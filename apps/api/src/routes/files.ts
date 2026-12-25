@@ -39,6 +39,7 @@ import {
   buildGraph,
   chunkDocument,
   chunkNote,
+  createWikilinkResolver,
   curateSkills,
   ensureNoteId,
   extractBlockAnchors,
@@ -56,7 +57,6 @@ import {
   parseNote,
   reciprocalRankFusion,
   recommendThreshold,
-  resolveWikilink,
   scanFeedback,
   scanVault,
   summarizeOutcomes,
@@ -468,7 +468,7 @@ function flattenMarkdownPaths(nodes: TreeNode[]): string[] {
 async function handleGetBacklinks({ res, url, vaultIndex }: RequestContext): Promise<void> {
   const targetPath = requireString(url.searchParams.get('path'), 'path');
   const documents = await vaultIndex.getSearchDocuments();
-  const allPaths = documents.map((doc) => doc.path);
+  const resolveLink = createWikilinkResolver(documents.map((doc) => doc.path));
 
   const backlinks: Backlink[] = [];
 
@@ -478,7 +478,7 @@ async function handleGetBacklinks({ res, url, vaultIndex }: RequestContext): Pro
     }
 
     const matchingLink = extractWikilinks(content).find(
-      (link) => resolveWikilink(link.target, allPaths) === targetPath,
+      (link) => resolveLink(link.target) === targetPath,
     );
 
     if (matchingLink) {
@@ -1222,13 +1222,13 @@ function buildContextNeighbors(
   // graph around the note the agent is centered on.
   if (focusDoc?.format === 'html') return neighbors;
   const notes = documents.filter((doc) => doc.format === 'markdown');
-  const allPaths = notes.map((doc) => doc.path);
+  const resolveLink = createWikilinkResolver(notes.map((doc) => doc.path));
   for (const doc of notes) {
     if (doc.path === focusPath) {
       continue;
     }
     const linksHere = extractWikilinks(doc.content).some(
-      (link) => resolveWikilink(link.target, allPaths) === focusPath,
+      (link) => resolveLink(link.target) === focusPath,
     );
     if (!linksHere) {
       continue;
