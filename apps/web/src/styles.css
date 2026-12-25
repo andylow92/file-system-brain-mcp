@@ -3606,6 +3606,11 @@ select:focus-visible {
   background-color: transparent;
 }
 
+/* Code inside a string (`${...}`) goes back to the base ink. */
+.github-markdown pre .hljs .hljs-subst {
+  color: var(--color-text);
+}
+
 .github-markdown pre .hljs :is(.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-doctag) {
   color: var(--syntax-keyword);
 }
