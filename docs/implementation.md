@@ -9,7 +9,7 @@ _Last updated: 2026-12-25 (T1, undo)_
 
 What changed, newest first:
 
-> **Undo: the vault keeps the text that a write replaces** (T1). **Saving:**
+> **Undo: the vault keeps the text that a write replaces** (T1, #135). **Saving:**
 > `FileRepository` hands the old bytes to the new `HistoryStore`
 > (`apps/api/src/storage/historyStore.ts`) before every update, and refuses the write
 > if they can't be saved. Deletes move into the history, folders whole. **Layout:**

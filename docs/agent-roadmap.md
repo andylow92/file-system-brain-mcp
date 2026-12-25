@@ -580,7 +580,7 @@ both sides.
 
 ### T1 — Undo: keep the text that a write replaces
 
-**Status:** ⬜ Not started
+**Status:** ✅ Done — PR #135
 
 **Depends on:** —
 
