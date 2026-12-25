@@ -54,7 +54,8 @@ export interface Backlink {
   type?: string;
 }
 
-export type AuditAction = 'create' | 'update' | 'move' | 'delete' | 'create_dir' | 'auth_update';
+export type AuditAction =
+  'create' | 'update' | 'move' | 'delete' | 'restore' | 'create_dir' | 'auth_update';
 
 /** A single recorded change to the vault, for human-visible provenance. */
 export interface AuditEntry {
@@ -69,6 +70,33 @@ export interface AuditEntry {
   toPath?: string;
   /** Resulting content etag, when applicable. */
   etag?: string;
+  /** Why the change was made, in one line, when the author said so. */
+  reason?: string;
+  /** Id of what this change replaced or deleted. Read it with `GET /api/history?id=`. */
+  versionId?: string;
+}
+
+/** Text that a write replaced, or a deleted document or folder. */
+export interface HistoryVersion {
+  id: string;
+  /** Path of the document now (versions follow renames), or when it was deleted. */
+  path: string;
+  /** ISO timestamp of the change that replaced or deleted it. */
+  ts: string;
+  /** Size in bytes. Absent on folders. */
+  size?: number;
+  /** Absent on folders. */
+  format?: DocumentFormat;
+  /** Set when a delete put it here, rather than a write. */
+  deleted?: true;
+}
+
+/** One version in full, as `GET /api/history?id=` returns it. */
+export interface HistoryItem extends HistoryVersion {
+  /** The exact old text of a document. */
+  content?: string;
+  /** Paths of the files in a deleted folder, images included. */
+  files?: string[];
 }
 
 /** A single full-text / tag search hit. */

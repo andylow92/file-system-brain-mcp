@@ -79,9 +79,9 @@ Try the [June deliveries template](docs/skills/html-report.md) in your own vault
 </details>
 
 <details>
-<summary><b>Activity</b>: every write attributed to <code>human</code> or an <code>agent:*</code> actor</summary>
+<summary><b>Activity</b>: who changed what and why, with the old text one click away</summary>
 <br />
-<img src="docs/assets/screenshots/activity.jpg" alt="Activity tab listing recent writes with human and agent badges and timestamps" width="100%" />
+<img src="docs/assets/screenshots/activity.jpg" alt="Activity tab listing recent writes with human and agent badges and reasons. One entry is open, with its old and current text side by side and a Restore button" width="100%" />
 </details>
 
 ---
@@ -93,22 +93,23 @@ is a **local, single-user tool** with no versioned releases yet, so `main` is th
 release. Every PR runs tests, lint, build, and format checks in CI
 ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
-| Area                                                                           | Status                  | Notes                                                                                                      |
-| ------------------------------------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Markdown workspace: tree, Preview / Split / Edit, wikilinks, Mermaid           | ✅ Shipped              | Web UI at `localhost:5173`, light or dark with your system; live-refreshes on any vault change             |
-| HTML documents and review                                                      | ✅ Shipped              | Sandboxed preview and read-only source for `.html` / `.htm` reports with optional vault assets             |
-| Search & retrieval: full-text, semantic, hybrid, RAG context, `think`          | ✅ Shipped              | Fully offline by default (TF-IDF); recall is pinned by an eval suite in `npm test`                         |
-| Real embeddings                                                                | ✅ Shipped, **opt-in**  | `FSBRAIN_EMBEDDINGS=on` + a key; falls back to TF-IDF if the provider fails                                |
-| MCP server (28 agent tools)                                                    | ✅ Shipped              | `npm run start:agent`; a fresh-clone end-to-end test runs in `npm test`                                    |
-| Shared vault across machines (SPIFFE auth)                                     | ✅ Shipped, **opt-in**  | Off by default; verified identities, per-agent access rules, mTLS. See `docs/distributed-auth.md`          |
-| Provenance + review queue                                                      | ✅ Shipped              | Audit log, Activity tab, proposals that only a human can approve                                           |
-| Self-improvement loops                                                         | ✅ Shipped              | Maintenance scan, outreach feedback loop, skill notes, question log, review-queue learning                 |
-| Skill curator                                                                  | 🟡 Phase 1, report-only | Flags incomplete, duplicate, and stale skills. Phases 2–3 are designed in `docs/skill-curator-proposal.md` |
-| Integrations                                                                   | 🧩 Optional             | OpenRouter for "Fix Format" and optional `think` synthesis                                                 |
-| Human accounts, Git sync / history, attachments, real-time collab, mobile apps | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                         |
+| Area                                                                  | Status                  | Notes                                                                                                           |
+| --------------------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Markdown workspace: tree, Preview / Split / Edit, wikilinks, Mermaid  | ✅ Shipped              | Web UI at `localhost:5173`, light or dark with your system; live-refreshes on any vault change                  |
+| HTML documents and review                                             | ✅ Shipped              | Sandboxed preview and read-only source for `.html` / `.htm` reports with optional vault assets                  |
+| Search & retrieval: full-text, semantic, hybrid, RAG context, `think` | ✅ Shipped              | Fully offline by default (TF-IDF); recall is pinned by an eval suite in `npm test`                              |
+| Real embeddings                                                       | ✅ Shipped, **opt-in**  | `FSBRAIN_EMBEDDINGS=on` + a key; falls back to TF-IDF if the provider fails                                     |
+| MCP server (28 agent tools)                                           | ✅ Shipped              | `npm run start:agent`; a fresh-clone end-to-end test runs in `npm test`                                         |
+| Shared vault across machines (SPIFFE auth)                            | ✅ Shipped, **opt-in**  | Off by default; verified identities, per-agent access rules, mTLS. See `docs/distributed-auth.md`               |
+| Provenance + review queue                                             | ✅ Shipped              | Audit log, Activity tab, proposals that only a human can approve                                                |
+| Undo                                                                  | ✅ Shipped              | Every write keeps the text it replaces, deletes can be put back for 30 days, and Restore is in the Activity tab |
+| Self-improvement loops                                                | ✅ Shipped              | Maintenance scan, outreach feedback loop, skill notes, question log, review-queue learning                      |
+| Skill curator                                                         | 🟡 Phase 1, report-only | Flags incomplete, duplicate, and stale skills. Phases 2–3 are designed in `docs/skill-curator-proposal.md`      |
+| Integrations                                                          | 🧩 Optional             | OpenRouter for "Fix Format" and optional `think` synthesis                                                      |
+| Human accounts, Git sync, attachments, real-time collab, mobile apps  | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                              |
 
-**What's next**, on the [task board](docs/agent-roadmap.md): undo for every write, flags on
-notes that have been replaced, search by words and file names, and dates in answers.
+**What's next**, on the [task board](docs/agent-roadmap.md): flags on notes that have been
+replaced, search by words and file names, and dates in answers.
 
 Also open, all optional and tracked in [`docs/implementation.md`](docs/implementation.md):
 implicit relevance feedback, retrieval boosting by note `type:`, skill-curator Phase 2
@@ -343,7 +344,8 @@ at `~/.fsbrain/vault` (override with `CONTENT_ROOT=...`). It exposes 28
 vault tools (`list_notes`, `list_documents`, `read_note`, `create_note`, `patch_note`,
 `semantic_search`, `hybrid_search`, `think`, `get_graph`, `propose_edit`,
 `run_maintenance`, `list_skills`, `curate_skills`, `run_feedback`, `proposal_stats`, …) and records every agent write to
-`<vault>/.fsbrain/audit.jsonl` so you can always see what the agent did.
+`<vault>/.fsbrain/audit.jsonl` so you can always see what the agent did, and
+[undo it](#undo).
 
 **Copy-paste config snippets** for OpenClaw / Claude Desktop / Claude Code
 / Cursor are in **[`docs/CONNECT.md`](docs/CONNECT.md)**.
@@ -465,6 +467,22 @@ edits appear in Activity under the author's name.
 
 ---
 
+## Undo
+
+fsbrain keeps the text that a write replaces and whatever a delete removes, for people and
+agents alike. In the **Activity** tab, open the old text next to the current text and choose
+**Restore**. A restore can be undone too.
+
+- **Where:** `<vault>/.fsbrain/history/`, as plain files that only you can read. Git ignores it.
+- **How long:** the 50 newest versions of each document, up to about 200 MB in all. Deleted
+  documents and folders stay for 30 days.
+- **Not covered:** changes made outside fsbrain, such as in another editor or with Git.
+
+**Removed a password from a note?** The old text is still in the history. Change the password,
+then [erase the old text for good](apps/api/README.md#erase-something-for-good).
+
+---
+
 ## Environment variables
 
 For `apps/api`:
@@ -555,6 +573,7 @@ FSBRAIN_EMBEDDINGS=on EMBEDDINGS_API_KEY=sk-... npm run dev:api
 **Provenance, review & maintenance**
 
 - `GET /api/audit`
+- `GET /api/history?path=...|id=...` · `POST /api/history/restore` (undo)
 - `GET /api/proposals` · `POST /api/proposals` · `POST /api/proposals/resolve` (human-only)
 - `GET /api/proposals/stats` (review-queue approval rates + threshold nudges)
 - `GET /api/maintenance` · `POST /api/maintenance/scan`

@@ -1,7 +1,6 @@
 import { promises as fs } from 'node:fs';
 import type http from 'node:http';
 import { createHash, randomUUID } from 'node:crypto';
-import path from 'node:path';
 import { URL } from 'node:url';
 
 import type {
@@ -67,6 +66,7 @@ import type { EventBus } from '../events/eventBus.js';
 import type { SearchDocument, VaultIndex } from '../index/vaultIndex.js';
 import type { AuditLog } from '../storage/auditLog.js';
 import type { FileRepository, TreeNode } from '../storage/fileRepository.js';
+import { HistoryError } from '../storage/historyStore.js';
 import type { IdempotencyCache } from '../storage/idempotencyCache.js';
 import type { PathResolver } from '../storage/pathResolver.js';
 import { StoragePathError } from '../storage/pathResolver.js';
@@ -74,12 +74,13 @@ import type { ProposalStore } from '../storage/proposalStore.js';
 import type { QuestionLog } from '../storage/questionLog.js';
 import { loadSynthesisConfig, synthesizeAnswer, wantsSynthesis } from '../think/synthesize.js';
 import { routeAsset } from './assets.js';
+import { routeHistory } from './history.js';
 
 interface RouteResult {
   handled: boolean;
 }
 
-interface RequestContext {
+export interface RequestContext {
   req: http.IncomingMessage;
   res: http.ServerResponse;
   url: URL;
@@ -114,7 +115,7 @@ interface ErrorResponse {
   message: string;
 }
 
-interface FileResponse {
+export interface FileResponse {
   path: string;
   content: string;
   encoding: 'utf-8';
@@ -157,7 +158,10 @@ export function readActor(req: http.IncomingMessage): string {
 }
 
 /** Best-effort audit write: provenance must never break the underlying op. */
-async function recordAudit(context: RequestContext, entry: Omit<AuditEntry, 'ts' | 'actor'>) {
+export async function recordAudit(
+  context: RequestContext,
+  entry: Omit<AuditEntry, 'ts' | 'actor'>,
+) {
   try {
     await context.auditLog.record({ actor: context.actor, ...entry });
   } catch {
@@ -170,7 +174,7 @@ async function recordAudit(context: RequestContext, entry: Omit<AuditEntry, 'ts'
  * instead of) the audit write so connected clients see the change immediately.
  * Best-effort: a publish failure must never break the underlying op.
  */
-function publishVaultEvent(
+export function publishVaultEvent(
   context: RequestContext,
   event: { type: VaultEvent['type']; path: string; toPath?: string; actor?: string },
 ) {
@@ -188,12 +192,12 @@ function publishVaultEvent(
   }
 }
 
-function sendJson<T>(res: http.ServerResponse, statusCode: number, body: ApiResponse<T>) {
+export function sendJson<T>(res: http.ServerResponse, statusCode: number, body: ApiResponse<T>) {
   res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(body));
 }
 
-function sendError(res: http.ServerResponse, statusCode: number, error: ErrorResponse) {
+export function sendError(res: http.ServerResponse, statusCode: number, error: ErrorResponse) {
   sendJson(res, statusCode, { success: false, error });
 }
 
@@ -203,6 +207,13 @@ function toErrorResponse(error: unknown): { statusCode: number; error: ErrorResp
       statusCode: 400,
       error: { code: 'invalid_path', message: error.message },
     };
+  }
+
+  if (error instanceof HistoryError) {
+    const statusCode = { bad_request: 400, not_found: 404, conflict: 409, io_error: 500 }[
+      error.code
+    ];
+    return { statusCode, error: { code: error.code, message: error.message } };
   }
 
   if (error instanceof DuplicateNoteIdError) {
@@ -225,7 +236,7 @@ function toErrorResponse(error: unknown): { statusCode: number; error: ErrorResp
   };
 }
 
-async function readJsonBody<T>(req: http.IncomingMessage): Promise<T> {
+export async function readJsonBody<T>(req: http.IncomingMessage): Promise<T> {
   const chunks: Uint8Array[] = [];
 
   for await (const chunk of req) {
@@ -245,7 +256,7 @@ async function readJsonBody<T>(req: http.IncomingMessage): Promise<T> {
   }
 }
 
-function requireString(value: unknown, fieldName: string): string {
+export function requireString(value: unknown, fieldName: string): string {
   if (typeof value !== 'string') {
     throw new Error(`"${fieldName}" must be a string`);
   }
@@ -258,7 +269,7 @@ function requireString(value: unknown, fieldName: string): string {
   return trimmed;
 }
 
-function requireOptionalString(value: unknown, fieldName: string): string | undefined {
+export function requireOptionalString(value: unknown, fieldName: string): string | undefined {
   if (value == null) {
     return undefined;
   }
@@ -268,6 +279,22 @@ function requireOptionalString(value: unknown, fieldName: string): string | unde
   }
 
   return value;
+}
+
+const MAX_REASON_LENGTH = 500;
+
+/** `text` on one line. Counts whole characters, so an emoji is never cut in half. */
+function oneLine(text: string): string[] {
+  return Array.from(text.replace(/\s+/g, ' ').trim());
+}
+
+/** Why a change is made, for the audit log. Refused, not cut, when too long. */
+function requireOptionalReason(value: unknown): string | undefined {
+  const reason = oneLine(requireOptionalString(value, 'reason') ?? '');
+  if (reason.length > MAX_REASON_LENGTH) {
+    throw new Error(`"reason" must be at most ${MAX_REASON_LENGTH} characters`);
+  }
+  return reason.join('') || undefined;
 }
 
 function toEtag(content: string, lastModified: string): string {
@@ -315,7 +342,7 @@ async function loadFileFromContext(
 }
 
 /** Whole-file reads, including concurrency checks for writes. */
-async function loadDocumentFromContext(
+export async function loadDocumentFromContext(
   context: RequestContext,
   logicalPath: string,
 ): Promise<FileResponse> {
@@ -574,7 +601,7 @@ const MAX_HTML_BYTES = 5 * 1024 * 1024;
 
 // Count the UTF-8 source, excluding JSON escaping and request metadata. Check
 // again at approval because pending proposals can predate the limit.
-function validateDocumentWrite(
+export function validateDocumentWrite(
   context: RequestContext,
   logicalPath: string,
   content = '',
@@ -597,6 +624,7 @@ async function handlePutFile(context: RequestContext): Promise<void> {
   const content = requireOptionalString(body.content, 'content') ?? '';
   const expectedEtag = requireOptionalString(body.etag, 'etag');
   const expectedLastModified = requireOptionalString(body.lastModified, 'lastModified');
+  const reason = requireOptionalReason(body.reason);
 
   if (!validateDocumentWrite(context, logicalPath, content)) return;
   const current = await loadDocumentFromContext(context, logicalPath);
@@ -617,9 +645,15 @@ async function handlePutFile(context: RequestContext): Promise<void> {
     return;
   }
 
-  await repository.updateDocumentFile(logicalPath, content);
+  const versionId = await repository.updateDocumentFile(logicalPath, content);
   const updated = await loadDocumentFromContext(context, logicalPath);
-  await recordAudit(context, { action: 'update', path: logicalPath, etag: updated.etag });
+  await recordAudit(context, {
+    action: 'update',
+    path: logicalPath,
+    etag: updated.etag,
+    reason,
+    versionId,
+  });
   publishVaultEvent(context, { type: 'updated', path: logicalPath });
   sendJson(res, 200, { success: true, data: updated });
 }
@@ -676,6 +710,7 @@ async function handlePatchFile(context: RequestContext): Promise<void> {
   const expectedLastModified = requireOptionalString(body.lastModified, 'lastModified');
   const dryRun = requireBoolean(body.dryRun, 'dryRun') ?? false;
   const idempotencyKey = requireOptionalString(body.idempotencyKey, 'idempotencyKey')?.trim();
+  const reason = requireOptionalReason(body.reason);
 
   // A cached Markdown response cannot make an HTML patch valid.
   context.pathResolver.resolveMarkdownPath(logicalPath);
@@ -746,12 +781,18 @@ async function handlePatchFile(context: RequestContext): Promise<void> {
     return;
   }
 
-  if (!unchanged) {
-    await repository.updateMarkdownFile(logicalPath, nextContent);
-  }
+  const versionId = unchanged
+    ? undefined
+    : await repository.updateMarkdownFile(logicalPath, nextContent);
   const updated = await loadFileFromContext(context, logicalPath);
   if (!unchanged) {
-    await recordAudit(context, { action: 'update', path: logicalPath, etag: updated.etag });
+    await recordAudit(context, {
+      action: 'update',
+      path: logicalPath,
+      etag: updated.etag,
+      reason,
+      versionId,
+    });
     publishVaultEvent(context, { type: 'updated', path: logicalPath });
   }
 
@@ -767,6 +808,7 @@ async function handlePostFile(context: RequestContext): Promise<void> {
   const body = await readJsonBody<Record<string, unknown>>(req);
   const logicalPath = requireString(body.path, 'path');
   const content = requireOptionalString(body.content, 'content') ?? '';
+  const reason = requireOptionalReason(body.reason);
 
   if (!validateDocumentWrite(context, logicalPath, content)) return;
   try {
@@ -781,7 +823,7 @@ async function handlePostFile(context: RequestContext): Promise<void> {
   }
 
   const created = await loadDocumentFromContext(context, logicalPath);
-  await recordAudit(context, { action: 'create', path: logicalPath, etag: created.etag });
+  await recordAudit(context, { action: 'create', path: logicalPath, etag: created.etag, reason });
   publishVaultEvent(context, { type: 'created', path: logicalPath });
   sendJson(res, 201, { success: true, data: created });
 }
@@ -812,10 +854,11 @@ async function checkPathEtag(
 }
 
 async function handlePatchPath(context: RequestContext): Promise<void> {
-  const { req, res, pathResolver } = context;
+  const { req, res, pathResolver, repository } = context;
   const body = await readJsonBody<Record<string, unknown>>(req);
   const fromPath = requireString(body.fromPath, 'fromPath');
   const toPath = requireString(body.toPath, 'toPath');
+  const reason = requireOptionalReason(body.reason);
 
   const sourceAbsolutePath = pathResolver.resolvePath(fromPath);
   const sourceStat = await fs.stat(sourceAbsolutePath);
@@ -848,10 +891,9 @@ async function handlePatchPath(context: RequestContext): Promise<void> {
     }
   }
 
-  await fs.mkdir(path.dirname(destinationAbsolutePath), { recursive: true });
-  await fs.rename(sourceAbsolutePath, destinationAbsolutePath);
+  await repository.movePath(fromPath, toPath);
 
-  await recordAudit(context, { action: 'move', path: fromPath, toPath });
+  await recordAudit(context, { action: 'move', path: fromPath, toPath, reason });
   publishVaultEvent(context, { type: 'moved', path: fromPath, toPath });
   sendJson(res, 200, {
     success: true,
@@ -869,6 +911,7 @@ async function handleDeletePath(context: RequestContext): Promise<void> {
   const logicalPath = requireString(url.searchParams.get('path'), 'path');
   const recursiveFlag = url.searchParams.get('recursive');
   const recursive = recursiveFlag === '1' || recursiveFlag === 'true';
+  const reason = requireOptionalReason(url.searchParams.get('reason'));
 
   if (req.headers['content-length'] && Number(req.headers['content-length']) > 0) {
     throw new Error('DELETE /api/path does not accept a request body');
@@ -876,8 +919,8 @@ async function handleDeletePath(context: RequestContext): Promise<void> {
 
   const etag = url.searchParams.get('etag');
   if (etag && !(await checkPathEtag(context, logicalPath, etag))) return;
-  const format = await repository.deletePath(logicalPath, { recursive });
-  await recordAudit(context, { action: 'delete', path: logicalPath });
+  const { format, versionId } = await repository.deletePath(logicalPath, { recursive });
+  await recordAudit(context, { action: 'delete', path: logicalPath, reason, versionId });
   publishVaultEvent(context, { type: 'deleted', path: logicalPath });
   sendJson(res, 200, {
     success: true,
@@ -1494,14 +1537,26 @@ async function applyProposal(context: RequestContext, proposal: EditProposal): P
     }
   }
 
+  // The reviewer read the note as the reason, so the log keeps what fits of it.
+  const reason =
+    oneLine(proposal.note ?? '')
+      .slice(0, MAX_REASON_LENGTH)
+      .join('') || undefined;
+
   if (proposal.action === 'delete') {
-    await repository.deletePath(proposal.path, { recursive: false });
-    await recordAuditAs(context, proposal.actor, { action: 'delete', path: proposal.path });
+    const { versionId } = await repository.deletePath(proposal.path, { recursive: false });
+    await recordAuditAs(context, proposal.actor, {
+      action: 'delete',
+      path: proposal.path,
+      reason,
+      versionId,
+    });
     publishVaultEvent(context, { type: 'deleted', path: proposal.path, actor: proposal.actor });
     return;
   }
 
   const content = proposal.content ?? '';
+  let versionId: string | undefined;
 
   if (proposal.action === 'create') {
     try {
@@ -1514,7 +1569,7 @@ async function applyProposal(context: RequestContext, proposal: EditProposal): P
       throw error;
     }
   } else {
-    await repository.updateDocumentFile(proposal.path, content);
+    versionId = await repository.updateDocumentFile(proposal.path, content);
   }
 
   const updated = await loadDocumentFromContext(context, proposal.path);
@@ -1522,6 +1577,8 @@ async function applyProposal(context: RequestContext, proposal: EditProposal): P
     action: proposal.action,
     path: proposal.path,
     etag: updated.etag,
+    reason,
+    versionId,
   });
   publishVaultEvent(context, {
     type: proposal.action === 'create' ? 'created' : 'updated',
@@ -1951,6 +2008,7 @@ export async function handleFileRoutes(
   }
 
   if (await routeAsset(context, executeHandler)) return { handled: true };
+  if (await routeHistory(context, executeHandler)) return { handled: true };
 
   if (req.method === 'GET' && url.pathname === '/api/file') {
     await executeHandler(context, handleGetFile);

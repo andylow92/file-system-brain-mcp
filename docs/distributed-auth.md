@@ -98,7 +98,9 @@ operations stay open to anyone who can reach the API.
 `read` permits reads and token dry runs. A read-only identity can call
 `GET /api/think`, but its questions are not added to the question log.
 `readwrite` adds vault mutations, proposals, and `think?synthesize=1`, which
-spends the hub's provider key. `admin` also permits settings changes. **Only
+spends the hub's provider key. It is also needed to read old versions and deleted
+notes (`GET /api/history`), because they include text that someone chose to remove.
+`admin` also permits settings changes. **Only
 humans can resolve proposals.** Every verified SPIFFE workload, including an admin, is denied
 approval and rejection. Local `agent:` actors are also denied by convention.
 

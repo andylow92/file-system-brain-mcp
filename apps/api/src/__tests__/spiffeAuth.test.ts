@@ -158,6 +158,12 @@ describe('requiredAccess', () => {
     expect(needed('GET', '/api/think?q=x&synthesize=1')).toBe('readwrite');
     expect(needed('GET', '/api/think?q=x&synthesize=TRUE')).toBe('readwrite');
   });
+
+  it('treats old versions as more than a read, because they hold removed text', () => {
+    expect(needed('GET', '/api/history?path=a.md')).toBe('readwrite');
+    expect(needed('HEAD', '/api/history?id=x')).toBe('readwrite');
+    expect(needed('POST', '/api/history/restore')).toBe('readwrite');
+  });
 });
 
 describe('isAgentActor', () => {

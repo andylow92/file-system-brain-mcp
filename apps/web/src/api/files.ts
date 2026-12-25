@@ -6,6 +6,7 @@ import type {
   EditProposal,
   FileNode,
   GraphData,
+  HistoryItem,
   HybridHit,
   MaintenanceFinding,
   ProposalStatus,
@@ -64,6 +65,10 @@ async function requestJson<T>(input: RequestInfo, init?: RequestInit): Promise<T
   }
 
   return payload.data;
+}
+
+export function isNotFound(error: unknown): boolean {
+  return (error as Partial<ApiClientError> | null)?.code === 'not_found';
 }
 
 export function getErrorMessage(error: unknown): string {
@@ -164,6 +169,25 @@ export async function fetchAudit(
   return requestJson<AuditEntry[]>(`/api/audit${query ? `?${query}` : ''}`, {
     method: 'GET',
     headers: {},
+  });
+}
+
+/** What a change replaced or deleted, by the `versionId` of its audit entry. */
+export async function fetchVersion(id: string): Promise<HistoryItem> {
+  return requestJson<HistoryItem>(`/api/history?id=${encodeURIComponent(id)}`, {
+    method: 'GET',
+    headers: {},
+  });
+}
+
+/** Put a version or a deleted item back. A stale `etag` is refused. */
+export async function restoreVersion(params: {
+  id: string;
+  etag?: string;
+}): Promise<{ path: string }> {
+  return requestJson<{ path: string }>('/api/history/restore', {
+    method: 'POST',
+    body: JSON.stringify(params),
   });
 }
 

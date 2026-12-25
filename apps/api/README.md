@@ -162,6 +162,8 @@ Optimistic concurrency:
 - If `etag` is supplied and does not match current file `etag`, request fails with `409 stale_write`.
 - If `lastModified` is supplied and does not match current file `lastModified`, request fails with `409 stale_write`.
 
+The text this replaces is kept (see [Undo](#undo)). An optional `reason` says why.
+
 Example:
 
 ```bash
@@ -185,7 +187,8 @@ Request body schema:
   "etag": "optional-current-etag",
   "lastModified": "optional-current-lastModified",
   "idempotencyKey": "optional-string",
-  "dryRun": false
+  "dryRun": false,
+  "reason": "optional, one line"
 }
 ```
 
@@ -235,6 +238,7 @@ curl -X PATCH "http://localhost:3001/api/file" \
 ### `POST /api/file`
 
 Creates a new Markdown or HTML document, including parent directories. An existing path returns `409 conflict`.
+Takes an optional `reason`.
 
 Request body schema:
 
@@ -291,6 +295,7 @@ Request body schema:
 Supports directories, Markdown, and HTML. Renames between `.htm` and `.html`
 are valid. Switching between Markdown and HTML returns `400 invalid_path`.
 For files, an optional `etag` in the body rejects stale moves with `409 stale_write`.
+Takes an optional `reason`. Old versions move with the document or folder.
 
 Example:
 
@@ -307,6 +312,9 @@ Deletes a Markdown file, HTML document, or directory. For files, an optional
 
 - `path` (required): file or directory path.
 - `recursive` (optional): `true`/`1` to recursively delete non-empty directories.
+- `reason` (optional): why, in one line.
+
+Nothing is erased yet: what you delete can be put back for 30 days (see [Undo](#undo)).
 
 Example:
 
@@ -640,7 +648,49 @@ curl "http://localhost:3001/api/think?q=restore&path=ops/backups.md&synthesize=1
 ### `GET /api/audit?path=...&limit=...`
 
 Returns the provenance/audit trail (`AuditEntry[]`, newest first), optionally
-filtered to a single `path`.
+filtered to a single `path`. An entry has a `reason` if the author gave one, and
+a `versionId` if the change replaced or deleted something (see [Undo](#undo)).
+
+### `GET /api/history?path=...` or `?id=...`
+
+Reads what a change replaced or deleted. On a shared vault, both forms need
+`readwrite`, because old text includes what someone chose to remove.
+
+- `?path=` lists the versions of one document, newest first and without their
+  text: `HistoryVersion[]` (`{ id, path, ts, size, format }`). If nothing is at
+  that path now, deleted documents that were there are listed too, with
+  `deleted: true`.
+- `?id=` returns one version (a `versionId` from the audit trail) with its exact
+  `content`. For a deleted folder it returns `files`, the paths inside it, instead.
+
+A malformed id is a `400`. An id that is no longer kept is a `404`.
+
+### `POST /api/history/restore`
+
+Puts a version, or a deleted document or folder, back.
+
+```json
+{
+  "id": "20261224T092431000Z-1f2e3d4c5b6a",
+  "etag": "optional-current-etag"
+}
+```
+
+It is audited as `restore`, publishes an event, and keeps the text it replaces, so
+a restore can be undone too. Returns the restored document, or `{ path }` for a
+folder. It answers `409` when:
+
+- `etag` doesn't match the current file (`stale_write`);
+- something else is now at a deleted item's path (`conflict`);
+- the version belongs to a document that was deleted later (`conflict`). Restore
+  the deleted document first. Its versions come back with it.
+
+```bash
+curl "http://localhost:3001/api/history?path=notes/todo.md"
+curl -X POST "http://localhost:3001/api/history/restore" \
+  -H "Content-Type: application/json" \
+  -d '{"id":"20261224T092431000Z-1f2e3d4c5b6a"}'
+```
 
 ### `GET /api/questions?limit=...&minCount=...`
 
@@ -883,6 +933,53 @@ curl -X POST "http://localhost:3001/api/file" \
   -H "X-Actor: agent:mcp" \
   -d '{"path":"notes/from-agent.md","content":"# Written by an agent"}'
 ```
+
+### Reasons
+
+Create, update, patch, move and delete take an optional `reason`: one line of up to
+500 characters, stored in the audit entry. Line breaks become spaces, and a longer
+reason is refused with `422 validation_error`. On `DELETE` it is a query parameter.
+An approved proposal uses its `note`, cut to fit.
+
+## Undo
+
+Every change made through the API can be undone. The API keeps what a change is
+about to replace **before** it writes, and refuses the change if it can't.
+
+| What                                 | Kept in `CONTENT_ROOT/.fsbrain/history/`                                   | For how long                                                                                          |
+| ------------------------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Text replaced by a write             | `versions/<path>/<id>.md`                                                  | The 50 newest per document, and about 200 MB in all (oldest go first, but never a document's newest). |
+| A deleted document or folder (whole) | `deleted/<id>/files/<path>`, with its versions in `deleted/<id>/versions/` | 30 days.                                                                                              |
+
+- Dry runs, replayed `idempotencyKey`s and writes that change nothing keep nothing.
+- Versions follow a document when it, or a folder above it, is renamed. A new
+  document at the old path starts with none.
+- The limits are applied after a change, not by a timer. In a vault that nobody
+  changes, a deleted note can stay longer than 30 days.
+- Files are readable by their owner only, and Git ignores the folder. History
+  never shows up in the tree, search, `GET /api/file` or `GET /api/asset`.
+- Changes made outside the API (an editor, `git`) aren't kept.
+
+### Erase something for good
+
+Editing a password out of a note, or deleting the note, leaves the old text in the
+history. To remove it:
+
+1. Change the password. Assume that anyone who could read the vault has it.
+2. Edit the note, or delete it.
+3. Look in `.fsbrain/history/versions/` under the note's path, and in
+   `.fsbrain/history/deleted/`. Delete every file that holds the text. To erase
+   everything the vault ever replaced or deleted, delete `.fsbrain/history/`; it
+   is created again when needed.
+4. Check `.fsbrain/proposals/` as well: proposals keep the text they proposed.
+
+This command, run in the vault, lists every file that still has the text:
+
+```bash
+grep -rlF 'the old text' .
+```
+
+Backups, synced copies and Git history have their own copies.
 
 ## Error model
 

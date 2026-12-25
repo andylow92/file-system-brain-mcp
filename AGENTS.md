@@ -106,12 +106,14 @@ the in-process API. Pick the tool that matches your intent:
 **Preview the skill curator (report-only):** `GET /api/skills/curator`.
 **Preview the feedback loop without filing:** `GET /api/feedback`.
 **Images, fonts and stylesheets for HTML previews:** `GET /api/asset` (used by the web UI).
+**Undo (no MCP tool; the human restores in the Activity tab):** `GET /api/history`,
+`POST /api/history/restore`.
 **Vault access settings (no MCP tool, auth is off by default):** `GET` / `PUT /api/auth`,
 `POST /api/auth/test`.
 
 Rules of thumb: **read/search before writing**; prefer `patch_note` over a full
-`update_note`; and **propose** (don't write directly) anything a human should sign
-off on. On a shared vault with auth enabled, a `401` or `403` is the owner's access
+`update_note`; pass a one-line `reason` with every write; and **propose** (don't write
+directly) anything a human should sign off on. On a shared vault with auth enabled, a `401` or `403` is the owner's access
 rule (codes such as `read_only`, `not_authorized`): report it and stop. Never edit
 `.fsbrain/auth.json` or change the settings to get past it. Tool arg shapes are in
 [`apps/mcp/README.md`](apps/mcp/README.md); endpoint
@@ -185,7 +187,18 @@ Done and on `main`-track (details + status tables in `docs/implementation.md`):
   changes.
 - **Provenance** — mutations read an `X-Actor` header (default `human`) and are
   appended to an audit log (`CONTENT_ROOT/.fsbrain/audit.jsonl`), exposed via
-  `GET /api/audit` and a web **Activity** tab with human-vs-agent badges.
+  `GET /api/audit` and a web **Activity** tab with human-vs-agent badges. Writes
+  take an optional one-line `reason`, stored with the entry.
+- **Undo** — every write keeps the text it replaces and every delete moves into
+  `CONTENT_ROOT/.fsbrain/history/` (`apps/api/src/storage/historyStore.ts`), one file
+  per version, mirroring the vault's paths. `FileRepository` saves first and
+  refuses the write if it can't, and versions follow renames. Kept: the 50 newest
+  versions per document, about 200 MB in all, and deleted items for 30 days. The
+  audit entry's `versionId` leads to the old text: `GET /api/history?path=|id=`
+  (needs `readwrite`, because it returns removed text) and
+  `POST /api/history/restore`, or **Restore** in the Activity tab. There is no MCP
+  tool for it. Old text outlives an edit, so a secret removed from a note must also
+  be [erased from the history](apps/api/README.md#erase-something-for-good).
 - **Edit review queue** — instead of writing directly, an agent can submit a
   **proposal** (`POST /api/proposals`, or the `propose_edit` MCP tool) for a
   create/update/delete. A human reviews the before/after in the web **Review**
@@ -437,9 +450,9 @@ person`). `GET /api/schema` (and the `schema_pack` MCP tool) returns
 core retrieval and self-improvement surface (search, embeddings, RAG, `think`,
 maintenance, feedback) is now in place. So is the HTML documents track
 (`H0`–`H7`); `H8` is parked. Open on the task board in
-[`docs/agent-roadmap.md`](docs/agent-roadmap.md): undo for every write (`T1`),
-flags on replaced notes (`T2`), search by words and file names (`T3`), and dates
-in answers (`T4`). New agent work goes there too.
+[`docs/agent-roadmap.md`](docs/agent-roadmap.md): flags on replaced notes (`T2`),
+search by words and file names (`T3`), and dates in answers (`T4`). New agent work
+goes there too.
 
 ---
 
@@ -470,6 +483,8 @@ serve-2800.mjs  # Serves the built UI and the API on one local port (127.0.0.1).
   either, and don't add CORS headers.
 - **Provenance is a guarantee, not an option:** any new mutating path must read
   `X-Actor` and record an `AuditEntry`. Don't add writes that bypass the log.
+- **So is undo:** change documents only through `FileRepository`, which keeps what a
+  write replaces, and put the `versionId` it returns in the audit entry.
 - **Every `/api/*` route runs behind the auth guard** (`apps/api/src/auth/verifier.ts`).
   It grants by method: `GET` needs `read`, anything else `readwrite`. If a new `GET`
   writes or spends money, raise its level in `requiredAccess`.

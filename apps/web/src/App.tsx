@@ -566,6 +566,15 @@ export function App() {
           activity={
             <ActivityPanel
               refreshKey={activityKey}
+              onRestored={() => {
+                // Never drop a draft: if the open note changed under one, its
+                // live event asks first.
+                const refresh = isCurrentFileDirty ? refreshTree() : refreshTreeAndCurrentFile();
+                void refresh.catch(() => {
+                  /* best-effort: the restore itself succeeded */
+                });
+                bumpActivity();
+              }}
               onSelectFile={(path) => {
                 void navigateToFile(path);
               }}

@@ -259,16 +259,17 @@ export interface AuthGuardOptions {
 /**
  * The access level a request needs. Reads (GET/HEAD — every read in this API
  * uses GET) need `read`; anything else needs `readwrite`; changing the auth
- * config itself needs `admin`. Two routes don't follow their method:
- * `POST /api/auth/test` is a dry-run verification with read semantics, and a
- * synthesized `think` answer spends the hub's provider key, so it needs
- * `readwrite`.
+ * config itself needs `admin`. Three routes don't follow their method:
+ * `POST /api/auth/test` is a dry-run verification with read semantics, a
+ * synthesized `think` answer spends the hub's provider key, and old versions
+ * include text that someone chose to remove, so both of those need `readwrite`.
  */
 export function requiredAccess(method: string, url: URL): AuthAccess {
   const { pathname, searchParams } = url;
   if (pathname === '/api/auth' && method !== 'GET' && method !== 'HEAD') return 'admin';
   if (pathname === '/api/auth/test') return 'read';
   if (pathname === '/api/think' && wantsSynthesis(searchParams)) return 'readwrite';
+  if (pathname === '/api/history') return 'readwrite';
   return method === 'GET' || method === 'HEAD' ? 'read' : 'readwrite';
 }
 

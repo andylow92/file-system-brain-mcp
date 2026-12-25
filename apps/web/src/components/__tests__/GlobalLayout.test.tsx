@@ -471,6 +471,7 @@ describe('GlobalLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(onDeletePath).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: 'Delete item' });
+    expect(dialog).toHaveTextContent('You can restore it from the Activity tab for 30 days.');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(onDeletePath).toHaveBeenCalledWith('legacy.htm', false));
     expect(await screen.findByText('legacy.htm deleted.')).toBeInTheDocument();

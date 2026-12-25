@@ -74,6 +74,8 @@ Automated proof lives in `npm test` (`auth.test.ts`, `spiffeAuth.test.ts`, `mtls
 - [ ] Open search with Ctrl/⌘ K, then with the search button in the sidebar. **Text**, **Semantic** and **Hybrid** each return results, and choosing one opens the file.
 - [ ] In **Graph**, click a node to open its note. Zoom in, zoom out and reset keep the graph in view.
 - [ ] In **Review**, approve one proposal and reject another: the badge counts down, and **Activity** shows the approved edit under the agent that proposed it.
+- [ ] Change a note, then in **Activity** choose **See old version**: the old and current text are side by side. **Restore** asks first, then the note has its old text and the feed shows `restored`. Undo that restore the same way.
+- [ ] Delete a folder that holds a note and an image. **See what was deleted** lists both, and **Restore** brings both back. The note turns up in search again.
 - [ ] At a phone width (390px), the menu button opens the file list as a drawer, picking a file closes it, the tabs stay on one row, and the page never scrolls sideways.
 - [ ] Repeat a quick pass in the other colour theme, and once with reduced motion turned on.
 
