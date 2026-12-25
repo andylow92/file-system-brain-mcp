@@ -57,7 +57,10 @@ Try the [June deliveries template](docs/skills/html-report.md) in your own vault
 <details>
 <summary><b>Preview</b>: rendered markdown with tables, <code>[[wikilinks]]</code>, <code>#tags</code>, and backlinks</summary>
 <br />
-<img src="docs/assets/screenshots/preview.jpg" alt="Preview tab showing a rendered note with tag chips, a table, wikilinks and its backlinks" width="100%" />
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/preview-light.jpg" />
+  <img src="docs/assets/screenshots/preview.jpg" alt="Preview tab showing a rendered note with tag chips, a table, wikilinks and its backlinks" width="100%" />
+</picture>
 </details>
 
 <details>
@@ -75,13 +78,16 @@ Try the [June deliveries template](docs/skills/html-report.md) in your own vault
 <details>
 <summary><b>Review</b>: agent proposals with before/after, approved or rejected by you</summary>
 <br />
-<img src="docs/assets/screenshots/review.jpg" alt="Review tab with the dream-cycle maintenance card and two pending agent proposals" width="100%" />
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/review-light.jpg" />
+  <img src="docs/assets/screenshots/review.jpg" alt="Review tab with the dream-cycle maintenance card and two pending agent proposals" width="100%" />
+</picture>
 </details>
 
 <details>
 <summary><b>Activity</b>: every write attributed to <code>human</code> or an <code>agent:*</code> actor</summary>
 <br />
-<img src="docs/assets/screenshots/activity.jpg" alt="Activity tab listing recent writes with human and agent badges and timestamps" width="100%" />
+<img src="docs/assets/screenshots/activity.jpg" alt="Activity tab listing recent writes with agent badges and timestamps" width="100%" />
 </details>
 
 ---
