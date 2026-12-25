@@ -777,7 +777,7 @@ in a vault. Confirm that `list_skills` finds it and `curate_skills` reports no
 | Frontmatter / tags / properties                    |    P1    |   ✅   |
 | Non-markdown attachments (images, PDFs, canvas)    |    P2    |   ◑    |
 | Command palette, tabs/splits, outline, daily notes |    P2    |   ◑    |
-| Version history / trash / Git sync                 |    P2    |   ⬜   |
+| Version history / trash (T1) / Git sync            |    P2    |   ⬜   |
 | Plugin system, themes, mobile, multi-device sync   |    P3    |   ⬜   |
 
 The link graph now has both backlinks and a **visual force-directed graph view**
@@ -948,6 +948,11 @@ polish, mobile apps, and multi-device sync are **explicitly deprioritized** for 
     `GraphView.test.tsx` (renders nodes from `/api/graph`, click opens a note).
 
 ### Next up (open, in priority order)
+
+> **Undo and reliable answers (open).** T1–T4 on the
+> [task board](agent-roadmap.md): undo for every write, flags on replaced notes,
+> search by words and file names, and dates in answers. T1–T3 can run in
+> parallel; T4 follows T2.
 
 > **HTML documents.** H0–H7 are complete. See the [task board](agent-roadmap.md)
 > for the PRs and the [HTML report skill](skills/html-report.md) for a working
@@ -1164,7 +1169,7 @@ curator Phases 2–3 remain.
 
 Deferred (not a priority for the local/agent focus): human accounts, path-level
 permissions, non-markdown attachments beyond HTML, editor ergonomics (palette/outline/daily
-notes/WYSIWYG), version history/Git sync, plugins/themes/mobile/sync. Proposal
+notes/WYSIWYG), Git sync (undo without Git is T1), plugins/themes/mobile/sync. Proposal
 follow-ups also deferred: settled-proposal retention/pruning, a computed
 line-level diff in the Review UI, and closing the no-`baseEtag` update TOCTOU.
 Likewise deferred: rotation/pruning for the append-only `.fsbrain` logs
