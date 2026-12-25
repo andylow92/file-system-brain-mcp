@@ -107,7 +107,10 @@ release. Every PR runs tests, lint, build, and format checks in CI
 | Integrations                                                                   | 🧩 Optional             | OpenRouter for "Fix Format" and optional `think` synthesis                                                 |
 | Human accounts, Git sync / history, attachments, real-time collab, mobile apps | ⬜ Not built            | Deliberately out of scope for a local, single-user vault (for now)                                         |
 
-**What's next** (all optional, tracked in [`docs/implementation.md`](docs/implementation.md)):
+**What's next**, on the [task board](docs/agent-roadmap.md): undo for every write, flags on
+notes that have been replaced, search by words and file names, and dates in answers.
+
+Also open, all optional and tracked in [`docs/implementation.md`](docs/implementation.md):
 implicit relevance feedback, retrieval boosting by note `type:`, skill-curator Phase 2
 (usage telemetry), contradiction detection (needs an LLM, so it would be opt-in), and
 rotation for the append-only `.fsbrain` logs.

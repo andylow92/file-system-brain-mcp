@@ -488,3 +488,333 @@ risk: a script can still navigate **its own frame** to an outside URL, and
 Chromium's WebRTC can sidestep CSP. Either way it could leak the document's own
 contents, though not the app's or other files'. Inline-SVG charts (H7) cover
 most needs without that risk.
+
+---
+
+## Track T — Trust: undo and reliable answers
+
+### Context
+
+Agents write straight into the vault, and people act on what search and `think`
+return. Four gaps make that risky. Each one was reproduced against the running
+API:
+
+- **No undo.** Once a document is overwritten or deleted, its old text is gone.
+  The audit log says who did it and when, but keeps neither the text nor the
+  reason. Deleting a folder erases its images too.
+- **Replaced notes look current.** With an old decision ("we use MySQL") and a
+  newer one that declares `supersedes`, `think` cited the old one first, scored
+  it five times higher, and gave no warning.
+- **Search misses plain questions.** Text search needs the whole query as one
+  phrase, so "acme renewal terms" doesn't find `Acme renewal.md`. Semantic
+  search ignores file names, breaks words at accents, and drops words in other
+  alphabets.
+- **No dates.** A note's own `date:` never reaches search results,
+  `get_context`, or `think`, so a two-year-old price looks the same as last
+  week's.
+
+### Ground rules (every task)
+
+- **Offline by default.** Everything here works with no model, no key, and no
+  new dependency. Pure logic goes in `packages/shared`, with its tests in
+  `apps/api`.
+- **Provenance is not optional.** A new write path reads `X-Actor`, appends an
+  `AuditEntry`, and publishes a `VaultEvent`, like every other write.
+- **Internal files stay internal.** Nothing under `.fsbrain/` reaches the tree,
+  search, the graph, `GET /api/file`, or `GET /api/asset`.
+- **Responses only grow.** New fields are optional. Existing fields, tool names,
+  and arguments keep their meaning.
+- **Retrieval floors only go up.** Never lower one in `retrievalEval.test.ts`,
+  and only append to `retrievalCorpus.ts`.
+- **Leave `embeddableText` alone.** Vectors are cached by that text, so changing
+  it makes every vault with embeddings on pay to embed all its notes again.
+
+### Decisions (settled until the owner says otherwise)
+
+- **D4 — Undo without Git.** Old text is kept in `.fsbrain/history/`. The app
+  never runs Git, so undo works in any folder and never touches the owner's own
+  repository.
+- **D5 — Save first, then write.** If the old text can't be saved, the write is
+  refused and the document stays as it was.
+- **D6 — Limits.** Keep the newest 50 versions of each document and about 200 MB
+  in all. Drop the oldest first, but never a document's newest version. Deleted
+  files and folders stay for 30 days.
+- **D7 — Who can read old text.** On a shared vault, history needs `readwrite`
+  access, because it includes text someone chose to remove.
+- **D8 — Replaced notes stay findable.** They are labelled and listed after the
+  note that replaced them, never hidden.
+- **D9 — Dates come from the note.** A note's date is what its frontmatter or
+  file name says. Never present the file's modified time as its date: copying,
+  syncing, or cloning a vault resets it.
+
+### Waves (what can run in parallel)
+
+| Wave | Tasks        | Start when                     |
+| ---- | ------------ | ------------------------------ |
+| 1    | T1 · T2 · T3 | now; the three run in parallel |
+| 2    | T4           | T2 merged                      |
+
+File ownership at a glance. Five files are shared, each split by function:
+
+- `apps/api/src/routes/files.ts`: T1 owns the write handlers, T2 (then T4) the
+  search, context, `think`, and backlinks handlers, and T3 only `rankByText`.
+- `apps/mcp/src/server.ts`: T1 owns the write tools and `recent_activity`, T2
+  (then T4) the retrieval tools.
+- `packages/shared/src/index.ts`: T1 owns the audit types, T2 (then T4)
+  `SearchMatch`.
+- `packages/shared/src/think.ts` and `semantic.ts`: T3 owns how
+  `uncoveredTerms` is computed, `tokenize`, and the TF-IDF index, T2 (then T4)
+  the rest.
+
+As in Track H, expect small conflicts in the docs, and resolve them by keeping
+both sides.
+
+| Task | Main files it owns                                                                                                                                            |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1   | new `storage/historyStore.ts`, new `routes/history.ts`, `fileRepository.ts`, `auth/verifier.ts`, `ActivityPanel.tsx`, the delete dialog in `GlobalLayout.tsx` |
+| T2   | new `shared/supersession.ts`, `shared/schema.ts`, `index/vaultIndex.ts`, `think/synthesize.ts`, `SearchDialog.tsx`, `BacklinksPanel.tsx`                      |
+| T3   | `shared/search.ts`, `shared/semantic.ts`, retrieval fixture and floors                                                                                        |
+| T4   | new `shared/noteDate.ts`, then T2's handlers, types, and prompt                                                                                               |
+
+---
+
+### T1 — Undo: keep the text that a write replaces
+
+**Status:** ⬜ Not started
+
+**Depends on:** —
+
+**Owns:**
+
+- New `apps/api/src/storage/historyStore.ts` and
+  `apps/api/src/routes/history.ts` (register its routes with a single line in
+  `files.ts`, like `routes/assets.ts`).
+- In `apps/api/src/routes/files.ts`: `handlePostFile`, `handlePutFile`,
+  `handlePatchFile`, `handlePatchPath`, `handleDeletePath`, `applyProposal`.
+- `apps/api/src/storage/fileRepository.ts`, `requiredAccess` in
+  `apps/api/src/auth/verifier.ts`, and `AuditAction` / `AuditEntry` in
+  `packages/shared/src/index.ts`.
+- The write tools and `recent_activity` in `apps/mcp/src/server.ts`.
+- In `apps/web`: `ActivityPanel.tsx`, the delete dialog in `GlobalLayout.tsx`,
+  `src/api/files.ts`.
+
+**Goal.** Every change made through the API can be undone, and the Activity tab
+says why it was made.
+
+**Scope**
+
+1. **Save, then write (D5).** `PUT`, `PATCH`, and approved updates store the
+   exact text they replace before writing. Files are owner-only and written with
+   a temp file plus rename, like `authStore.ts`. A dry run, a replayed
+   `idempotencyKey`, or a write that changes nothing saves no version.
+2. **Deletes move.** A deleted document or folder moves into the history instead
+   of being erased, so a folder comes back whole, images included.
+3. **Layout.** One file per version and no shared index file: the web API and
+   each MCP server are separate processes that write to the same vault. Mirror
+   the vault's paths, so renames stay cheap and a person can find and erase old
+   text by hand.
+4. **Renames.** Versions follow a document when it, or a folder above it, is
+   renamed or moved. A new document at the old path starts with none.
+5. **Limits (D6).** Apply them after a save, with no background job.
+6. **Endpoints.**
+   - `GET /api/history?path=` lists a document's versions, newest first, without
+     their text. `GET /api/history?id=` returns one version or, for a deleted
+     folder, the list of its files.
+   - `POST /api/history/restore` with `{ id, etag? }` puts a version back. It
+     passes the normal write checks, is audited as `restore`, publishes an
+     event, and saves the text it replaces, so a restore can be undone too. It
+     answers `409` on a stale `etag`, or when a deleted item's path is taken.
+   - Both `GET`s need `readwrite` (D7). Check an id's format before using it in
+     a file path.
+7. **Reasons.** Create, update, patch, move, and delete accept an optional
+   one-line `reason`, up to 500 characters (a query parameter on `DELETE`). The
+   audit entry stores it with the id of the saved version. An approved proposal
+   uses its `note`, cut to fit.
+8. **MCP.** The write tools accept `reason` and ask for one in their
+   descriptions. `recent_activity` returns it. Don't add new tools.
+9. **Web.** The Activity tab shows the reason, opens the old text beside the
+   current text, and offers Restore with a confirmation. Old HTML renders only
+   through `HtmlPreviewPane`. The delete dialog stops saying "This action cannot
+   be undone."
+10. **Docs.** Say where old text is kept, for how long, and how to erase it for
+    good. Someone who removes a password from a note needs to know.
+
+**Out of scope.** Changes made outside the API (an editor, Git), Git sync,
+line-by-line diffs, and a history panel per document.
+
+**Tests**
+
+- Restore gives back the exact original after a `PUT`, a `PATCH`, an approved
+  update, a delete, and a delete of a folder with an image. Restored notes are
+  searchable again.
+- No version for a dry run, a replayed key, or an unchanged write. If saving
+  fails, the write is refused and the document is unchanged.
+- `409` on a stale `etag` and on a taken path. A restore can itself be undone.
+- Versions survive renaming the document and its folder. A new document at the
+  old path starts with none.
+- Both limits and the 30-day rule, with a fixed clock.
+- History never shows up in the tree, search, `GET /api/file`, or
+  `GET /api/asset`. A malformed id is a `400`. A `read` identity gets `403`.
+- `ActivityPanel`: reason, old text, restore. Fresh-clone MCP e2e: `reason`
+  reaches `recent_activity`.
+
+---
+
+### T2 — Flag notes that have been replaced
+
+**Status:** ⬜ Not started
+
+**Depends on:** —
+
+**Owns:**
+
+- New `packages/shared/src/supersession.ts`, the schema pack in `schema.ts`, and
+  one optional field on the result types in `packages/shared/src`.
+- `apps/api/src/index/vaultIndex.ts` and `apps/api/src/think/synthesize.ts`.
+- In `apps/api/src/routes/files.ts`: the search, semantic, hybrid, context,
+  `think`, and backlinks handlers. `rankByText` is T3's.
+- The search, `get_context`, `think`, and `get_backlinks` tool descriptions in
+  `apps/mcp/src/server.ts`.
+- In `apps/web`: `SearchDialog.tsx`, `BacklinksPanel.tsx`.
+
+**Goal.** When one note replaces another, search and answers lead with the
+current one and say so.
+
+**Scope**
+
+1. **Find replacements.** A note says what it replaces with
+   `supersedes: "[[Old note]]"` in its frontmatter, or
+   `[[Old note|rel:supersedes]]` in its text. `buildGraph` already turns both
+   into typed links, so build the map from those and cache it in `VaultIndex`.
+   Follow chains to the current note. Ignore loops, self-links, and missing
+   targets.
+2. **Label.** Search hits, context items, and citations gain an optional
+   `supersededBy: string[]` with the paths of the current notes.
+3. **Order (D8).** When both notes match, list the current one directly above
+   the old one, and do it before `limit` cuts the list. Scores don't change.
+4. **Answers.** When `get_context` or `think` returns a replaced note, it also
+   returns a passage from the current one, even if that didn't match the
+   question. If only one fits the budget, keep the current one. The synthesis
+   prompt prefers it too.
+5. **Schema.** Let every page type declare `supersedes`. Today the maintenance
+   scan reports it as a problem on any typed note except a `decision`. Describe
+   the relation, so agents that read `schema_pack` know when to use it.
+6. **Backlinks.** `GET /api/backlinks` also returns `type` for links declared in
+   frontmatter. The panel labels the new note "Replaced by", so someone who
+   opens the old one sees it.
+7. **Quick-switcher.** A replaced hit shows "Replaced by" and the new note's
+   name.
+
+**Out of scope.** Hiding or archiving old notes, guessing replacements from
+similar text, and a flag on `GET /api/file`: that read would have to wait for
+the index, which can call the embeddings provider.
+
+**Tests**
+
+- Helper: chain, loop, self-link, missing target, one note replaced by two, one
+  note replacing two, an HTML target.
+- An outdated decision and its replacement, through all five endpoints: label,
+  order, and `think` citing the current note first, even when it didn't match.
+- Without any `supersedes`, search and answers are exactly what they are today.
+- The flag follows the new note as it is created, edited, and deleted.
+- `validateVault` accepts `supersedes` on every type. Dialog and panel labels.
+
+---
+
+### T3 — Search by words and file names
+
+**Status:** ⬜ Not started
+
+**Depends on:** —
+
+**Owns:** `packages/shared/src/search.ts`, the tokenizer and TF-IDF index in
+`packages/shared/src/semantic.ts`, the `uncoveredTerms` part of
+`assembleAnswerKit` in `packages/shared/src/think.ts`, `rankByText` in
+`apps/api/src/routes/files.ts`, and the retrieval fixture and floors.
+
+**Goal.** A question in plain words finds the right note, in any language, still
+offline.
+
+**Scope**
+
+1. **Words, not one phrase.** Text search, and the text half of hybrid search
+   and `think`, looks for the query's words in the body and the file name:
+   - notes with the exact phrase stay on top, in today's order;
+   - notes with every word come next;
+   - only when there are none of either, notes with at least half of the words.
+
+   The snippet shows the line that matches best.
+
+2. **File names.** Words in a note's file name count in the TF-IDF ranking, more
+   than words in the body. Counted the same, "acme renewal terms" still ranks
+   `Globex.md` above `Acme renewal.md`.
+3. **Any alphabet.** `tokenize` keeps letters from every script, and accents on
+   Latin letters stop mattering (`migracion` finds `migración`). Split scripts
+   written without spaces, such as Chinese and Japanese, with the built-in
+   `Intl.Segmenter`. Text search and `uncoveredTerms` follow the same rules.
+4. **Speed.** Prepare each note's text once, not on every query.
+
+**Out of scope.** Typos, synonyms, and stopwords or stemming for other
+languages. Response shapes and `#tag` search don't change.
+
+**Tests**
+
+- Raise the text-search recall and MRR floors from 0.4 to 0.9. On the current
+  fixture both are 0.55 today, and a prototype scored 1.0 with hybrid search
+  still at 1.0.
+- Append golden cases: missing accents, Cyrillic, Chinese or Japanese, and words
+  from a file name. For the last one, `Acme renewal.md` says "Signed for 24
+  months. Net 45.", `Globex.md` says "The renewal terms are 12 months, net 30.",
+  and "acme renewal terms" must return Acme first.
+- An exact phrase ranks above scattered words.
+- The output of `embeddableText` is pinned.
+- Duplicate detection and the skill curator share `tokenize`. Two near-identical
+  Cyrillic notes are now reported, and scores for plain English notes don't
+  move.
+- Two existing tests pin the old behaviour and need new expectations: "falls
+  back to the first body line when only the filename matches" in
+  `hybridSearch.test.ts`, and "keeps extracted sections in context and cites
+  HTML by path without block anchors" in `htmlDocuments.test.ts`.
+
+---
+
+### T4 — Dates in answers
+
+**Status:** ⬜ Not started
+
+**Depends on:** T2 (same handlers and types)
+
+**Owns:** new `packages/shared/src/noteDate.ts`, plus the handlers, result
+types, synthesis prompt, and tool descriptions listed under T2.
+
+**Goal.** Whoever reads an answer can see how old each source is.
+
+**Scope**
+
+1. **`noteDate(path, content)`** returns the date a note gives itself: `date`,
+   then `updated`, then `created` in its frontmatter, then a date in its file
+   name (`2026-09-14-standup.md`, `2026-01-planning.md`).
+   - ISO dates only, kept as written: `2026-01` stays a month.
+   - Impossible or ambiguous values (`2026-02-30`, `03/04/2026`) count as no
+     date.
+   - HTML documents only have their file name.
+2. **Results.** Search hits, context items, and citations gain an optional
+   `date`. A note without one has no field (D9).
+3. **Today.** `get_context` and `think` also return `today`, the local date on
+   the machine that runs the API. Pure helpers take it as an argument, like
+   `scanVault`'s `now`.
+4. **Answers.** The synthesis prompt gets both, and says how old a source is
+   when sources disagree. The MCP descriptions tell agents to do the same.
+
+**Out of scope.** Ranking newer notes higher, dates in HTML `<meta>` tags, and
+showing dates in the web UI.
+
+**Tests**
+
+- Helper: each source and their order, a month, a timestamp with a time zone
+  (keeps the written day), impossible and ambiguous values, and digits that
+  aren't a date (`1200-10-widgets.md`).
+- Routes, with a fixed clock and time zone: `date` and `today` are present, and
+  late evening doesn't return tomorrow's date.
+- A note without a date never shows its modified time.
+- The synthesis prompt contains the dates.

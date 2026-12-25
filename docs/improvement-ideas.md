@@ -151,9 +151,10 @@ schemas, endpoints, tests, and open questions.
   `npm test`, `npm run lint`, `npm run build`, and `npm run format` on every
   PR and push to `main`, so the eval harness and the fresh-clone MCP e2e
   gate every change.
-- **Git-backed version history for the vault.** Auto-commit on writes (or
-  snapshot per proposal approval) gives undo for agent writes — a trust
-  unlock that makes the loops above safe to run more autonomously.
+- **Version history for the vault.** Planned as T1 on the
+  [task board](agent-roadmap.md), kept in `.fsbrain/` rather than Git. It gives
+  undo for agent writes — a trust unlock that makes the loops above safe to run
+  more autonomously.
 - **Backlog #18–19** (self-wiring typed edges, schema packs) pair naturally
   with skill notes.
 - **Real embeddings (#13)** behind the existing seam — with the eval harness

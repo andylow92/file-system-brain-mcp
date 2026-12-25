@@ -436,8 +436,10 @@ person`). `GET /api/schema` (and the `schema_pack` MCP tool) returns
 **Not yet built (next):** see the roadmap in `docs/implementation.md` — the
 core retrieval and self-improvement surface (search, embeddings, RAG, `think`,
 maintenance, feedback) is now in place. So is the HTML documents track
-(`H0`–`H7`); `H8` is parked. New agent work goes on the task board in
-[`docs/agent-roadmap.md`](docs/agent-roadmap.md).
+(`H0`–`H7`); `H8` is parked. Open on the task board in
+[`docs/agent-roadmap.md`](docs/agent-roadmap.md): undo for every write (`T1`),
+flags on replaced notes (`T2`), search by words and file names (`T3`), and dates
+in answers (`T4`). New agent work goes there too.
 
 ---
 
