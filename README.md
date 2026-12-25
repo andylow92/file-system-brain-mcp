@@ -32,14 +32,14 @@
 
 <p align="center">
   <a href="docs/assets/ui-tour.svg">
-    <img src="docs/assets/ui-tour.svg" alt="Animated tour of the fsbrain web UI: reading a markdown note, Cmd/Ctrl-K hybrid search, the knowledge graph, approving an agent proposal in the Review queue, and the live Activity feed" width="100%" />
+    <img src="docs/assets/ui-tour.svg" alt="Animated tour of the fsbrain web UI: reading a markdown note, Cmd/Ctrl-K hybrid search, the knowledge graph, approving an agent proposal in the Review queue, and opening the old version of an agent write in the live Activity feed" width="100%" />
   </a>
 </p>
 
 <p align="center"><sub>
 A 25-second loop through the web UI: <b>read</b> a note → <b>⌘K search</b> → <b>graph</b> →
-<b>approve</b> an agent's proposal → watch the <b>activity</b> feed. Click it to open full size
-(hover to pause there).
+<b>approve</b> an agent's proposal → see what changed in the <b>activity</b> feed and undo it. Click it
+to open full size (hover to pause there).
 </sub></p>
 
 ### HTML reports in the vault
