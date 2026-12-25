@@ -234,4 +234,42 @@ describe('extractFrontmatterRelations', () => {
   it('ignores an unterminated frontmatter block', () => {
     expect(extractFrontmatterRelations('---\nrelated: [[Foo]]\nno closing fence')).toEqual([]);
   });
+
+  it.each(['see also:', 'véase:', '"related":', 'plain text'])(
+    'does not add the links under `%s` to the key above it',
+    (line) => {
+      const list = `supersedes:\n  - "[[mysql]]"\n${line}\n  - "[[backups]]"`;
+      const scalar = `supersedes: "[[mysql]]"\n${line}\n  - "[[backups]]"`;
+      for (const frontmatter of [list, scalar]) {
+        expect(
+          extractFrontmatterRelations(`---\n${frontmatter}\nowner:\n  - "[[Jane]]"\n---\nBody`),
+        ).toEqual([
+          { target: 'mysql', type: 'supersedes' },
+          { target: 'Jane', type: 'owner' },
+        ]);
+      }
+    },
+  );
+
+  it('keeps a list going over blank lines, comments, and empty or indented lines', () => {
+    expect(
+      extractFrontmatterRelations(
+        '---\nrelated:\n\n# first\n- "[[Foo]]"\n-\n#second\n  more text\n- "[[Bar]]"\n---\nBody',
+      ),
+    ).toEqual([
+      { target: 'Foo', type: 'related' },
+      { target: 'Bar', type: 'related' },
+    ]);
+  });
+
+  it('still reads only the list items of a block scalar', () => {
+    expect(
+      extractFrontmatterRelations(
+        '---\nsummary: |\n  Text [[Foo]]\n\n  - "[[Bar]]"\nowner: "[[Jane]]"\n---\nBody',
+      ),
+    ).toEqual([
+      { target: 'Bar', type: 'summary' },
+      { target: 'Jane', type: 'owner' },
+    ]);
+  });
 });
