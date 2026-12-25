@@ -5,9 +5,17 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-25 (T1 undo, web palette, README tour)_
+_Last updated: 2026-12-25 (frontmatter keys, T1 undo, web palette, README tour)_
 
 What changed, newest first:
+
+> **A frontmatter list stays with its own key.** The parser reads only keys made of
+> letters, digits, `_` and `-`. Items under any other key (`see also:`, `véase:`) were
+> added to the key above it, so the graph could show a false `supersedes` edge and a
+> note could get a wrong tag. An unindented line that isn't a readable key, a list item,
+> a comment or blank now ends the key above it (`FRONTMATTER_KEY_END` in `markdown.ts`,
+> used by `parseFrontmatter` and `extractFrontmatterRelations`). Such keys are still not
+> read, so their items are ignored. Tests: `markdown.test.ts`, `graph.test.ts`.
 
 > **The README tour shows undo** (docs only; no behaviour change). The Activity
 > scene of `docs/assets/ui-tour.svg` is redrawn from the running app: entries carry
@@ -1119,9 +1127,10 @@ into infrastructure we already have rather than adding a new subsystem.
     already connects the same pair (a formal relation subsumes a prose mention;
     distinct typed edges are all kept). Fence-finding + line classification are
     shared with `parseFrontmatter` via a `splitFrontmatter` primitive (+
-    `FRONTMATTER_KEY_LINE` / `FRONTMATTER_LIST_ITEM`) so the two frontmatter
-    scanners can't drift. Only inline and `-` block-list forms are recognised
-    (folded/literal `key: |` scalars are not, per the minimal-YAML contract).
+    `FRONTMATTER_KEY_LINE` / `FRONTMATTER_LIST_ITEM` / `FRONTMATTER_KEY_END`) so
+    the two frontmatter scanners can't drift. Only inline and `-` block-list
+    forms are recognised (folded/literal `key: |` scalars are not, per the
+    minimal-YAML contract).
     Tests: `apps/api` `__tests__/graph.test.ts` (pure: field-name types, inline
     arrays, block lists, unresolved targets, `rel:` precedence, edge collapse,
     opt-out) + `__tests__/markdown.test.ts` (`splitFrontmatter`) +

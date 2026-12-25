@@ -47,6 +47,13 @@ const FRONTMATTER_FENCE = /^---[ \t]*$/;
 export const FRONTMATTER_KEY_LINE = /^([A-Za-z0-9_-]+):[ \t]*(.*)$/;
 /** Matches a frontmatter block-list `- item` line. */
 export const FRONTMATTER_LIST_ITEM = /^[ \t]*-[ \t]+(.*)$/;
+/**
+ * Matches an unindented line that ends the key above it. Test it on a line that
+ * isn't a `key: value` line, such as `see also:`: the list items that follow
+ * belong to that line, not to the last key we read. Blank lines, comments, and
+ * list items (also an empty `-`) don't match, because a list can go on after them.
+ */
+export const FRONTMATTER_KEY_END = /^(?!-(?:\s|$))[^\s#]/;
 
 /** The raw inner lines of a frontmatter block plus the remaining body. */
 export interface FrontmatterBlock {
@@ -65,7 +72,8 @@ export interface FrontmatterBlock {
  * (`parseFrontmatter`) and the graph's relation scanner
  * (`extractFrontmatterRelations`) build on it, so the two never drift on how a
  * frontmatter block is delimited. Line-level classification (`key:` vs `- item`)
- * is shared via {@link FRONTMATTER_KEY_LINE} / {@link FRONTMATTER_LIST_ITEM}.
+ * is shared via {@link FRONTMATTER_KEY_LINE} / {@link FRONTMATTER_LIST_ITEM} /
+ * {@link FRONTMATTER_KEY_END}.
  */
 export function splitFrontmatter(raw: string): FrontmatterBlock | null {
   const lines = raw.split('\n');
@@ -160,6 +168,9 @@ export function parseFrontmatter(raw: string): ParsedFrontmatter {
 
     const kv = line.match(FRONTMATTER_KEY_LINE);
     if (!kv) {
+      if (FRONTMATTER_KEY_END.test(line)) {
+        pendingListKey = null;
+      }
       continue;
     }
 

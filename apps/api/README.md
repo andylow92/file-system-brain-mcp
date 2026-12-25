@@ -360,6 +360,8 @@ vault re-read). `.fsbrain/` is excluded. Read-only (emits no `VaultEvent`).
   signal, so plain scalars (`type: person`, `tags: [a, b]`) never wire an edge; a
   link carrying its own `rel:` type overrides the field name. Inline
   (`related: [[Foo]], [[Bar]]`) and YAML block-list forms are both recognised.
+  Field names can use letters, digits, `_` and `-`. A field with any other name
+  (`see also:`, `véase:`) is ignored, together with the list under it.
 
 ```json
 {

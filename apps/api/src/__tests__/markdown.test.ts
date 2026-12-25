@@ -77,6 +77,25 @@ describe('parseFrontmatter', () => {
     expect(result.hasFrontmatter).toBe(false);
     expect(result.body).toBe(raw);
   });
+
+  it.each(['see also:', 'véase:', '"related":', 'plain text'])(
+    'does not add the items under `%s` to the key above it',
+    (line) => {
+      const raw = `---\ntags:\n  - a\n${line}\n  - b\naliases:\n  - c\n---\nBody`;
+      expect(parseFrontmatter(raw).frontmatter).toEqual({ tags: ['a'], aliases: ['c'] });
+      expect(extractTags(raw)).toEqual(['a']);
+    },
+  );
+
+  it('keeps a list going over blank lines, comments, and empty or indented lines', () => {
+    const raw = '---\ntags:\n\n# first\n- a\n-\n#second\n  more text\n- b\n---\nBody';
+    expect(parseFrontmatter(raw).frontmatter).toEqual({ tags: ['a', 'b'] });
+  });
+
+  it('reads a block scalar as its marker only', () => {
+    const raw = '---\nsummary: |\n  Text\n\n  - item\ntags:\n  - a\n---\nBody';
+    expect(parseFrontmatter(raw).frontmatter).toEqual({ summary: '|', tags: ['a'] });
+  });
 });
 
 describe('splitFrontmatter', () => {

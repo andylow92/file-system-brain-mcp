@@ -23,6 +23,7 @@
  */
 import { documentFormatForPath, type DocumentFormat } from './documents.js';
 import {
+  FRONTMATTER_KEY_END,
   FRONTMATTER_KEY_LINE,
   FRONTMATTER_LIST_ITEM,
   extractTags,
@@ -107,12 +108,12 @@ export interface FrontmatterRelation {
  * subset, `[[links]]` inside a folded/literal block scalar (`key: |`) are NOT
  * attributed to the key. Fence-finding and line classification are shared with
  * `parseFrontmatter` via `splitFrontmatter` + `FRONTMATTER_KEY_LINE` /
- * `FRONTMATTER_LIST_ITEM`, but this scanner reads each value's **raw text**
- * (rather than the minimal-YAML parsed value) so `[[...]]` stays intact — the
- * `[...]` inline-array parser would otherwise mangle it. Note that value text is
- * run through `extractWikilinks`, which strips code spans first, so a backtick
- * in a relation value can drop content before link extraction (a non-issue for
- * real relation fields).
+ * `FRONTMATTER_LIST_ITEM` / `FRONTMATTER_KEY_END`, but this scanner reads each
+ * value's **raw text** (rather than the minimal-YAML parsed value) so `[[...]]`
+ * stays intact — the `[...]` inline-array parser would otherwise mangle it. Note
+ * that value text is run through `extractWikilinks`, which strips code spans
+ * first, so a backtick in a relation value can drop content before link
+ * extraction (a non-issue for real relation fields).
  */
 export function extractFrontmatterRelations(content: string): FrontmatterRelation[] {
   const block = splitFrontmatter(content);
@@ -138,6 +139,9 @@ export function extractFrontmatterRelations(content: string): FrontmatterRelatio
 
     const kv = FRONTMATTER_KEY_LINE.exec(line);
     if (!kv) {
+      if (FRONTMATTER_KEY_END.test(line)) {
+        currentKey = null;
+      }
       continue;
     }
     currentKey = kv[1];
