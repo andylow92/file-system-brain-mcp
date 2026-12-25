@@ -262,38 +262,53 @@ export function parseNote(raw: string): ParsedNote {
   };
 }
 
+/** Resolves a wikilink target to a known path, or `null` when none matches. */
+export type WikilinkResolver = (target: string) => string | null;
+
 /**
- * Resolve a wikilink target against a set of known logical file paths
- * (e.g. `folder/Note.md`).
+ * Build a resolver for wikilink targets over a set of known logical file paths
+ * (e.g. `folder/Note.md`). Build it once per list of paths and call it per link:
+ * each call is two map lookups, however many paths there are.
  *
  * Keep explicit document extensions and default bare targets to Markdown.
  * Compare full paths first, then basenames including the extension, so an
  * HTML link never falls back to a Markdown note (or vice versa). Matching
- * is case-insensitive with ties resolved in sorted path order.
+ * is case-insensitive, and the first path in `localeCompare` order wins a tie.
+ */
+export function createWikilinkResolver(allPaths: readonly string[]): WikilinkResolver {
+  const byPath = new Map<string, string>();
+  const byBasename = new Map<string, string>();
+
+  const keepFirst = (map: Map<string, string>, key: string, path: string): void => {
+    const current = map.get(key);
+    if (current === undefined || path.localeCompare(current) < 0) {
+      map.set(key, path);
+    }
+  };
+
+  for (const path of allPaths) {
+    const lower = path.toLowerCase();
+    keepFirst(byPath, lower, path);
+    keepFirst(byBasename, lower.slice(lower.lastIndexOf('/') + 1), path);
+  }
+
+  return (target) => {
+    const cleaned = target.replace(/^\.\//, '').trim();
+    if (!cleaned) {
+      return null;
+    }
+
+    const lower = cleaned.toLowerCase();
+    const wantedPath = documentFormatForPath(lower) ? lower : `${lower}.md`;
+    const wantedBase = wantedPath.slice(wantedPath.lastIndexOf('/') + 1);
+    return byPath.get(wantedPath) ?? byBasename.get(wantedBase) ?? null;
+  };
+}
+
+/**
+ * Resolve a single wikilink target. To resolve many links against the same
+ * paths, use {@link createWikilinkResolver}, which reads the paths only once.
  */
 export function resolveWikilink(target: string, allPaths: readonly string[]): string | null {
-  const cleaned = target.replace(/^\.\//, '').trim();
-  if (!cleaned) {
-    return null;
-  }
-
-  const lower = cleaned.toLowerCase();
-  const wantedPath = documentFormatForPath(lower) ? lower : `${lower}.md`;
-  const wantedBase = wantedPath.slice(wantedPath.lastIndexOf('/') + 1);
-
-  let basenameMatch: string | null = null;
-
-  for (const candidate of [...allPaths].sort((a, b) => a.localeCompare(b))) {
-    const candidateLower = candidate.toLowerCase();
-    if (candidateLower === wantedPath) {
-      return candidate;
-    }
-
-    const candidateBase = candidateLower.slice(candidateLower.lastIndexOf('/') + 1);
-    if (basenameMatch === null && candidateBase === wantedBase) {
-      basenameMatch = candidate;
-    }
-  }
-
-  return basenameMatch;
+  return createWikilinkResolver(allPaths)(target);
 }
