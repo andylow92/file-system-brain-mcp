@@ -5,9 +5,18 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-25 (T1 undo, web palette, README tour)_
+_Last updated: 2026-12-25 (T1 undo, web palette, README tour, faster link resolution)_
 
 What changed, newest first:
+
+> **Faster link resolution** (no behaviour change). `createWikilinkResolver(allPaths)`
+> in `markdown.ts` reads the paths once and then resolves each link with two map
+> lookups. `resolveWikilink` sorted every path on every call, so the graph,
+> maintenance, schema validation, backlinks and `get_context` slowed down sharply as a
+> vault grew. They now build one resolver per run. `resolveWikilink` stays for single
+> links. On a generated vault of 2,000 notes and 12,000 links, `GET /api/graph` went
+> from 1.8 s to 0.05 s. `markdown.test.ts` compares the resolver with the old
+> implementation.
 
 > **The README tour shows undo** (docs only; no behaviour change). The Activity
 > scene of `docs/assets/ui-tour.svg` is redrawn from the running app: entries carry

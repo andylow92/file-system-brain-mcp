@@ -30,7 +30,7 @@
  *
  * Everything here is pure + dependency-free so it runs in both the Node API and
  * the browser and is unit-tested in isolation (its tests live in `apps/api`). It
- * reuses the same `extractWikilinks` + `resolveWikilink` as `/api/backlinks` and
+ * reuses the same `extractWikilinks` + `createWikilinkResolver` as `/api/backlinks` and
  * the graph, so its notion of "links" can never drift from the rest of the
  * vault. Near-duplicate detection is delegated to the shared `similarity.ts`
  * (`findDuplicatePairs`), so the maintenance scan and the skill curator score
@@ -42,7 +42,7 @@
  * uses, not built here.
  */
 import { documentFormatForPath } from './documents.js';
-import { extractWikilinks, resolveWikilink } from './markdown.js';
+import { createWikilinkResolver, extractWikilinks } from './markdown.js';
 import { validateVault, type SchemaPack } from './schema.js';
 import { findDuplicatePairs } from './similarity.js';
 
@@ -169,7 +169,7 @@ export function scanVault(
 ): MaintenanceFinding[] {
   const duplicateThreshold = options.duplicateThreshold ?? DEFAULT_DUPLICATE_THRESHOLD;
   // HTML contributes only a destination path, never content or a scan subject.
-  const linkPaths = corpus.linkPaths ?? corpus.map((doc) => doc.path);
+  const resolveLink = createWikilinkResolver(corpus.linkPaths ?? corpus.map((doc) => doc.path));
   const documents = corpus.filter((doc) => documentFormatForPath(doc.path) === 'markdown');
   const allPaths = documents.map((doc) => doc.path);
   const pathSet = new Set(allPaths);
@@ -187,7 +187,7 @@ export function scanVault(
 
   for (const doc of documents) {
     for (const link of extractWikilinks(doc.content)) {
-      const resolved = resolveWikilink(link.target, linkPaths);
+      const resolved = resolveLink(link.target);
       if (resolved) {
         if (resolved === doc.path) {
           continue; // self-link — no information

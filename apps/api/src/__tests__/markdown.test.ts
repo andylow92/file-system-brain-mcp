@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  createWikilinkResolver,
+  documentFormatForPath,
   extractTags,
   extractWikilinks,
   parseFrontmatter,
@@ -156,5 +158,92 @@ describe('resolveWikilink', () => {
   it('is case-insensitive and returns null when unresolved', () => {
     expect(resolveWikilink('alpha', paths)).toBe('notes/Alpha.md');
     expect(resolveWikilink('Missing', paths)).toBeNull();
+  });
+});
+
+describe('createWikilinkResolver', () => {
+  /** The original implementation: sort every path on every call. Kept as the reference. */
+  function resolveBySorting(target: string, allPaths: readonly string[]): string | null {
+    const cleaned = target.replace(/^\.\//, '').trim();
+    if (!cleaned) {
+      return null;
+    }
+    const lower = cleaned.toLowerCase();
+    const wantedPath = documentFormatForPath(lower) ? lower : `${lower}.md`;
+    const wantedBase = wantedPath.slice(wantedPath.lastIndexOf('/') + 1);
+    let basenameMatch: string | null = null;
+    for (const candidate of [...allPaths].sort((a, b) => a.localeCompare(b))) {
+      const candidateLower = candidate.toLowerCase();
+      if (candidateLower === wantedPath) {
+        return candidate;
+      }
+      const candidateBase = candidateLower.slice(candidateLower.lastIndexOf('/') + 1);
+      if (basenameMatch === null && candidateBase === wantedBase) {
+        basenameMatch = candidate;
+      }
+    }
+    return basenameMatch;
+  }
+
+  // Folders and names chosen to collide: case variants, accents (composed and
+  // decomposed), punctuation, digits, and a folder that looks like a document.
+  const folders = [
+    '',
+    'a/',
+    'A/',
+    'b/',
+    'a-b/',
+    'a b/',
+    'a/b/',
+    '_x/',
+    '10/',
+    '9/',
+    'é/',
+    'Z.html/',
+  ];
+  const names = [
+    'Note',
+    'note',
+    'NOTE',
+    'Note 2',
+    'note-2',
+    'Caf\u00e9',
+    'Cafe\u0301',
+    'cafe',
+    'q3.html',
+  ];
+  const extensions = ['.md', '.MD', '.html', '.htm'];
+  const paths = folders.flatMap((folder) =>
+    names.flatMap((name) => extensions.map((extension) => `${folder}${name}${extension}`)),
+  );
+  // A fixed shuffle, so the input order is neither sorted nor grouped by folder.
+  const shuffled = paths
+    .map((path, i) => ({ path, key: (i * 7919) % paths.length }))
+    .sort((a, b) => a.key - b.key)
+    .map(({ path }) => path);
+
+  const targets = [
+    ...paths,
+    ...paths.map((path) => path.replace(/\.[^.]+$/, '')),
+    ...paths.map((path) => `./${path.toUpperCase()}`),
+    ...names.map((name) => `missing/${name}`),
+    ...['', '  ', './', '/', 'a/', '.md', 'Missing', 'missing.html', 'constructor', '__proto__'],
+  ];
+
+  it.each([
+    ['every path', shuffled],
+    ['every path, reversed', [...shuffled].reverse()],
+    ['a third of the paths', shuffled.filter((_, i) => i % 3 === 0)],
+    ['no HTML', shuffled.filter((path) => documentFormatForPath(path) === 'markdown')],
+    ['no paths', []],
+    // `localeCompare` calls these two folders equal, so the input order decides.
+    ['composed folder first', ['\u00e9/Note.md', 'e\u0301/Note.md']],
+    ['decomposed folder first', ['e\u0301/Note.md', '\u00e9/Note.md']],
+  ])('matches the sort-per-call implementation: %s', (_label, allPaths) => {
+    const resolve = createWikilinkResolver(allPaths);
+    for (const target of targets) {
+      const expected = resolveBySorting(target, allPaths);
+      expect(resolve(target), `target "${target}"`).toBe(expected);
+    }
   });
 });

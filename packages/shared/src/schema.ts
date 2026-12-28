@@ -26,11 +26,11 @@
  * Everything here is pure, deterministic, and dependency-free (no model, no
  * network, no API key), consistent with the rest of `@repo/shared`. Recognising
  * a note's declared relations reuses the graph's `extractFrontmatterRelations`,
- * and target resolution reuses `resolveWikilink`, so schema validation can never
+ * and target resolution reuses `createWikilinkResolver`, so schema validation can never
  * drift from what the graph and backlinks consider a link.
  */
 import { extractFrontmatterRelations } from './graph.js';
-import { parseNote, resolveWikilink } from './markdown.js';
+import { createWikilinkResolver, parseNote } from './markdown.js';
 
 /** One relation a page type is allowed to declare in its frontmatter. */
 export interface RelationRule {
@@ -263,7 +263,7 @@ export function validateVault(
   documents: readonly { path: string; content: string }[],
   pack: SchemaPack = DEFAULT_SCHEMA_PACK,
 ): SchemaViolation[] {
-  const allPaths = documents.map((doc) => doc.path);
+  const resolveLink = createWikilinkResolver(documents.map((doc) => doc.path));
 
   // The union of every relation name any type in the pack allows — the pack's
   // whole "relation vocabulary". A frontmatter relation not in this note's type
@@ -325,7 +325,7 @@ export function validateVault(
       if (!rule.targetTypes || rule.targetTypes.length === 0) {
         continue; // relation exists and is unconstrained
       }
-      const resolved = resolveWikilink(relation.target, allPaths);
+      const resolved = resolveLink(relation.target);
       if (!resolved) {
         continue; // broken link — the maintenance broken_link scan handles it
       }
