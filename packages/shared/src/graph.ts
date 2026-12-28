@@ -4,7 +4,7 @@
  * graph powers both the human-facing Graph view and the agent-facing
  * `GET /api/graph` traversal endpoint.
  *
- * It reuses the same link extraction (`extractWikilinks` + `resolveWikilink`)
+ * It reuses the same link extraction (`extractWikilinks` + `createWikilinkResolver`)
  * that backs `/api/backlinks`, so the graph and the backlinks panel can never
  * disagree about what links where. A link whose target does not resolve to a
  * real note is kept as a distinct **placeholder** node (`unresolved: true`), so
@@ -26,10 +26,10 @@ import {
   FRONTMATTER_KEY_END,
   FRONTMATTER_KEY_LINE,
   FRONTMATTER_LIST_ITEM,
+  createWikilinkResolver,
   extractTags,
   extractWikilinks,
   parseFrontmatter,
-  resolveWikilink,
   splitFrontmatter,
 } from './markdown.js';
 
@@ -189,7 +189,7 @@ export function buildGraph(
   options: BuildGraphOptions = {},
 ): GraphData {
   const { frontmatterRelations = true } = options;
-  const allPaths = documents.map((doc) => doc.path);
+  const resolveLink = createWikilinkResolver(documents.map((doc) => doc.path));
   const notes = documents.filter((doc) => documentFormatForPath(doc.path) === 'markdown');
   const nodes = new Map<string, GraphNode>();
 
@@ -209,7 +209,7 @@ export function buildGraph(
   const edges: GraphEdge[] = [];
 
   const addEdge = (source: string, rawTarget: string, type?: string): void => {
-    const resolved = resolveWikilink(rawTarget, allPaths);
+    const resolved = resolveLink(rawTarget);
 
     let targetId: string;
     if (resolved) {

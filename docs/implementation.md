@@ -5,7 +5,7 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-25 (frontmatter keys, T1 undo, web palette, README tour)_
+_Last updated: 2026-12-25 (frontmatter keys, faster link resolution, T1 undo, web palette, README tour)_
 
 What changed, newest first:
 
@@ -16,6 +16,15 @@ What changed, newest first:
 > a comment or blank now ends the key above it (`FRONTMATTER_KEY_END` in `markdown.ts`,
 > used by `parseFrontmatter` and `extractFrontmatterRelations`). Such keys are still not
 > read, so their items are ignored. Tests: `markdown.test.ts`, `graph.test.ts`.
+
+> **Faster link resolution** (no behaviour change). `createWikilinkResolver(allPaths)`
+> in `markdown.ts` reads the paths once and then resolves each link with two map
+> lookups. `resolveWikilink` sorted every path on every call, so the graph,
+> maintenance, schema validation, backlinks and `get_context` slowed down sharply as a
+> vault grew. They now build one resolver per run. `resolveWikilink` stays for single
+> links. On a generated vault of 2,000 notes and 12,000 links, `GET /api/graph` went
+> from 1.8 s to 0.05 s. `markdown.test.ts` compares the resolver with the old
+> implementation.
 
 > **The README tour shows undo** (docs only; no behaviour change). The Activity
 > scene of `docs/assets/ui-tour.svg` is redrawn from the running app: entries carry
@@ -82,6 +91,18 @@ What changed, newest first:
 > drawer and pane heights, so the two-row top bar below 720px sets it too. Tests: `liveRefresh`,
 > `graphLayout`, `App`, `GlobalLayout`, plus a real-Chromium phone check in
 > `npm run test:browser`.
+
+> **HTML preview canvas isolation & Light/Dark toggle.** Preview and gallery
+> iframes now pin `color-scheme: light` on their `Canvas` backdrop instead of
+> inheriting the app's dark `:root` scheme, so HTML documents never inherit a
+> dark background or flash dark while loading — authors don't need dark-mode
+> CSS just to stay readable inside dark fsbrain. Documents that explicitly style
+> themselves dark keep their own colours; dual-scheme documents (`color-scheme:
+light dark`, `prefers-color-scheme`, `light-dark()`) default to Light and show
+> a **Light / Dark** segmented control in `HtmlPreviewPane` (`html/sandbox.ts`
+> `hasAdaptiveColorScheme` + `colorScheme` option, `html/usePrefersDark.ts`).
+> The empty sandbox and frame CSP are unchanged. Tests: `sandbox.test.ts`,
+> `HtmlPreviewPane.test.tsx`, and `browser/htmlSandbox.browser.test.ts`.
 
 > **HTML previews use the room they have** (#128). An HTML document gets the full
 > viewer width (no 1100px cap) and a two-line caption, so the frame is larger on
