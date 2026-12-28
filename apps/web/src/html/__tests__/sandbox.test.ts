@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { buildSandboxedSrcdoc, HTML_PREVIEW_CSP, HTML_PREVIEW_SANDBOX } from '../sandbox';
+import {
+  buildSandboxedSrcdoc,
+  hasAdaptiveColorScheme,
+  HTML_PREVIEW_CSP,
+  HTML_PREVIEW_SANDBOX,
+  type SandboxedSrcdocOptions,
+} from '../sandbox';
 
 /** Build the srcdoc, then parse it back so assertions read the real output. */
-function build(source: string): { srcdoc: string; doc: Document } {
-  const srcdoc = buildSandboxedSrcdoc(source);
+function build(
+  source: string,
+  options?: SandboxedSrcdocOptions,
+): { srcdoc: string; doc: Document } {
+  const srcdoc = buildSandboxedSrcdoc(source, undefined, options);
   return { srcdoc, doc: new DOMParser().parseFromString(srcdoc, 'text/html') };
 }
 
@@ -199,5 +208,70 @@ describe('buildSandboxedSrcdoc', () => {
     expect(content.querySelectorAll('script')).toHaveLength(0);
     const deep = content.querySelector('template')!.content.getElementById('deep');
     expect(deep?.getAttribute('target')).toBe('_blank');
+  });
+
+  it('pins dual color-scheme and prefers-color-scheme to the requested preview scheme without touching strings, comments or single-scheme designs', () => {
+    const source = `<!DOCTYPE html><html><head>
+      <meta name="color-scheme" content="light dark">
+      <style>
+        /* @media (prefers-color-scheme: dark) { color-scheme: light dark; } */
+        :root { color-scheme: light dark; --color-scheme: light dark; }
+        .note::after { content: "prefers-color-scheme: dark; color-scheme: light dark"; }
+        @media (prefers-color-scheme: dark) { body { background: #111; } }
+        @media (prefers-color-scheme: light) { body { background: #fff; } }
+      </style>
+      <style media="(prefers-color-scheme: dark)">p { color: #eee; }</style>
+    </head><body><picture><source media="(prefers-color-scheme: dark)" srcset="data:image/png;base64,AA=="><img alt=""></picture>
+    <div style="color-scheme: dark light">box</div></body></html>`;
+
+    const parsed = new DOMParser().parseFromString(source, 'text/html');
+    expect(hasAdaptiveColorScheme(parsed)).toBe(true);
+
+    const { doc: lightOnDark } = build(source, { colorScheme: 'light', hostDark: true });
+    expect(lightOnDark.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe(
+      'light',
+    );
+    const styles = Array.from(lightOnDark.querySelectorAll('style'));
+    expect(styles[0].textContent).toContain(
+      ':root { color-scheme: light; --color-scheme: light dark; }',
+    );
+    expect(styles[0].textContent).toContain(
+      '/* @media (prefers-color-scheme: dark) { color-scheme: light dark; } */',
+    );
+    expect(styles[0].textContent).toContain(
+      'content: "prefers-color-scheme: dark; color-scheme: light dark"',
+    );
+    expect(styles[0].textContent).toContain(
+      '@media (prefers-color-scheme: light) { body { background: #111; } }',
+    );
+    expect(styles[0].textContent).toContain(
+      '@media (prefers-color-scheme: dark) { body { background: #fff; } }',
+    );
+    expect(styles[1].getAttribute('media')).toBe('(prefers-color-scheme: light)');
+    expect(lightOnDark.querySelector('source')?.getAttribute('media')).toBe(
+      '(prefers-color-scheme: light)',
+    );
+    expect(lightOnDark.querySelector('div')?.getAttribute('style')).toBe('color-scheme: light');
+
+    // When target matches hostDark, media queries stay unswapped while dual color-scheme pins.
+    const { doc: darkOnDark } = build(source, { colorScheme: 'dark', hostDark: true });
+    expect(darkOnDark.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe(
+      'dark',
+    );
+    expect(darkOnDark.querySelector('style')?.textContent).toContain(
+      '@media (prefers-color-scheme: dark) { body { background: #111; } }',
+    );
+
+    // Single-scheme dark documents are not detected as adaptive and keep their explicit dark styling.
+    const darkOnly =
+      '<meta name="color-scheme" content="dark"><style>:root{color-scheme:dark;background:#102030}</style><h1>Dark</h1>';
+    expect(hasAdaptiveColorScheme(new DOMParser().parseFromString(darkOnly, 'text/html'))).toBe(
+      false,
+    );
+    const { doc: darkOnlyDoc } = build(darkOnly, { colorScheme: 'light', hostDark: true });
+    expect(darkOnlyDoc.querySelector('meta[name="color-scheme"]')?.getAttribute('content')).toBe(
+      'dark',
+    );
+    expect(darkOnlyDoc.querySelector('style')?.textContent).toContain('color-scheme:dark');
   });
 });

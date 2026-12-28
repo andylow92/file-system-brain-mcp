@@ -2279,6 +2279,7 @@ select:focus-visible {
   transform: scale(0.25);
   transform-origin: top left;
   border: 0;
+  color-scheme: light;
   background: Canvas;
   pointer-events: none;
 }
@@ -2423,9 +2424,10 @@ select:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-/* One segmented control, so the widths read as alternatives and Full screen
-   as a separate action. */
-.html-pane__widths {
+/* Segmented controls so alternatives (theme, widths) read as groups and Full
+   screen as a separate action. */
+.html-pane__widths,
+.html-pane__schemes {
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -2434,7 +2436,8 @@ select:focus-visible {
   border-radius: var(--radius-md);
 }
 
-.html-pane__widths [aria-pressed='true'] {
+.html-pane__widths [aria-pressed='true'],
+.html-pane__schemes [aria-pressed='true'] {
   color: var(--color-text);
   background: var(--color-surface-strong);
 }
@@ -2484,13 +2487,15 @@ select:focus-visible {
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
 }
 
 /* The document keeps its own design inside the frame, which fills the viewer
-   and scrolls on its own. `Canvas` (a system colour, deliberately not a token)
-   plus the inherited color-scheme make it look like the file opened in a
-   browser tab: a plain document gets an opaque light canvas even in the dark
-   theme, a dark-aware one follows the theme. Never force the document's colours. */
+   and scrolls on its own. Pinning `color-scheme: light` + `Canvas` (a system
+   colour, deliberately not a token) stops the frame from inheriting the app's
+   dark `:root` canvas: documents without a background get an opaque light
+   paper canvas by default, explicitly dark documents paint over it as
+   authored, and adaptive documents switch to dark only when toggled. */
 .html-preview-frame {
   display: block;
   width: 100%;
@@ -2498,7 +2503,12 @@ select:focus-visible {
   /* A preset wider than the pane is scaled down from this corner. */
   transform-origin: top left;
   border: 0;
+  color-scheme: light;
   background: Canvas;
+}
+
+.html-preview-frame[data-scheme='dark'] {
+  color-scheme: dark;
 }
 
 .html-source {

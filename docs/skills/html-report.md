@@ -29,9 +29,11 @@ approves the proposal in **Review**.
    A theme colour can tint the frame border and caption marker if it has at
    least 3:1 contrast against both app backgrounds.
 3. Draw charts as inline SVG with a scalable `viewBox`. Include the values in
-   text so readers can understand the result without the chart. Use
-   `color-scheme` and `prefers-color-scheme` for dark mode and a width media
-   query for small screens.
+   text so readers can understand the result without the chart. Previews default
+   to an isolated light canvas so reports don't have to ship a dark theme to stay
+   readable in dark mode; optionally add `color-scheme` and
+   `prefers-color-scheme` to enable the **Light / Dark** toggle in the preview
+   toolbar, and use a width media query for small screens.
 
 ### Working template
 
