@@ -3,6 +3,7 @@ import { documentFormatForPath, type ApiResponse, type FileNode } from '@repo/sh
 import type { RemoteFile } from '../api/files';
 import { extractHtmlMeta, type HtmlMeta } from '../html/meta';
 import { buildSandboxedSrcdoc, HTML_PREVIEW_SANDBOX } from '../html/sandbox';
+import { usePrefersDark } from '../html/usePrefersDark';
 import { IconArrowLeft } from './icons';
 
 const MAX_LIVE = 24;
@@ -21,6 +22,7 @@ async function readThumbnail(
   path: string,
   signal: AbortSignal,
   buildFrame: boolean,
+  hostDark: boolean,
 ): Promise<Thumbnail | null> {
   const response = await fetch(`/api/file?path=${encodeURIComponent(path)}`, { signal });
   if (!response.ok || signal.aborted) return null;
@@ -33,11 +35,19 @@ async function readThumbnail(
   const doc = new DOMParser().parseFromString(source, 'text/html');
   const meta = extractHtmlMeta(doc);
   if (!buildFrame) return meta;
-  return { ...meta, srcdoc: buildSandboxedSrcdoc(source, { parseFromString: () => doc }) };
+  return {
+    ...meta,
+    srcdoc: buildSandboxedSrcdoc(
+      source,
+      { parseFromString: () => doc },
+      { colorScheme: 'light', hostDark },
+    ),
+  };
 }
 
 export function FolderGallery({ folder, onOpen, onClose }: FolderGalleryProps) {
   const grid = useRef<HTMLUListElement>(null);
+  const hostDark = usePrefersDark();
   const files = useMemo(
     () =>
       (folder.children ?? []).filter(
@@ -72,7 +82,7 @@ export function FolderGallery({ folder, onOpen, onClose }: FolderGalleryProps) {
 
         const controller = new AbortController();
         pending.set(path, controller);
-        void readThumbnail(path, controller.signal, buildFrame)
+        void readThumbnail(path, controller.signal, buildFrame, hostDark)
           .catch(() => null)
           .then((thumbnail) => {
             if (controller.signal.aborted) return;
@@ -112,7 +122,7 @@ export function FolderGallery({ folder, onOpen, onClose }: FolderGalleryProps) {
       observer.disconnect();
       for (const controller of pending.values()) controller.abort();
     };
-  }, [files]);
+  }, [files, hostDark]);
 
   function moveFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     if (!grid.current) return;

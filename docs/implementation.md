@@ -75,6 +75,18 @@ What changed, newest first:
 > `graphLayout`, `App`, `GlobalLayout`, plus a real-Chromium phone check in
 > `npm run test:browser`.
 
+> **HTML preview canvas isolation & Light/Dark toggle.** Preview and gallery
+> iframes now pin `color-scheme: light` on their `Canvas` backdrop instead of
+> inheriting the app's dark `:root` scheme, so HTML documents never inherit a
+> dark background or flash dark while loading — authors don't need dark-mode
+> CSS just to stay readable inside dark fsbrain. Documents that explicitly style
+> themselves dark keep their own colours; dual-scheme documents (`color-scheme:
+light dark`, `prefers-color-scheme`, `light-dark()`) default to Light and show
+> a **Light / Dark** segmented control in `HtmlPreviewPane` (`html/sandbox.ts`
+> `hasAdaptiveColorScheme` + `colorScheme` option, `html/usePrefersDark.ts`).
+> The empty sandbox and frame CSP are unchanged. Tests: `sandbox.test.ts`,
+> `HtmlPreviewPane.test.tsx`, and `browser/htmlSandbox.browser.test.ts`.
+
 > **HTML previews use the room they have** (#128). An HTML document gets the full
 > viewer width (no 1100px cap) and a two-line caption, so the frame is larger on
 > every screen. Width presets that don't fit are scaled down instead of cropped;

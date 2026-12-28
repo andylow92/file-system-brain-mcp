@@ -305,6 +305,49 @@ describe('HtmlPreviewPane', () => {
     expect(onNavigate).toHaveBeenCalledWith('reports/Next report.HTML');
   });
 
+  it('defaults adaptive documents to Light without inheriting dark mode, toggles Dark without refetching assets, and hides the toggle for single-scheme documents', async () => {
+    const adaptive =
+      '<style>:root{color-scheme:light dark;background:#fff}@media (prefers-color-scheme:dark){:root{background:#121f2b}}</style>' +
+      '<img src="dot.png" alt=""><h1>Guide</h1>';
+    const png = new Uint8Array([137, 80, 78, 71]);
+    const fetchAsset = vi.fn(
+      async () => new Response(png, { headers: { 'content-type': 'image/png' } }),
+    );
+    vi.stubGlobal('fetch', fetchAsset);
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+
+    const { rerender } = render(<HtmlPreviewPane filePath="reports/guide.html" source={REPORT} />);
+    // Single-scheme report: no Light/Dark toggle, frame stays on light canvas.
+    expect(screen.queryByRole('group', { name: 'Preview theme' })).toBeNull();
+    expect(screen.getByTitle('guide.html — HTML preview')).toHaveAttribute('data-scheme', 'light');
+
+    rerender(<HtmlPreviewPane filePath="reports/guide.html" source={adaptive} />);
+    const frame = await screen.findByTitle('guide.html — HTML preview');
+    expect(fetchAsset).toHaveBeenCalledTimes(1);
+    const lightBtn = screen.getByRole('button', { name: 'Light' });
+    const darkBtn = screen.getByRole('button', { name: 'Dark' });
+    expect(lightBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(darkBtn).toHaveAttribute('aria-pressed', 'false');
+    expect(frame).toHaveAttribute('data-scheme', 'light');
+    expect(frame.getAttribute('srcdoc')).toContain('color-scheme:light;');
+    expect(frame.getAttribute('srcdoc')).toContain('@media (prefers-color-scheme:light)');
+
+    fireEvent.click(darkBtn);
+    expect(darkBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(frame).toHaveAttribute('data-scheme', 'dark');
+    expect(frame.getAttribute('srcdoc')).toContain('color-scheme:dark;');
+    expect(frame.getAttribute('srcdoc')).toContain('@media (prefers-color-scheme:dark)');
+    // Switching scheme must reuse the cached inlined document without re-fetching assets.
+    expect(fetchAsset).toHaveBeenCalledTimes(1);
+
+    // Reset session preference for subsequent tests.
+    fireEvent.click(lightBtn);
+  });
+
   it('says so when the document is empty', () => {
     render(<HtmlPreviewPane filePath="blank.html" source="   " />);
 

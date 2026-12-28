@@ -991,6 +991,108 @@ describe('sandboxed HTML preview — presentation (real Chromium)', () => {
       await harness.context.close();
     }
   });
+
+  it('isolates adaptive documents on a light canvas by default in dark mode and switches to dark on demand', async () => {
+    const bundle = await bundlePane();
+    const css = readFileSync(path.resolve(__dirname, '../src/styles.css'), 'utf8').replace(
+      /^@import .*$/gm,
+      '',
+    );
+    parentHtml = `<!DOCTYPE html><link rel="icon" href="data:,"><style>${css}</style>
+      <div id="root" style="width: 960px"></div>`;
+    requests.length = 0;
+    parentLoads = 0;
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      colorScheme: 'dark',
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(`${origin}/parent`);
+      const network: string[] = [];
+      await context.route('**/*', (route) => {
+        network.push(route.request().url());
+        return route.continue();
+      });
+      const adaptiveSource = `<!DOCTYPE html><html><head><title>Adaptive</title><style>
+        :root { color-scheme: light dark; background: rgb(250, 250, 250); color: rgb(20, 25, 31); }
+        @media (prefers-color-scheme: dark) {
+          :root { background: rgb(18, 31, 43); color: rgb(241, 243, 245); }
+        }
+      </style></head><body><h1 id="title">Adaptive</h1></body></html>`;
+      await page.evaluate((html) => {
+        (window as unknown as { report: string }).report = html;
+      }, adaptiveSource);
+      await page.addScriptTag({ content: bundle });
+      const iframe = page.getByTitle('Adaptive — HTML preview');
+      await page.frameLocator('.html-preview-frame').locator('#title').waitFor();
+      const frame = () => page.frames().find((child) => child.parentFrame() === page.mainFrame())!;
+
+      // Even in a dark browser/app theme, the preview defaults to Light with a light frame canvas.
+      expect(await iframe.getAttribute('sandbox')).toBe('');
+      expect(await iframe.getAttribute('data-scheme')).toBe('light');
+      expect(await iframe.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+        'rgb(255, 255, 255)',
+      );
+      expect(
+        await frame().evaluate(() => ({
+          bg: getComputedStyle(document.documentElement).backgroundColor,
+          color: getComputedStyle(document.documentElement).color,
+        })),
+      ).toEqual({ bg: 'rgb(250, 250, 250)', color: 'rgb(20, 25, 31)' });
+
+      // Toggling Dark activates the document's dark theme cleanly.
+      await page.getByRole('button', { name: 'Dark', exact: true }).click();
+      await expect
+        .poll(() =>
+          frame().evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+        )
+        .toBe('rgb(18, 31, 43)');
+      expect(await iframe.getAttribute('data-scheme')).toBe('dark');
+      expect(await frame().evaluate(() => getComputedStyle(document.documentElement).color)).toBe(
+        'rgb(241, 243, 245)',
+      );
+
+      // Switching back to Light restores the light theme.
+      await page.getByRole('button', { name: 'Light', exact: true }).click();
+      await expect
+        .poll(() =>
+          frame().evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+        )
+        .toBe('rgb(250, 250, 250)');
+
+      // A dual color-scheme document with no explicit background gets a light canvas
+      // and dark ink by default, never inheriting the dark app canvas.
+      await page.evaluate(() => {
+        (window as unknown as { report: string }).report =
+          '<!DOCTYPE html><html><head><title>Canvas</title><style>:root { color-scheme: light dark; }</style></head><body><h1 id="title">No bg</h1></body></html>';
+      });
+      await page.addScriptTag({ content: bundle });
+      await page.frameLocator('.html-preview-frame').locator('#title').waitFor();
+      expect(
+        await frame().evaluate(() => ({
+          scheme: getComputedStyle(document.documentElement).colorScheme,
+          ink: getComputedStyle(document.getElementById('title')!).color,
+        })),
+      ).toEqual({ scheme: 'light', ink: 'rgb(0, 0, 0)' });
+
+      // An explicitly dark single-scheme document keeps its own dark design and shows no toggle.
+      await page.evaluate((html) => {
+        (window as unknown as { report: string }).report = html;
+      }, REPORT_A);
+      await page.addScriptTag({ content: bundle });
+      await page.frameLocator('.html-preview-frame').locator('#title').waitFor();
+      expect(await page.getByRole('group', { name: 'Preview theme' }).count()).toBe(0);
+      expect(await frame().evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+        'rgb(16, 32, 48)',
+      );
+
+      expect(network).toEqual([]);
+      expect(requests).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
 });
 
 describe('app layout on a phone (real Chromium)', () => {

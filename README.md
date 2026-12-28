@@ -430,7 +430,9 @@ below the preview. Select a path there to open the document.
 
 - HTML structure, classes, and inline SVG;
 - CSS in `<style>` blocks and `style=""` attributes (media queries,
-  `@font-face`, `color-scheme` — a dark-aware document follows the app theme);
+  `@font-face`, `color-scheme` — previews default to an isolated light canvas
+  so documents don't inherit the app's dark background; adaptive documents with
+  dark-mode styles show a **Light / Dark** toggle in the preview toolbar);
 - images and fonts embedded as `data:` URIs, or relative vault images
   (PNG, JPEG, GIF, WebP, AVIF, SVG), fonts (WOFF, WOFF2, TTF, OTF) and CSS
   stylesheets loaded with `<link rel="stylesheet">`;

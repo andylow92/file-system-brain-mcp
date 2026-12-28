@@ -4,7 +4,12 @@ import { inlineAssets } from '../html/assets';
 import { blockedContentNotice, findBlockedContent } from '../html/blocked';
 import { extractHtmlMeta, previewTint } from '../html/meta';
 import { HtmlLinksStrip } from './HtmlLinksStrip';
-import { buildSandboxedSrcdoc, HTML_PREVIEW_SANDBOX } from '../html/sandbox';
+import {
+  buildSandboxedSrcdoc,
+  hasAdaptiveColorScheme,
+  HTML_PREVIEW_SANDBOX,
+} from '../html/sandbox';
+import { usePrefersDark } from '../html/usePrefersDark';
 
 interface HtmlPaneProps {
   filePath: string | null;
@@ -17,6 +22,13 @@ interface PreviewProps extends HtmlPaneProps {
   onNavigate?: (path: string) => void;
 }
 
+type PreviewScheme = 'light' | 'dark';
+
+const SCHEMES: ReadonlyArray<{ label: string; value: PreviewScheme }> = [
+  { label: 'Light', value: 'light' },
+  { label: 'Dark', value: 'dark' },
+];
+
 const WIDTHS = [
   { label: 'Fit', width: 0 },
   { label: 'Desktop 1280', width: 1280 },
@@ -27,9 +39,10 @@ const WIDTHS = [
 /** `.html-pane__frame` draws a 1px border on each side, outside the preset width. */
 const FRAME_BORDERS = 2;
 
-// The tab panel unmounts on a switch to Source. Keep the last choice for
+// The tab panel unmounts on a switch to Source. Keep the last choices for
 // newly opened previews without writing preferences into the vault or storage.
 let lastWidth = 0;
+let lastScheme: PreviewScheme = 'light';
 
 function fileName(filePath: string): string {
   return filePath.split('/').pop() ?? filePath;
@@ -44,21 +57,34 @@ function SourceBlock({ source }: { source: string }) {
   );
 }
 
-function buildPreview(source: string, assets?: Awaited<ReturnType<typeof inlineAssets>>) {
+function buildPreview(
+  source: string,
+  colorScheme: PreviewScheme,
+  hostDark: boolean,
+  assets?: { doc?: Document; limited?: boolean },
+) {
   try {
-    const doc = assets?.doc ?? new DOMParser().parseFromString(source, 'text/html');
+    const doc = assets?.doc
+      ? (assets.doc.cloneNode(true) as Document)
+      : new DOMParser().parseFromString(source, 'text/html');
     const meta = extractHtmlMeta(doc);
     const hrefs = Array.from(
       doc.querySelectorAll('a, area'),
       (link) => link.getAttribute('href') ?? link.getAttribute('xlink:href') ?? '',
     );
     const blocked = blockedContentNotice(findBlockedContent(doc));
-    const srcdoc = buildSandboxedSrcdoc(source, { parseFromString: () => doc });
+    const adaptive = hasAdaptiveColorScheme(doc);
+    const srcdoc = buildSandboxedSrcdoc(
+      source,
+      { parseFromString: () => doc },
+      { colorScheme, hostDark },
+    );
     return {
       srcdoc,
       hrefs,
       meta,
       blocked,
+      adaptive,
       tint: previewTint(meta.themeColor),
       limited: assets?.limited,
     };
@@ -67,39 +93,49 @@ function buildPreview(source: string, assets?: Awaited<ReturnType<typeof inlineA
   }
 }
 
-function usePreview(source: string | undefined, filePath: string | null) {
+function usePreview(
+  source: string | undefined,
+  filePath: string | null,
+  scheme: PreviewScheme,
+  hostDark: boolean,
+) {
   // Keep self-contained previews synchronous. Never mount a provisional frame
   // with unresolved references while the app is fetching a report's assets.
   const input = useMemo(() => {
-    if (!source?.trim() || !filePath) return { built: { srcdoc: null, error: null } };
+    if (!source?.trim() || !filePath) return { empty: true as const };
     if (!/<(?:img|image|source|link)\b|url\(|\sstyle\s*=/i.test(source)) {
-      return { built: buildPreview(source) };
+      return { sync: true as const, source };
     }
-    return { source, filePath };
+    return { sync: false as const, source, filePath };
   }, [source, filePath]);
   const [ready, setReady] = useState<{
     input: typeof input;
-    built: ReturnType<typeof buildPreview>;
+    assets?: { doc?: Document; limited?: boolean };
   }>();
 
   useEffect(() => {
-    if (input.built) return;
+    if (input.empty || input.sync) return;
     const controller = new AbortController();
     const { signal } = controller;
     void inlineAssets(input.source, input.filePath, (path) =>
       fetch('/api/asset?path=' + encodeURIComponent(path), { signal, redirect: 'error' }),
     ).then(
       (assets) => {
-        if (!signal.aborted) setReady({ input, built: buildPreview(input.source, assets) });
+        if (!signal.aborted) setReady({ input, assets });
       },
       () => {
-        if (!signal.aborted) setReady({ input, built: buildPreview(input.source) });
+        if (!signal.aborted) setReady({ input, assets: undefined });
       },
     );
     return () => controller.abort();
   }, [input]);
 
-  return input.built ?? (ready?.input === input ? ready.built : null);
+  return useMemo(() => {
+    if (input.empty) return { srcdoc: null, error: null };
+    if (input.sync) return buildPreview(input.source, scheme, hostDark);
+    if (ready?.input !== input) return null;
+    return buildPreview(input.source, scheme, hostDark, ready.assets);
+  }, [input, ready, scheme, hostDark]);
 }
 
 /** Shrink a preset wider than the pane until it fits, so no edge is ever cropped.
@@ -129,6 +165,8 @@ function useFitScale(viewport: HTMLElement | null, width: number): number {
 export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewProps) {
   const pane = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(() => lastWidth);
+  const [scheme, setScheme] = useState<PreviewScheme>(() => lastScheme);
+  const hostDark = usePrefersDark();
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const scale = useFitScale(viewport, width);
   const [fullscreen, setFullscreen] = useState(false);
@@ -156,7 +194,7 @@ export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewP
     }
   }
 
-  const built = usePreview(source, filePath);
+  const built = usePreview(source, filePath, scheme, hostDark);
 
   if (!filePath) {
     return <p className="empty-state">Select a document to preview.</p>;
@@ -180,6 +218,7 @@ export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewP
   }
 
   const title = built.meta.title ?? fileName(filePath);
+  const effectiveScheme: PreviewScheme = built.adaptive ? scheme : 'light';
   return (
     <div
       className="html-pane html-pane--preview"
@@ -205,6 +244,24 @@ export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewP
         <div className="html-pane__actions">
           {scale < 1 && (
             <span className="html-pane__scale">Scaled to {Math.round(scale * 100)}%</span>
+          )}
+          {built.adaptive && (
+            <div className="html-pane__schemes" role="group" aria-label="Preview theme">
+              {SCHEMES.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className="toolbar-btn"
+                  aria-pressed={scheme === option.value}
+                  onClick={() => {
+                    lastScheme = option.value;
+                    setScheme(option.value);
+                  }}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
           )}
           <div className="html-pane__widths" role="group" aria-label="Preview width">
             {WIDTHS.map((preset) => (
@@ -250,6 +307,7 @@ export function HtmlPreviewPane({ filePath, source, tree, onNavigate }: PreviewP
         >
           <iframe
             className="html-preview-frame"
+            data-scheme={effectiveScheme}
             title={`${title} — HTML preview`}
             style={{
               width: width || undefined,
