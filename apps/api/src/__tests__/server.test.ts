@@ -159,4 +159,29 @@ describe('server bootstrap', () => {
       server.close((error?: Error) => (error ? reject(error) : resolve())),
     );
   });
+
+  it('serves the running install version at GET /api/version', async () => {
+    const server = createServer(loadConfig());
+    await new Promise<void>((resolve) => server.listen(0, resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') {
+      throw new Error('Server failed to bind a TCP port');
+    }
+
+    const response = await requestJson<{
+      success: boolean;
+      data: { version?: string; commit?: string; committedAt?: string; dirty?: boolean };
+    }>(address.port, 'GET', '/api/version');
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body.success).toBe(true);
+    expect(response.body.data.version).toBe('0.0.1');
+    if (response.body.data.commit !== undefined) {
+      expect(response.body.data.commit).toMatch(/^[0-9a-f]{7,}$/);
+    }
+
+    await new Promise<void>((resolve, reject) =>
+      server.close((error?: Error) => (error ? reject(error) : resolve())),
+    );
+  });
 });

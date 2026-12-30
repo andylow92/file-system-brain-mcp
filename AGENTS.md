@@ -109,7 +109,7 @@ the in-process API. Pick the tool that matches your intent:
 **Undo (no MCP tool; the human restores in the Activity tab):** `GET /api/history`,
 `POST /api/history/restore`.
 **Vault access settings (no MCP tool, auth is off by default):** `GET` / `PUT /api/auth`,
-`POST /api/auth/test`.
+`POST /api/auth/test`. **Installed version (Settings → About, no MCP tool):** `GET /api/version`.
 
 Rules of thumb: **read/search before writing**; prefer `patch_note` over a full
 `update_note`; pass a one-line `reason` with every write; and **propose** (don't write
@@ -158,6 +158,9 @@ Done and on `main`-track (details + status tables in `docs/implementation.md`):
   to 900px wide the file list is a drawer; up to 720px the top bar has two rows.
   When the UI visibly changes, refresh the README visuals (see
   [`docs/implementation.md`](docs/implementation.md) → _Conventions_).
+  **Settings → About** (`AboutPanel`) shows the running server's package
+  version and git commit from `GET /api/version`; `apps/api/src/version.ts`
+  reads it once at startup from the module's checkout, not `process.cwd()`.
 - **Contextual tab accents** — each viewer tab (`data-tab`) maps to an
   application-owned `--color-tab-*` token (both themes, ≥ 3:1 on the tab bar,
   guarded by `apps/web/src/__tests__/tabAccents.test.ts`), spent only on the

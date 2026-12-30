@@ -28,6 +28,7 @@ import { createIdempotencyCache } from './storage/idempotencyCache.js';
 import { createPathResolver } from './storage/pathResolver.js';
 import { createProposalStore } from './storage/proposalStore.js';
 import { createQuestionLog } from './storage/questionLog.js';
+import { getVersionInfo } from './version.js';
 
 export { loadConfig, ensureContentRoot, defaultContentRoot } from './config.js';
 export type { ServerConfig } from './config.js';
@@ -99,6 +100,9 @@ export function createServer(
   ensureContentRoot(config.contentRoot);
   const pathResolver = createPathResolver(config.contentRoot);
   const repository = createFileRepository(pathResolver);
+  // Read once at startup: the label describes the code this process runs, not
+  // whatever a later `git pull` puts in the checkout.
+  const versionInfo = getVersionInfo();
   const auditLog = createAuditLog(config.contentRoot);
   const proposalStore = createProposalStore(config.contentRoot);
   const questionLog = createQuestionLog(config.contentRoot);
@@ -243,6 +247,11 @@ export function createServer(
       eventBus,
     });
     if (authResult.handled) {
+      return;
+    }
+
+    if (req.method === 'GET' && url.pathname === '/api/version') {
+      sendJson(res, 200, { success: true, data: versionInfo });
       return;
     }
 

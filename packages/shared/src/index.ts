@@ -42,6 +42,18 @@ export interface HealthResponse {
   timestamp: string;
 }
 
+/** What the running server was started from, as `GET /api/version` returns it. */
+export interface VersionInfo {
+  /** Package version from the workspace root's `package.json`, when readable. */
+  version?: string;
+  /** Short git commit of the checkout, when the install has git metadata. */
+  commit?: string;
+  /** ISO 8601 commit date for `commit`. */
+  committedAt?: string;
+  /** True when the checkout had uncommitted tracked changes at server start. */
+  dirty?: boolean;
+}
+
 export interface Backlink {
   /** Logical path of the note that links to the target. */
   path: string;

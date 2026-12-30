@@ -43,6 +43,30 @@ Credential-free liveness check. While auth is enabled, only exempt loopback
 requests receive `contentRoot`. Turning off the loopback exemption always
 redacts the path.
 
+### `GET /api/version`
+
+Version of the running install, shown in the web UI under **Settings → About**.
+The package version comes from the workspace root `package.json`; when the
+checkout has git metadata, the short commit, commit date and whether tracked
+files had uncommitted changes at server start are included.
+
+```json
+{
+  "success": true,
+  "data": {
+    "version": "0.0.1",
+    "commit": "162f4c3",
+    "committedAt": "2026-12-28T19:14:11+01:00",
+    "dirty": false
+  }
+}
+```
+
+`commit`, `committedAt` and `dirty` are omitted when git is unavailable (for
+example a copied build). Values are read once when the server starts, so they
+describe the code that process runs, not a later `git pull`. The route sits
+behind the same optional auth guard as other `/api` routes.
+
 ### Optional SPIFFE authentication
 
 Auth starts disabled. `GET /api/auth` returns status and caller information.

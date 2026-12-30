@@ -12,6 +12,7 @@ import type {
   ProposalStatus,
   SearchMatch,
   SemanticHit,
+  VersionInfo,
 } from '@repo/shared';
 
 export interface RemoteFile {
@@ -152,6 +153,11 @@ export async function hybridSearch(params: {
     method: 'GET',
     headers: {},
   });
+}
+
+/** Package version and git commit of the running API server. */
+export async function fetchVersionInfo(): Promise<VersionInfo> {
+  return requestJson<VersionInfo>('/api/version', { method: 'GET', headers: {} });
 }
 
 export async function fetchAudit(

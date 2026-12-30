@@ -5,9 +5,21 @@
 > Keep it accurate: update the status tables when you finish a unit of work.
 > Routed from [`AGENTS.md`](../AGENTS.md).
 
-_Last updated: 2026-12-25 (frontmatter keys, faster link resolution, T1 undo, web palette, README tour)_
+_Last updated: 2026-12-30 (installed version in Settings → About)_
 
 What changed, newest first:
+
+> **Installed version in the UI** (#142). **Settings → About** (`AboutPanel` in
+> `apps/web/src/components/AboutPanel.tsx`) shows the package version and the short
+> git commit the running server was started from, plus its commit date and a
+> "local changes" marker when tracked files were modified. `GET /api/version`
+> returns `{ version?, commit?, committedAt?, dirty? }` from the shared `VersionInfo`
+> type, behind the same auth guard as other `/api` routes. `apps/api/src/version.ts`
+> walks up from the API module to the workspace root's `package.json` (never
+> `process.cwd()`), reads git once at startup so a later pull cannot make the label
+> lie, and omits the git fields when git is unavailable. The root `package.json`
+> now carries `version: "0.0.1"` as the single source. Tests: `version.test.ts`,
+> `server.test.ts`, `SettingsDialog.test.tsx`.
 
 > **A frontmatter list stays with its own key.** The parser reads only keys made of
 > letters, digits, `_` and `-`. Items under any other key (`see also:`, `véase:`) were
@@ -744,6 +756,7 @@ Key facts an agent must know:
 | Browser-level HTML isolation tests            |   ✅   | `npm run test:browser` — Playwright 1.63.0 / real Chromium, `apps/web/browser/` (CI step)                   |
 | Icon set + design tokens (both themes)        |   ✅   | `icons.tsx`, tokens in `styles.css`; text ≥ 4.5:1 (`tabAccents.test.ts`), pane colours (`meta.test.ts`)     |
 | Small screens (file drawer, two-row top bar)  |   ✅   | `GlobalLayout`, _Responsive_ section of `styles.css`; phone case in `npm run test:browser`                  |
+| Installed version (Settings → About)          |   ✅   | `GET /api/version`, `version.ts` (version + commit + dirty, read at startup); `AboutPanel`                  |
 | Path sandboxing inside `CONTENT_ROOT`         |   ✅   | `PathResolver`                                                                                              |
 | Loopback bind + cross-site request guard      |   ✅   | `config.ts` (`HOST`), `requestGuard.ts`; `FSBRAIN_ALLOWED_HOSTS` opts hostnames in                          |
 | Sidebar filter by **filename**                |   ✅   | `filterQuery` — name/path only, not file contents                                                           |
