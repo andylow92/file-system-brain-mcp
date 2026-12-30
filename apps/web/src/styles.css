@@ -2682,6 +2682,54 @@ select:focus-visible {
   color: var(--color-text-muted);
 }
 
+.settings-about {
+  flex-shrink: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.settings-about__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  font-size: var(--type-label);
+}
+
+.settings-about__fact {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.settings-about__fact dt {
+  min-width: 4.25rem;
+  color: var(--color-text-muted);
+}
+
+.settings-about__fact dd {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption);
+}
+
+.settings-about__fact code {
+  font-family: inherit;
+}
+
+.settings-about__dirty {
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+}
+
+.settings-about__status {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--type-label);
+}
+
 .settings-ok {
   color: var(--color-success);
 }

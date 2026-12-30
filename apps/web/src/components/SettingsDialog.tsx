@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 import type { OpenRouterSettings } from '../openrouter/storage';
+import { AboutPanel } from './AboutPanel';
 import { IconClose } from './icons';
 import { OpenRouterSettingsPanel } from './OpenRouterSettingsPanel';
 
@@ -88,6 +89,8 @@ export function SettingsDialog({ open, onClose, onOpenRouterSaved }: SettingsDia
         <div className="settings-dialog__body">
           <OpenRouterSettingsPanel onSaved={onOpenRouterSaved} />
         </div>
+
+        <AboutPanel />
 
         <button
           type="button"

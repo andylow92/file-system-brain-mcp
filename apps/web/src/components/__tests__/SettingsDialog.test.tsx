@@ -1,11 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fetchVersionInfo } from '../../api/files';
 import { SettingsDialog } from '../SettingsDialog';
+
+vi.mock('../../api/files', async () => {
+  const actual = await vi.importActual<typeof import('../../api/files')>('../../api/files');
+  return { ...actual, fetchVersionInfo: vi.fn() };
+});
 
 describe('SettingsDialog', () => {
   beforeEach(() => {
     localStorage.clear();
+    vi.mocked(fetchVersionInfo).mockReturnValue(new Promise(() => {}));
   });
 
   afterEach(() => {
@@ -25,10 +32,54 @@ describe('SettingsDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('shows the OpenRouter settings', () => {
+  it('shows the OpenRouter settings and an About section', () => {
     renderDialog();
 
     expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'OpenRouter' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'About' })).toBeInTheDocument();
+    expect(screen.getByText('Checking installed version…')).toBeInTheDocument();
+  });
+
+  it('shows the installed version, commit and date', async () => {
+    vi.mocked(fetchVersionInfo).mockResolvedValue({
+      version: '0.0.1',
+      commit: '162f4c3',
+      committedAt: '2026-12-28T19:14:11+01:00',
+      dirty: false,
+    });
+    renderDialog();
+
+    expect(await screen.findByText('0.0.1')).toBeInTheDocument();
+    expect(screen.getByText('162f4c3')).toBeInTheDocument();
+    expect(screen.getByText('2026-12-28')).toBeInTheDocument();
+    expect(screen.queryByText(/local changes/)).not.toBeInTheDocument();
+  });
+
+  it('marks uncommitted local changes', async () => {
+    vi.mocked(fetchVersionInfo).mockResolvedValue({
+      version: '0.0.1',
+      commit: '162f4c3',
+      dirty: true,
+    });
+    renderDialog();
+
+    expect(await screen.findByText(/local changes/)).toBeInTheDocument();
+  });
+
+  it('shows the version alone when the install has no git metadata', async () => {
+    vi.mocked(fetchVersionInfo).mockResolvedValue({ version: '0.0.1' });
+    renderDialog();
+
+    expect(await screen.findByText('0.0.1')).toBeInTheDocument();
+    expect(screen.queryByText('Commit')).not.toBeInTheDocument();
+  });
+
+  it('keeps the rest of Settings usable when version info is unavailable', async () => {
+    vi.mocked(fetchVersionInfo).mockRejectedValue(new Error('offline'));
+    renderDialog();
+
+    expect(await screen.findByText('Version information is unavailable.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'OpenRouter' })).toBeInTheDocument();
   });
 
